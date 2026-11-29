@@ -1,0 +1,66 @@
+# CallReady - public repo. Nothing real, nothing secret, nothing built.
+
+# --- Secrets and machine-local config ---
+local.properties
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+*service-account*.json
+credentials*.json
+.claude/settings.local.json
+
+# --- Local databases ---
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# --- Exports and real personal documents ---
+# Demo data is text/JSON only, so document formats are blocked outright
+# to stop a real resume or cover letter being committed by accident.
+exports/
+private/
+*.export
+*.enc
+*.pdf
+*.doc
+*.docx
+
+# --- Android / Gradle build outputs ---
+.gradle/
+.kotlin/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.iml
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# --- IDE and OS ---
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
