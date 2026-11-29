@@ -17,7 +17,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 
 ## Stage 1B — adopt the platform
 
-- [ ] S1-6 (Benjamin, by hand) Remove the FastAPI scaffold and import the platform into `backend/` with `git subtree add`. Copy in the v0.2 `docs/SPEC.md`, `docs/BACKLOG.md`, `docs/CLAUDE-CHANGES.md` and the two updated agent files. Agree the licence and README credit with the team in writing
+- [x] S1-6 (Benjamin, by hand) Remove the FastAPI scaffold and import the platform into `backend/` with `git subtree add`. Copy in the v0.2 `docs/SPEC.md`, `docs/BACKLOG.md`, `docs/CLAUDE-CHANGES.md` and the two updated agent files. Agree the licence and README credit with the team in writing
 - [ ] S1-7 Apply `docs/CLAUDE-CHANGES.md`: update the root `CLAUDE.md`, add the banner to `backend/CLAUDE.md`, move the six platform agents from `backend/.claude/agents/` to the root `.claude/agents/`, set every agent to `model: claude-opus-5-5` and `effort: xhigh`, retire `backend-builder` and `reviewer`, write decision notes C-01 to C-09 in `docs/decisions/`
 - [ ] S1-8 Move the platform's CI workflow to the root `.github/workflows/` with `backend/` as its working directory, replacing `backend.yml`. Local check: database container up, `migrate`, `pytest`, and `npm test` in `backend/frontend/` all pass from the new location. CI green
 - [ ] S1-9 Remove the capstone measurement corpus and gate-only documents from the working tree (history keeps them), listing what was removed in a decision note. Root README rewritten for CallReady with the team credit
