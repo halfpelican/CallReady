@@ -7,6 +7,7 @@ import au.com.callready.data.local.entity.CallType
 import au.com.callready.testing.InMemoryDatabaseRule
 import au.com.callready.testing.TestData
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -37,11 +38,24 @@ class CallLogDaoTest {
             questionsAsked = listOf("Why this role?", "Describe a project you are proud of, and why"),
             outcome = "Moved to final round",
             nextStep = "Send references by Friday",
+            nextStepDue = LocalDate.of(2026, 11, 13),
         )
 
         val id = dao.insert(original)
 
         assertEquals(original.copy(id = id), dao.getById(id))
+    }
+
+    @Test
+    fun `nextStepDue round trips as a calendar date and can be cleared back to null`() = runTest {
+        val due = LocalDate.of(2027, 1, 5)
+        val id = dao.insert(TestData.callLog(applicationId = null).copy(nextStepDue = due))
+
+        assertEquals(due, dao.getById(id)!!.nextStepDue)
+
+        dao.update(dao.getById(id)!!.copy(nextStepDue = null))
+
+        assertNull(dao.getById(id)!!.nextStepDue)
     }
 
     @Test
@@ -60,6 +74,7 @@ class CallLogDaoTest {
         assertNull(readBack.whoCalled)
         assertNull(readBack.outcome)
         assertNull(readBack.nextStep)
+        assertNull(readBack.nextStepDue)
         assertEquals(emptyList<String>(), readBack.questionsAsked)
     }
 

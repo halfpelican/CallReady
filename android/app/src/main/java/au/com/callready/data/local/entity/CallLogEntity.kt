@@ -5,6 +5,7 @@ import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import java.time.Instant
+import java.time.LocalDate
 
 /**
  * What happened on one call (SPEC section 6, CallLog; F5).
@@ -14,7 +15,8 @@ import java.time.Instant
  * [e164] is null for a private or withheld number.
  *
  * [whoCalled] is nullable because the caller may not give a name (common on withheld calls);
- * [outcome] and [nextStep] may not be known when the form is filled in. [callType] is required:
+ * [outcome], [nextStep] and [nextStepDue] may not be known when the form is filled in.
+ * [nextStepDue] is a calendar date stored like [ApplicationEntity.nextStepDue]. [callType] is required:
  * the spec's list ends with "other". [questionsAsked] is an empty list, never null, when no
  * questions were recorded.
  */
@@ -41,4 +43,5 @@ data class CallLogEntity(
     val questionsAsked: List<String> = emptyList(),
     val outcome: String? = null,
     val nextStep: String? = null,
+    val nextStepDue: LocalDate? = null,
 )

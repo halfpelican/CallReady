@@ -12,6 +12,9 @@ import androidx.room3.PrimaryKey
  * The same recruiter on two applications is two Contact rows. [name] is the label shown for the
  * contact, so it is required (it may be a desk such as "Talent team"). [organisation] is nullable
  * because it is often just the application's employer; [role] and [email] are often unknown.
+ *
+ * Never write this table with `OnConflictStrategy.REPLACE`: SQLite's REPLACE is delete-then-insert,
+ * which would cascade-delete the contact's phone numbers. Use insert + update, or upsert.
  */
 @Entity(
     tableName = "contact",

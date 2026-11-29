@@ -64,6 +64,7 @@ One ticket per session. Tick the box, then commit: `S<stage>-<n>: <what changed>
 ## Stage 7 — Ship v0.1 (Day 7)
 
 - [ ] S7-1 Run the SPEC section 9 checklist on the real phone; fix what fails
+- [ ] S7-1b Limit Room's destructive-migration fallback to debug builds, and put a release build on the phone, before any real data is loaded (see `docs/decisions/2026-11-29-data-model-decisions-after-s1-2.md`)
 - [ ] S7-2 Load real applications into the phone (never into the repo)
 - [ ] S7-3 README: the story, a screenshot of the alert, architecture diagram, how to run in demo mode
 - [ ] S7-4 Tag `v0.1`, push, record a 60–90 second demo video in demo mode

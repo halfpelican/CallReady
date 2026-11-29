@@ -87,7 +87,7 @@ Rules:
 - **Contact**: id, applicationId, name, organisation, role, email
 - **PhoneNumber**: id, contactId, e164, label
 - **PrepCard**: applicationId, json, model, generatedAt
-- **CallLog**: id, applicationId (nullable), e164 (nullable), startedAt, callType, whoCalled, questionsAsked, outcome, nextStep
+- **CallLog**: id, applicationId (nullable), e164 (nullable), startedAt, callType, whoCalled, questionsAsked, outcome, nextStep, nextStepDue
 - **MatchScore**: applicationId, score, matchedSkills, missingSkills, method, computedAt
 
 ## 7. Backend API (FastAPI)

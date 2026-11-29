@@ -118,11 +118,13 @@ class CallerLookupTest {
         val liveNew = savedCaller(number, ApplicationStatus.INTERVIEW, LocalDate.of(2026, 10, 1), "c5").first
         val offerNew = savedCaller(number, ApplicationStatus.OFFER, LocalDate.of(2027, 1, 5), "c6").first
         val liveNewTie = savedCaller(number, ApplicationStatus.APPLIED, LocalDate.of(2026, 10, 1), "c7").first
+        // Newest id of all, so ordering non-live matches by id instead of date would misplace it.
+        val withdrawnMid = savedCaller(number, ApplicationStatus.WITHDRAWN, LocalDate.of(2026, 6, 15), "c8").first
 
         val matches = contactDao.findByE164(number)
 
         assertEquals(
-            listOf(liveNewTie, liveNew, liveOld, liveUndated, offerNew, closedOld, draft),
+            listOf(liveNewTie, liveNew, liveOld, liveUndated, offerNew, withdrawnMid, closedOld, draft),
             matches.map { it.application.id },
         )
     }

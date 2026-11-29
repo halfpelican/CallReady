@@ -13,7 +13,8 @@ import java.time.LocalDate
  *
  * Never write this table with `OnConflictStrategy.REPLACE`: SQLite implements REPLACE as
  * delete-then-insert, which would cascade-delete the application's contacts, snapshot, prep card
- * and match score. Use insert + update, or upsert.
+ * and match score. Use insert + update, or upsert. The same applies to every parent table,
+ * including `contact` (REPLACE there deletes its phone numbers); see [ContactEntity].
  */
 @Entity(tableName = "application")
 data class ApplicationEntity(

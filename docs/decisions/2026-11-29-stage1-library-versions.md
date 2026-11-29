@@ -273,7 +273,7 @@ Settled by the S1-1 build and confirmed by the reviewer's own run (Temurin JDK 2
   - Robolectric's SQLite is newer than the one on API 29 (3.22). JVM tests will not catch SQL that is too new for minSdk 29, such as `NULLS LAST` (needs 3.30). Reason about new SQL by hand or test on an API 29 emulator.
   - Do not use `REPLACE` on any parent table (`application`, `contact`): SQLite's REPLACE deletes the row first, which cascades to its children.
   - Every schema-changing ticket must bump the database `version` and commit the new schema JSON. If an entity changes without a version bump, the app crashes on open ("Room cannot verify the data integrity"); the destructive-migration fallback does not cover that case.
-- **Open points raised by the S1-2 review, for Benjamin to decide before the ticket named:**
+- **Points raised by the S1-2 review.** The first four were decided by Benjamin the same day; see `2026-11-29-data-model-decisions-after-s1-2.md`. The last two are still open.
   - Before S7-2 (real data on the phone): the destructive-migration fallback is still on, and migrations are not written until P-5. A schema bump after S7-2 would wipe real data. Remove the fallback or limit it to debug builds first.
   - Before S5-4: F5 asks for "next step and date", but section 6's CallLog has `nextStep` and no date. Either the form writes the date to `Application.nextStepDue`, or CallLog gains a date field (spec change).
   - Before S6-1: `MatchScore.score` is an Int (0-100). The backend must round, or the column changes type before any data exists.

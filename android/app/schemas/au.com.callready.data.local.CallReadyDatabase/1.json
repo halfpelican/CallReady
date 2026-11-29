@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "8d9868d84b462e5cf2001b08f87f12e7",
+    "identityHash": "f8feaf8327473d890863761ddea43672",
     "entities": [
       {
         "tableName": "application",
@@ -332,7 +332,7 @@
       },
       {
         "tableName": "call_log",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `applicationId` INTEGER, `e164` TEXT, `startedAt` INTEGER NOT NULL, `callType` TEXT NOT NULL, `whoCalled` TEXT, `questionsAsked` TEXT NOT NULL, `outcome` TEXT, `nextStep` TEXT, FOREIGN KEY(`applicationId`) REFERENCES `application`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `applicationId` INTEGER, `e164` TEXT, `startedAt` INTEGER NOT NULL, `callType` TEXT NOT NULL, `whoCalled` TEXT, `questionsAsked` TEXT NOT NULL, `outcome` TEXT, `nextStep` TEXT, `nextStepDue` TEXT, FOREIGN KEY(`applicationId`) REFERENCES `application`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -381,6 +381,11 @@
           {
             "fieldPath": "nextStep",
             "columnName": "nextStep",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "nextStepDue",
+            "columnName": "nextStepDue",
             "affinity": "TEXT"
           }
         ],
@@ -479,7 +484,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8d9868d84b462e5cf2001b08f87f12e7')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f8feaf8327473d890863761ddea43672')"
     ]
   }
 }
