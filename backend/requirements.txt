@@ -1,0 +1,7 @@
+# Runtime dependencies for the CallReady backend. This is the only file the
+# Docker image installs. Versions are pinned; see
+# docs/decisions/2026-11-29-stage1-library-versions.md for where they came from.
+fastapi==0.165.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+uvicorn[standard]==0.55.0

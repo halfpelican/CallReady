@@ -2,7 +2,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- OkHttp 5's Android artifact declares INTERNET in its own manifest, which would be
+         merged into this one. CallReady makes no network call until the ticket that first
+         calls the backend (S5-1), so the merged permission is stripped here.
+         S5-1: replace this element with a plain INTERNET uses-permission. -->
+    <uses-permission
+        android:name="android.permission.INTERNET"
+        tools:node="remove" />
+
     <application
+        android:name=".CallReadyApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"

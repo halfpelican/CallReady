@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">CallReady</string>
+    <string name="hello_tagline">Ready when they call back.</string>
+    <string name="hello_version">Version %1$s</string>
 </resources>
