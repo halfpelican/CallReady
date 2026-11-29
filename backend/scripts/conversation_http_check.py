@@ -34,7 +34,8 @@ docs/measurement-runbook.md pasted into the shell::
 
 - there is neither a dump hash with ``--out``, nor ``--unrecorded``; or ``--out`` exists;
 - the thread set does not validate, or names no http_check threads;
-- this process's database is ``kmp``, recorded or not, because this run writes;
+- this process's database is ``kmp``, or ``callready`` (CallReady's C-10), recorded or not,
+  because this run writes;
 - a credential is not set;
 - check_flm.py's checks fail, or (recorded) FLM is not v0.9.39;
 - (recorded) the indexed corpus is not exactly the manifest's 25 items;
@@ -342,7 +343,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base-url", default=os.environ.get("KMP_BASE_URL", "http://127.0.0.1:8000"))
     parser.add_argument("--dump-sha256", help="the snapshot's SHA-256; makes the run a recorded one")
     parser.add_argument("--out", type=Path, help="where the record goes (JSON); never overwritten")
-    parser.add_argument("--unrecorded", action="store_true", help="not a measurement; still refuses kmp")
+    parser.add_argument("--unrecorded", action="store_true", help="not a measurement; still refuses kmp and callready")
     parser.add_argument("--any-server", action="store_true",
                         help="accept a server that is not D-85's Waitress at 24 threads; recorded")
     arguments = parser.parse_args(argv)
@@ -373,7 +374,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Thread set: {arguments.threads}; HTTP check threads: "
           + ", ".join(f"{e['thread']} as {e['role']}" for e in entries))
 
-    # 3. Never kmp: this run writes, through the server, whether recorded or not.
+    # 3. Never kmp, nor callready (C-10): this run writes, through the server, whether recorded
+    # or not.
     database = str(settings.DATABASES["default"].get("NAME", ""))
     try:
         measurement_record.refuse_protected_database(database)

@@ -47,7 +47,7 @@ or the error; and each skipped document with the reason. **A record is never ove
 that exists is refused before anything is summarised, and the file is created exclusively at the
 end, so one that appears during the run is not overwritten either: the record is then printed
 instead, and the command fails. The database named ``kmp`` is refused (D-84 decision 1), through
-the gate ``classify_documents`` applies.
+the gate ``classify_documents`` applies, and so is the one named ``callready`` (CallReady's C-10).
 
 **What one document costs.** One ``classify_document`` operation: one request for a document within
 CLASSIFICATION_INPUT_TOKENS, and for a longer one a request per section, up to

@@ -13,7 +13,7 @@ no throttle, in-flight slot or password is involved. The two accounts are the sn
 passwords nobody knows (D-88) and which this script never needs.
 
 **Which database.** Whatever DATABASE_URL names; the name is printed first and ``kmp`` is refused
-(D-84). The intended one is ``kmp_obj0506_20261101`` (D-106). The run is recorded: commit, FLM
+(D-84), as is ``callready`` (CallReady's C-10). The intended one is ``kmp_obj0506_20261101`` (D-106). The run is recorded: commit, FLM
 version, the dump hash you pass, and every query's outcome, to ``--out-dir``.
 
 Usage, in PowerShell, with FLM serving::

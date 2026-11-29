@@ -380,3 +380,17 @@ def test_the_kmp_database_is_refused(employee, monkeypatch, stub_ai_service):
 
     assert stub_ai_service.classify_calls == []
     assert summary_of(document) == ("", [])
+
+
+def test_the_callready_database_is_refused(employee, monkeypatch, stub_ai_service):
+    """C-10 guards callready as D-84 decision 1 guards kmp, through the same gate: nothing is
+    summarised."""
+    document = make_document(employee, "Leave policy")
+    classified_before_d139(document)
+    monkeypatch.setattr(command_module, "database_name", lambda: "callready")
+
+    with pytest.raises(CommandError, match="callready stays as it is"):
+        run()
+
+    assert stub_ai_service.classify_calls == []
+    assert summary_of(document) == ("", [])

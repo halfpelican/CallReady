@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Decided by: Benjamin
 Status: Settled
-Affects: `backend/docker-compose.yml`, `backend/.env.example`, `backend/README.md`, every local run of the backend suite
+Affects: `backend/docker-compose.yml`, `backend/.env.example`, `backend/README.md`, every local run of the backend suite; since S1-8b also `backend/scripts/measurement_record.py`, `backend/scripts/snapshot_measurement_db.py` and the classify and summarise commands
 
 ## Problem
 
@@ -37,5 +37,29 @@ The protection is narrower for `pytest`. Django creates a test database through 
 
 - CI does not use the Compose file. The workflow runs a service container on port 5432 with database `kmp`, as before.
 - The role and password stay `kmp` / `kmp`: development credentials, bound to loopback only.
-- The platform's commands and scripts that refuse the database named `kmp` (D-84) still refuse it. A database named `callready` is not covered by that rule. Whether it should be is open: Benjamin to decide (raised by the S1-8 audit).
+- The platform's commands and scripts that refuse the database named `kmp` (D-84) still refuse it.
 - Every platform document that says port 5432 and database `kmp` is still true for a machine that sets nothing.
+
+## Addition, S1-8b: `callready` is guarded as `kmp` is
+
+Decided by Benjamin on 2026-11-29, after the S1-8 audit pointed out that the D-84 guard covered the name `kmp` only.
+
+The database named `callready` is refused wherever `kmp` is: by the measurement scripts, by snapshot, restore and create, and by the `classify_documents`, `summarise_documents` and `summarise_meetings` commands. The match is the same as for `kmp`: the exact name, in any case. `test_callready`, like `test_kmp`, is not refused. The one list of protected names is `PROTECTED_REASONS` in `backend/scripts/measurement_record.py`.
+
+Consequences:
+
+- On a machine using the C-10 settings, the backfill commands refuse the working database, exactly as they refuse `kmp` on a machine that sets nothing.
+- The hosted database (Stage 3) needs a name other than `callready` or `kmp` if those commands are to run there.
+
+## Known hazard, not fixed here
+
+`backend/scripts/snapshot_measurement_db.py` runs every one of its subcommands inside a container named by `--container`, and the default is `kmp_prototype-db-1`. On Benjamin's machine that is the other checkout's container. Run without `--container callready-db-1`:
+
+- `create` runs `createdb` there.
+- `snapshot` runs `pg_dump` there.
+- `restore --into` runs `createdb` and `pg_restore` there, and `dropdb` if the restore fails.
+- `restore` is the destructive one: it runs `dropdb --if-exists --force`, then `createdb` and `pg_restore`.
+
+The name guard runs first and stops `kmp` and `callready` whatever the container, and `restore` also needs a matching `snapshot.json`. Any other database name would still be created, dumped or dropped on the other checkout's server. Until the default changes, pass `--container callready-db-1` on this machine, every time.
+
+Found by the S1-8b builder. Benjamin decided on 2026-11-29 that the default should change; that is ticket S1-8c.

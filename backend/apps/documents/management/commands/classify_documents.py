@@ -22,7 +22,8 @@ values and confidences, both outcomes, the tag links with their provisional and 
 (a link a person removed is kept with the machine's assignment, D-105's dated note of 10 November
 2026, night), the proposed and discarded suggestions, and the seconds the call took, or the
 error. The database named ``kmp`` is
-refused (D-84 decision 1) through the same gate the measurement scripts apply.
+refused (D-84 decision 1) through the same gate the measurement scripts apply, and so is the one
+named ``callready`` (CallReady's C-10).
 
 **``proposed_tags``** holds the Topic values outside the scheme the run proposed, at any confidence,
 each with its dimension (D-129). It was ``proposed_topics``, without the dimension, in records made

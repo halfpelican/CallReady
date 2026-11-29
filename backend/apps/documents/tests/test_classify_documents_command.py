@@ -171,6 +171,19 @@ def test_the_kmp_database_is_refused(employee, monkeypatch, stub_ai_service):
     assert not DocumentAnalysis.objects.exists()
 
 
+def test_the_callready_database_is_refused(employee, monkeypatch, stub_ai_service):
+    """C-10 guards callready as D-84 decision 1 guards kmp, through the same gate: nothing is
+    classified."""
+    document = make_document(employee, "Leave policy")
+    monkeypatch.setattr(command_module, "database_name", lambda: "callready")
+
+    with pytest.raises(CommandError, match="callready stays as it is"):
+        run("--document", str(document.id))
+
+    assert stub_ai_service.classify_calls == []
+    assert not DocumentAnalysis.objects.exists()
+
+
 def test_a_removed_link_is_recorded_as_removed_and_counted_apart(employee, tmp_path):
     """D-105's dated note of 10 November 2026 (night): a link a person removed stays beside the
     machine's assignment, so the record lists it with ``removed: true``, and the summary line counts

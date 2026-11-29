@@ -25,7 +25,7 @@ attempts log's own lines, so they are the counts the provider billed), and per m
 date and attendees, the run's status and reason, the summary's elements, and every action item as
 stored: the description, the owner as the transcript named them and the user it resolved to, the
 deadline as said and the date it resolved to, and the passages. The database named ``kmp`` is
-refused (D-84 decision 1).
+refused (D-84 decision 1), and so is the one named ``callready`` (CallReady's C-10).
 """
 
 import json
@@ -58,6 +58,11 @@ from scripts.measurement_record import (
 )
 
 _USAGE = re.compile(r"completion_tokens=(\d+) prompt_tokens=(\d+)")
+
+
+def database_name() -> str:
+    """The configured database's name, never its URL: the record carries no credential."""
+    return connection.settings_dict["NAME"]
 
 
 class SummarisationUsage(logging.Handler):
@@ -162,7 +167,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        database = connection.settings_dict["NAME"]
+        database = database_name()
         try:
             refuse_protected_database(database)
         except RecordError as exc:

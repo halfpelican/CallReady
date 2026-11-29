@@ -61,7 +61,8 @@ Each refuses with exit code 2, and nothing is asked:
    (scripts/thread_set.py), with its frozen scoring rule. ``--threads`` also refuses the
    options that belong to a question set (--questions, --with-history, --scores-only,
    --kind).
-3. A recorded run is never taken against the ``kmp`` database (D-84 decision 1).
+3. A recorded run is never taken against the ``kmp`` database (D-84 decision 1), nor against
+   ``callready``, which CallReady's C-10 keeps the same way.
 4. scripts/check_flm.py's three checks pass (D-83 decision 3).
 5. For a recorded run, FLM is v0.9.39, by the CLI and by the server (D-83 decision 1).
 6. For a recorded run on a set that names a manifest, the indexed corpus is exactly that
@@ -1377,7 +1378,8 @@ def main() -> int:
         print(f"Question set: {set_path}, {len(questions)} question(s) valid, "
               f"{asked_by_both} asked by both roles, so {len(runs)} run(s)")
 
-    # Gate 3: never a recorded measurement of kmp (D-84 decision 1). The NAME only.
+    # Gate 3: never a recorded measurement of kmp (D-84 decision 1), or of callready (C-10).
+    # The NAME only.
     database = str(settings.DATABASES["default"].get("NAME", ""))
     if recorded:
         try:

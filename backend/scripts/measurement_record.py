@@ -7,7 +7,8 @@ on the same rules:
 - the commit SHA (``git rev-parse HEAD``), and whether tracked files have uncommitted
   changes, since a SHA names a commit and not a working tree;
 - the SHA-256 of the database dump the run starts from (D-84 decision 1), 64 hex digits;
-- the database name, never its URL or credentials, and never ``kmp`` for a measurement.
+- the database name, never its URL or credentials, and never ``kmp`` for a measurement, nor
+  ``callready``, which CallReady's C-10 keeps the same way.
 
 Run on its own, it writes the same record for a run made by another tool, so the FLM version
 and the dump hash sit beside any results file::
@@ -33,8 +34,18 @@ REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 # D-84 decision 1: "kmp stays as it is". No measurement is taken on it or recorded against it,
 # and no script here dumps or restores it.
 PROTECTED_DATABASE = "kmp"
-# Restore drops the database it is given, so these are refused as well as kmp.
-NEVER_RESTORED = frozenset({PROTECTED_DATABASE, "postgres", "template0", "template1"})
+# CallReady's C-10: where port 5432 belongs to another checkout, the working database is named
+# callready (CALLREADY_DB_NAME in .env), and it is kept exactly as kmp is.
+CALLREADY_DATABASE = "callready"
+# Every working database, with the reason its refusal gives. This is the one list: the set below,
+# NEVER_RESTORED and refuse_protected_database all read it. Matched by exact name, any case.
+PROTECTED_REASONS = {
+    PROTECTED_DATABASE: "kmp stays as it is (D-84 decision 1)",
+    CALLREADY_DATABASE: "callready stays as it is (D-84 decision 1, C-10)",
+}
+PROTECTED_DATABASES = frozenset(PROTECTED_REASONS)
+# Restore drops the database it is given, so these are refused as well as the protected ones.
+NEVER_RESTORED = PROTECTED_DATABASES | {"postgres", "template0", "template1"}
 DATABASE_NAME_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
 SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 
@@ -129,13 +140,17 @@ def check_database_name(name: str) -> str:
     return name
 
 
-def refuse_protected_database(name: str, refused: frozenset[str] = frozenset({PROTECTED_DATABASE})) -> None:
-    """RecordError if ``name`` is one this run must not touch. Case-insensitive."""
-    if (name or "").lower() in refused:
+def refuse_protected_database(name: str, refused: frozenset[str] = PROTECTED_DATABASES) -> None:
+    """RecordError if ``name`` is one this run must not touch. Case-insensitive.
+
+    By default ``refused`` is the protected databases, kmp and callready. A restore passes
+    NEVER_RESTORED, which adds PostgreSQL's own databases.
+    """
+    lowered = (name or "").lower()
+    if lowered in refused:
         raise RecordError(
             f"refusing to use the database {name!r}: "
-            + ("kmp stays as it is (D-84 decision 1)" if name.lower() == PROTECTED_DATABASE
-               else "it is a PostgreSQL system database")
+            + PROTECTED_REASONS.get(lowered, "it is a PostgreSQL system database")
         )
 
 

@@ -351,6 +351,8 @@ request that fails is tried up to three times:
 ```
 
 Both refuse the database named `kmp`, the one `.env.example` and `docker-compose.yml` set up (D-84
-decision 1). On `kmp`, **Generate Summary** on a meeting's page writes that meeting's summary. A
+decision 1), and the database named `callready`, which a machine whose port 5432 belongs to another
+checkout sets up instead (CallReady's C-10, in the root `docs/decisions/`). On either,
+**Generate Summary** on a meeting's page writes that meeting's summary. A
 document that is already classified has no such control: **Classify now** shows only on a document
 that was never classified.

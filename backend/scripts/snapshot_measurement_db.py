@@ -42,8 +42,9 @@ PostgreSQL has any role or user name in it redacted before it is shown.
 
 **What it refuses**, with exit code 2 and before running anything in the container:
 
-- the database ``kmp``, always (D-84: kmp stays as it is), and for a restore, which drops the
-  database it is given, ``postgres``, ``template0`` and ``template1`` too;
+- the database ``kmp``, always (D-84: kmp stays as it is), and ``callready`` the same way
+  (CallReady's C-10); and for a restore, which drops the database it is given, ``postgres``,
+  ``template0`` and ``template1`` too;
 - a name that is not a plain identifier;
 - an output folder, or a media folder, inside a git checkout. A dump holds every account's
   password hash and must never be committed (CLAUDE.md section 7), and a media folder inside
@@ -206,7 +207,7 @@ PG_RESTORE = 'exec pg_restore -U "$POSTGRES_USER" --no-owner --exit-on-error --d
 
 
 def snapshot(database: str, media_root: Path, out_dir: Path, container: str) -> dict:
-    check_name(database, frozenset({measurement_record.PROTECTED_DATABASE}))
+    check_name(database, measurement_record.PROTECTED_DATABASES)
     out_dir = out_dir.resolve()
     media_root = media_root.resolve()
     check_outside_checkouts(out_dir, "the output folder")

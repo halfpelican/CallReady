@@ -1458,7 +1458,7 @@ Applying the tag again restores the link (`200`).
 **The management command** `python manage.py classify_documents --all | --document <uuid>...
 [--out record.json]` runs the same path per document and writes the Objective 05 record (D-106:
 database, commit, per-document values, outcomes, links, seconds or error). It refuses the
-database `kmp`. Since D-139 it writes each document's summary too, as every classification run
+databases `kmp` and `callready`. Since D-139 it writes each document's summary too, as every classification run
 does.
 
 **The summary backfill** `python manage.py summarise_documents [--force] [--id <uuid>...]
@@ -1483,7 +1483,7 @@ and `classified_at` stay exactly as they are, so a person's corrections stand. R
   database reaches a reader only through the scoped routes. Its `--out` record holds every
   document's title, summary and key points, an Administrator-only document's included, so it is
   kept with the server's logs and never inside a checkout.
-  It refuses the database `kmp`.
+  It refuses the databases `kmp` and `callready`.
 - **Cost.** One `classify_document` operation per document: one request, or for a document longer
   than `CLASSIFICATION_INPUT_TOKENS` one per section, up to `MAXIMUM_SUMMARY_SECTIONS`, and a final
   one, each of up to `MAXIMUM_CLASSIFY_ATTEMPTS` attempts.

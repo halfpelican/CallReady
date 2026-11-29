@@ -177,6 +177,24 @@ def test_kmp_is_refused_whatever_its_case(scripts, name):
         record.refuse_protected_database(name)
 
 
+@pytest.mark.parametrize("name", ["callready", "CALLREADY", "CallReady"])
+def test_callready_is_refused_whatever_its_case(scripts, name):
+    """C-10: where port 5432 is another checkout's, the working database is callready, kept as kmp is."""
+    record = scripts("measurement_record")
+    with pytest.raises(record.RecordError, match=r"callready stays as it is \(D-84 decision 1, C-10\)"):
+        record.refuse_protected_database(name)
+
+
+def test_callready_is_refused_by_exact_name_as_kmp_is(scripts):
+    """Not a prefix: pytest's own test_callready, and a measurement database named after it, pass,
+    as test_kmp and kmp_obj02_20261027 do. Restore refuses callready too, since it drops its target."""
+    record = scripts("measurement_record")
+    for name in ("test_callready", "callready_obj02_20261129", "callready2"):
+        record.refuse_protected_database(name)
+    with pytest.raises(record.RecordError, match="callready stays as it is"):
+        record.refuse_protected_database("callready", record.NEVER_RESTORED)
+
+
 def test_a_measurement_database_is_not_refused_and_restore_also_refuses_system_databases(scripts):
     record = scripts("measurement_record")
     record.refuse_protected_database("kmp_obj02_20261027")
@@ -447,6 +465,22 @@ def test_snapshot_refuses_kmp(snapshot_module, tmp_path, capsys):
     assert not (tmp_path / "snap").exists()
 
 
+@pytest.mark.parametrize("name", ["callready", "CALLREADY"])
+def test_snapshot_refuses_callready(snapshot_module, tmp_path, monkeypatch, capsys, name):
+    """C-10: callready is never dumped under the measurement rule. Refused on its name, before FLM
+    is asked for its version and before docker is reached."""
+    def no_flm():
+        raise AssertionError("FLM must not be asked when the request is refused")
+
+    monkeypatch.setattr(snapshot_module.check_flm, "flm_version", no_flm)
+    code = snapshot_module.main(["snapshot", "--database", name, "--media-root", str(tmp_path),
+                                 "--out-dir", str(tmp_path / "snap")])
+    assert code == 2
+    out = capsys.readouterr().out
+    assert "callready stays as it is" in out and "Nothing was run in the container." in out
+    assert not (tmp_path / "snap").exists()
+
+
 def test_snapshot_refuses_an_output_folder_inside_a_checkout(snapshot_module, tmp_path, capsys):
     inside = REPOSITORY_ROOT / "corpus" / "objective-02" / "runs" / "never-created-by-this-test"
     code = snapshot_module.main(["snapshot", "--database", "kmp_obj02_test", "--media-root",
@@ -511,10 +545,42 @@ def test_restore_refuses_kmp_and_the_system_databases(snapshot_module, tmp_path,
     assert code == 2
 
 
+@pytest.mark.parametrize(
+    "name, reason", [("kmp", "kmp stays as it is"), ("callready", "callready stays as it is"),
+                     ("CallReady", "callready stays as it is")],
+)
+def test_restore_refuses_a_protected_database_even_given_a_verified_snapshot_of_it(
+    snapshot_module, tmp_path, capsys, name, reason
+):
+    """Restore drops the database it is given. A snapshot that verifies does not change that: the
+    name is refused first, so nothing is dropped and MEDIA_ROOT is not replaced. (Without the name
+    gate the run would reach docker, which this module's fixture turns into a failure.)"""
+    folder, record = make_snapshot(tmp_path, database=name)
+    write_record(snapshot_module, folder, record)
+    media_root = tmp_path / "media-root"
+    (media_root / "documents").mkdir(parents=True)
+    (media_root / "documents" / "kept.txt").write_bytes(b"the working database's upload")
+
+    code = snapshot_module.main(["restore", "--database", name, "--media-root", str(media_root),
+                                 "--from-dir", str(folder)])
+
+    assert code == 2
+    out = capsys.readouterr().out
+    assert reason in out and "Nothing was run in the container." in out
+    assert (media_root / "documents" / "kept.txt").read_bytes() == b"the working database's upload"
+
+
 @pytest.mark.parametrize("name", ["kmp", "KMP", "postgres", "bad-name"])
 def test_create_refuses_kmp_the_system_databases_and_a_bad_name(snapshot_module, name, capsys):
     assert snapshot_module.main(["create", "--database", name]) == 2
     assert "Nothing was run in the container." in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name", ["callready", "CALLREADY"])
+def test_create_refuses_callready(snapshot_module, name, capsys):
+    assert snapshot_module.main(["create", "--database", name]) == 2
+    out = capsys.readouterr().out
+    assert "callready stays as it is" in out and "Nothing was run in the container." in out
 
 
 def test_a_verified_snapshot_passes_verification(snapshot_module, tmp_path):
@@ -542,7 +608,9 @@ def restore_into(module, folder, *, media_root, copy="kmp_voyage_test"):
                         "--media-root", str(media_root), "--from-dir", str(folder)])
 
 
-@pytest.mark.parametrize("copy", ["kmp_obj02_test", "KMP_OBJ02_TEST", "kmp", "postgres", "bad-name"])
+@pytest.mark.parametrize(
+    "copy", ["kmp_obj02_test", "KMP_OBJ02_TEST", "kmp", "callready", "CALLREADY", "postgres", "bad-name"]
+)
 def test_restore_into_refuses_the_snapshots_own_database_and_protected_names(
     snapshot_module, tmp_path, copy, capsys
 ):

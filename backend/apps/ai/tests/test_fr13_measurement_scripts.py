@@ -564,6 +564,16 @@ def test_a_recorded_thread_run_refuses_kmp_before_flm(tmp_path):
     assert "FLM gate" not in completed.stdout
 
 
+def test_a_recorded_thread_run_refuses_callready_before_flm(tmp_path):
+    """C-10: callready, the working database where port 5432 is another checkout's, as kmp is."""
+    completed = run_harness("--threads", str(THREADS), "--dump-sha256", GOOD_HASH,
+                            "--out", str(tmp_path / "x.json"),
+                            database_url="postgres://nobody:nothing@127.0.0.1:1/callready")
+    assert completed.returncode == 2, completed.stdout + completed.stderr
+    assert "callready stays as it is" in completed.stdout
+    assert "FLM gate" not in completed.stdout
+
+
 def test_the_thread_run_refuses_when_flm_is_not_there():
     completed = run_harness("--threads", str(THREADS), "--unrecorded")
     assert completed.returncode == 2, completed.stdout + completed.stderr
@@ -715,6 +725,14 @@ def test_the_http_check_refuses_kmp_even_unrecorded():
     completed = run_http_check("--unrecorded", database_url="postgres://nobody:nothing@127.0.0.1:1/kmp")
     assert completed.returncode == 2, completed.stdout + completed.stderr
     assert "kmp stays as it is" in completed.stdout
+
+
+def test_the_http_check_refuses_callready_even_unrecorded():
+    """C-10: callready is refused exactly as kmp is, before the accounts are even looked for."""
+    completed = run_http_check("--unrecorded", database_url="postgres://nobody:nothing@127.0.0.1:1/callready")
+    assert completed.returncode == 2, completed.stdout + completed.stderr
+    assert "callready stays as it is" in completed.stdout
+    assert "KMP_CORPUS_ADMIN_EMAIL" not in completed.stdout
 
 
 def test_the_http_check_refuses_without_the_accounts():

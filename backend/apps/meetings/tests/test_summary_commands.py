@@ -209,6 +209,28 @@ def test_it_needs_exactly_one_way_of_choosing_meetings():
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "name, reason",
+    [("kmp", "kmp stays as it is"), ("callready", "callready stays as it is")],
+)
+def test_a_protected_database_is_refused_and_nothing_is_summarised(
+    stub_ai_service, monkeypatch, name, reason
+):
+    """D-84 decision 1 keeps kmp, and C-10 keeps callready the same way, through the measurement
+    scripts' own gate: refused before a meeting is selected, so no run is made."""
+    from apps.meetings.management.commands import summarise_meetings
+
+    meeting = a_meeting_without_a_run()
+    monkeypatch.setattr(summarise_meetings, "database_name", lambda: name)
+
+    with pytest.raises(CommandError, match=reason):
+        run("summarise_meetings", "--missing")
+
+    assert stub_ai_service.summarise_calls == []
+    assert not MeetingSummary.objects.filter(meeting=meeting).exists()
+
+
+@pytest.mark.django_db
 def test_missing_summarises_only_meetings_with_no_run_and_enough_text(stub_ai_service, tmp_path):
     older = a_meeting_without_a_run()
     short = a_meeting_without_a_run(

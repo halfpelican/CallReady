@@ -21,7 +21,8 @@ of the set it used, so the run can be checked against the frozen file.
 
 The rules that hold throughout:
 
-- **`kmp` is never touched** (D-84 §1). Every script below refuses a database named `kmp`.
+- **`kmp` is never touched** (D-84 §1). Every script below refuses a database named `kmp`, and
+  one named `callready`, which CallReady's C-10 keeps the same way.
 - **The questions and the threads run before NFR-09, or the snapshot is restored first.** NFR-09
   uploads documents, which become retrieval candidates. The harness refuses a recorded run when
   the indexed corpus is not exactly the manifest's 25 items, so a forgotten restore is caught.
@@ -176,7 +177,7 @@ It prints the FLM version twice: from `flm version`, and from the running server
 ```
 
 - **`create`** runs `createdb` in the `kmp_prototype-db-1` container, as the container's own
-  user. It refuses `kmp`, and it fails if the database already exists.
+  user. It refuses `kmp` and `callready`, and it fails if the database already exists.
 - **`migrate`** builds the schema, including the pgvector extension, from empty.
 
 **Writes:** a new empty database, then its schema, in the container's volume.

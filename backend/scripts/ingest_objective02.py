@@ -48,7 +48,7 @@ overwritten (D-84 decision 1): a new run writes to a dated folder of its own, fo
 **What a full run records, and what it checks first (D-83, D-84, D-85).** Before signing in, it
 runs scripts/check_flm.py's checks and refuses unless they pass and FLM is v0.9.39, because an
 ingestion on a noisy FLM stores noise as the index. It refuses if the database its own process
-reads is ``kmp``. It observes the server at ``--base-url`` (scripts/server_record.py: the
+reads is ``kmp``, or ``callready`` (CallReady's C-10). It observes the server at ``--base-url`` (scripts/server_record.py: the
 listening process's command line and the reply's Server header) and refuses one that is
 positively not D-85's Waitress at 24 threads, unless ``--any-server`` is passed. The results
 carry the commit SHA, whether tracked files had uncommitted changes, the FLM version, the
@@ -524,7 +524,8 @@ def main():
     record = None
     if not args.search_only:
         # The database this process reads, by NAME. Never kmp for a run of this script
-        # (D-84 decision 1), and named in the results so a reader can see which it was.
+        # (D-84 decision 1), nor callready (C-10), and named in the results so a reader can see
+        # which it was.
         database = orm_database_name()
         print(f"This process reads the database {database!r}; the server must write to the same one.")
         try:

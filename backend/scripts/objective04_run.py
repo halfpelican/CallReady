@@ -15,7 +15,7 @@ process, so each summary runs here when its ingestion commits rather than in a t
 die with the script.
 
 **Which database.** Whatever DATABASE_URL names; the name is printed first and ``kmp`` is refused
-(D-84). Use a database made for the run. The roster's users (corpus/objective-04/roster.json) are
+(D-84), as is ``callready`` (CallReady's C-10). Use a database made for the run. The roster's users (corpus/objective-04/roster.json) are
 created if absent, with unusable passwords: nobody signs in as them, and "resolves to a user on
 the system" means one of them.
 
