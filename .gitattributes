@@ -3,3 +3,7 @@
 gradlew  text eol=lf
 *.sh     text eol=lf
 *.bat    text eol=crlf
+
+# The demo set is bundled into the app and read by Python later. LF on every clone
+# keeps the bundled bytes identical whatever the machine's autocrlf setting.
+demo-data/** text eol=lf

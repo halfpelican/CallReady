@@ -1,0 +1,31 @@
+Graduate Technology Program
+Example Bank
+Sydney NSW or Melbourne VIC
+Graduate program, two years, full-time
+
+SYNTHETIC DEMO AD. The employer, the program and every detail below are invented for the CallReady demo.
+
+About the program
+The Example Bank Graduate Technology Program is a two-year program with four six-month rotations across our technology teams: software engineering, data and analytics, cyber security, and cloud platforms. You will be paid a full graduate salary from day one, have a dedicated buddy and a senior mentor, and finish the program in a permanent role.
+
+What you will do
+- Work in agile delivery teams building and supporting the systems behind everyday banking.
+- Write, test and review code, or build data pipelines and reports, depending on your rotation.
+- Learn how a regulated organisation manages risk, security and change.
+- Take part in structured training, hackathons and community volunteering days.
+
+Who we are looking for
+- You have completed, or will complete before the start date, a degree in IT, computer science, engineering, data science, mathematics or a related field.
+- You can program in at least one language such as Python, Java, JavaScript or C#.
+- You understand the basics of databases and SQL.
+- You enjoy solving problems with others and can explain your thinking.
+- You have full working rights in Australia.
+
+Our recruitment process
+1. Online application with your resume and academic transcript.
+2. Online assessment: a short coding task and a situational judgement test.
+3. A recorded video interview.
+4. An assessment centre with a group exercise and an interview.
+5. Offers are made to successful candidates.
+
+Applications are reviewed after the closing date. Please do not call the graduate recruitment team to ask about the status of your application.

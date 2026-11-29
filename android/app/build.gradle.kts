@@ -7,6 +7,50 @@ plugins {
     alias(libs.plugins.androidx.room3)
 }
 
+/**
+ * Copies the demo set's `.json` and `.txt` files from the repo's top-level `demo-data/` into
+ * [outputDir]`/demo-data/`, which AGP registers as a generated assets directory. The app then reads
+ * them as `assets/demo-data/...`. `demo-data/` stays the only copy in git; the README is not bundled.
+ */
+abstract class BundleDemoDataAssets : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val demoDataDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val fileSystem: FileSystemOperations
+
+    @TaskAction
+    fun bundle() {
+        fileSystem.sync {
+            from(demoDataDir) {
+                include("**/*.json", "**/*.txt")
+            }
+            into(outputDir.dir("demo-data"))
+        }
+    }
+}
+
+/**
+ * Hands the raw `demo-data/` directory to the unit tests (system property `callready.demoDataDir`)
+ * for the guard test that scans every file, and declares it as a test input so that editing a demo
+ * file re-runs the tests.
+ */
+class DemoDataDirectoryArgument(
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val directory: File,
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> = listOf("-Dcallready.demoDataDir=${directory.absolutePath}")
+}
+
+// The synthetic demo set (SPEC F6). It lives once, at the repo root, so the backend (S6-4) reads the
+// same files as the app.
+val demoDataSourceDir: Directory = layout.projectDirectory.dir("../../demo-data")
+
 // Backend base URL baked into BuildConfig. The default is a reserved, unresolvable
 // placeholder (.invalid, RFC 2606), not a real endpoint. Override per machine with
 // -Pcallready.backendBaseUrl=... or in ~/.gradle/gradle.properties (never commit a real URL
@@ -56,8 +100,21 @@ android {
                 // Robolectric loads its native SQLite/graphics runtime with System.load. JDK 24+
                 // warns about that (and will later block it) unless native access is granted.
                 it.jvmArgs("--enable-native-access=ALL-UNNAMED")
+                it.jvmArgumentProviders.add(DemoDataDirectoryArgument(demoDataSourceDir.asFile))
             }
         }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val bundleDemoData = tasks.register<BundleDemoDataAssets>(
+            "bundle${variant.name.replaceFirstChar { it.uppercaseChar() }}DemoDataAssets",
+        ) {
+            demoDataDir.set(demoDataSourceDir)
+        }
+        // Every variant, release included: demo mode must work on a fresh install (SPEC section 9).
+        variant.sources.assets?.addGeneratedSourceDirectory(bundleDemoData, BundleDemoDataAssets::outputDir)
     }
 }
 

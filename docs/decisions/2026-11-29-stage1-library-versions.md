@@ -288,6 +288,23 @@ Settled by the S1-1 build and confirmed by the reviewer's own run (Temurin JDK 2
 - **Finding:** Android can hand over an incoming number as a percent-encoded `tel:` URI (`tel:%2B61...`). The normaliser decodes it; without that, every call would look withheld.
 - **Unresolved 5 still open:** the ACMA page itself has not been read directly. Benjamin to confirm the list in a browser before S1-5 relies on it.
 
+## Outcome after S1-4: first CI run (orchestrator, 2026-11-29)
+
+Both workflows ran green on GitHub for commit `d3d57df` (Android run 46248305528, Backend run 46248171313).
+
+- **Unresolved 7: settled.** The `ubuntu-26.04` runner (image 20261122.9.1) ships `android-37.0`, and `compileSdk { version = release(37) }` resolved to it with no SDK download or licence prompt.
+- The `ubuntu-26.04` label is served. actionlint 1.7.12 calls it unknown; that is a false positive.
+- Robolectric runs on Linux: 27 suites, 261 tests, 0 failures, the same as on Windows. Its SDK jar was downloaded once and saved to the dedicated cache.
+- The Room schema generated on Linux matches the file committed from Windows.
+- Lint on the runner reported 0 errors and 18 warnings, one more than locally. The extra one is an online newer-version check, which is why the job does not fail on warning counts.
+- Cold Android run: 3 minutes 55 seconds.
+- Known quirk: `gh run download` of the `android-reports` artifact fails to fully extract on Windows, because two test-report folders differ only by letter case. The XML results still extract; view the HTML report on GitHub or on Linux.
+
+## Outcome after S1-5 (orchestrator, 2026-11-29)
+
+- **Unresolved 5: settled by Benjamin.** He checked the ACMA fiction-numbers page in a browser before the S1-5 commit and reported the blocks checked. Details are in `2026-11-29-demo-data-format.md`.
+- The demo set uses only numbers from the Android canary allow-list, which now also holds two specific landlines from the (03) 7010 and (02) 5550 blocks.
+
 ## Still to test on the real phone
 
 Nothing in Stage 1 depends on the phone. Carry forward to S4: measure libphonenumber's first-call latency inside the `CallScreeningService` on the phone. The spec's allow-first rule means it cannot delay the response, but it affects how quickly the notification appears. If it is slow, consider the asset-based `MetadataLoader` from the libphonenumber FAQ.

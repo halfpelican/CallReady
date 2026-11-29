@@ -4,6 +4,8 @@ import au.com.callready.data.appinfo.AppInfoRepository
 import au.com.callready.data.appinfo.BuildConfigAppInfoRepository
 import au.com.callready.data.caller.CallerMatcher
 import au.com.callready.data.caller.LocalCallerMatcher
+import au.com.callready.data.demo.DemoDataRepository
+import au.com.callready.data.demo.RoomDemoDataRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -20,4 +22,8 @@ abstract class RepositoryModule {
     /** Incoming-call matching over the local database (S1-3). Used by the screening service (S4-3). */
     @Binds
     abstract fun bindCallerMatcher(impl: LocalCallerMatcher): CallerMatcher
+
+    /** Loads and clears the bundled demo set (S1-5). Used by the demo-mode switch (S3-5). */
+    @Binds
+    abstract fun bindDemoDataRepository(impl: RoomDemoDataRepository): DemoDataRepository
 }

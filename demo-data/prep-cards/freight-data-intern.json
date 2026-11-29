@@ -1,0 +1,51 @@
+{
+  "summary": "Example Freight Co, through a recruitment agency, wants a part-time data intern to replace manual spreadsheet reports with reliable Power BI dashboards. The role needs strong Excel, working SQL and a practical attitude, with VBA and logistics knowledge as a bonus.",
+  "keyRequirements": [
+    "Strong Excel: lookups, pivot tables, clean formulas",
+    "Working SQL against operational data",
+    "Power BI dashboards for delivery and fleet metrics",
+    "Defining and documenting metrics with the operations team",
+    "Explaining unusual patterns to depot managers",
+    "Two to three days a week for six months"
+  ],
+  "pitch60s": "I'm a final-year IT student who enjoys turning spreadsheets nobody trusts into dashboards people actually use. In my capstone I cleaned and linked three messy exports, wrote SQL views for weekly metrics and built a Power BI dashboard, and in my retail job I traced recurring stocktake discrepancies back to how deliveries were recorded, which got the process fixed. I'm comfortable with lookups and pivot tables, I write things down so the next person can follow them, and I can do two to three days a week alongside my final semester.",
+  "stories": [
+    {
+      "requirement": "Strong Excel: lookups, pivot tables, clean formulas",
+      "example": "Student society survey clean-up",
+      "star": {
+        "situation": "Five years of survey results had inconsistent column names and formats.",
+        "task": "Combine them into one table to compare results over time.",
+        "action": "Mapped the columns, used lookups to standardise answers and built pivot tables for each question.",
+        "result": "A single tidy table and a short report the committee still uses."
+      }
+    },
+    {
+      "requirement": "Explaining unusual patterns to depot managers",
+      "example": "Stocktake discrepancies in a retail job",
+      "star": {
+        "situation": "Stocktake counts kept missing the same few products.",
+        "task": "Find out why before the next count.",
+        "action": "Compared delivery records with counts and showed the store manager a simple table of the pattern.",
+        "result": "The way deliveries were recorded changed and the discrepancy stopped."
+      }
+    }
+  ],
+  "likelyQuestions": [
+    "What interests you about freight and logistics data?",
+    "Which tools did you use for your last dashboard, and who used it?",
+    "How would you automate a report that someone rebuilds by hand every week?",
+    "Explain the difference between a lookup and a join.",
+    "How would you define on-time delivery, and who should agree on it?",
+    "Have you used VBA?"
+  ],
+  "questionsToAsk": [
+    "Which report causes the operations team the most pain today?",
+    "Where does the warehouse data live, and who will give me access?",
+    "What would make you want to offer the graduate role at the end of the internship?"
+  ],
+  "redFlags": [
+    "No VBA experience; explain how you would automate with Power Query or SQL instead.",
+    "No logistics background; show you have read the ad closely and ask good questions about the operation."
+  ]
+}

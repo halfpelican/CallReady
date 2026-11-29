@@ -1,0 +1,29 @@
+Graduate Software Developer
+Example Software Studio
+Melbourne VIC (office based, flexible hours)
+Graduate program, full-time, February start
+
+SYNTHETIC DEMO AD. The employer, the role and every detail below are invented for the CallReady demo.
+
+Who we are
+Example Software Studio is a team of about forty people building booking and scheduling software for allied health clinics. Our product is used by physiotherapists, dietitians and psychologists to manage appointments, reminders and invoices.
+
+The role
+We take two graduates each year. You will join one of our product teams and ship real features in your first month, with a senior developer pairing with you for the first twelve weeks.
+
+What you will work on
+- Features across our Kotlin back end and our TypeScript web front end.
+- Automated tests at every level, from unit tests to end-to-end checks.
+- Code reviews, both giving and receiving them.
+- Fixing bugs reported by clinics, and talking to our support team to understand them.
+- Small improvements to our build pipeline and developer tooling.
+
+What we look for
+- A degree in software engineering, computer science, IT or a related field, completed by February.
+- Solid programming fundamentals in any language. We care more about how you think than which language you know.
+- At least one project you built yourself or in a team and can talk about in depth.
+- Comfort with Git and the basics of testing.
+- Curiosity, kindness and a willingness to ask questions.
+
+Our process
+A short phone conversation, a take-home exercise that should take no more than three hours, an interview about your exercise and your projects, and a final conversation with two members of the team.

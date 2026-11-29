@@ -1,0 +1,34 @@
+Digital Health Intern
+Example Health Network
+Melbourne VIC (hybrid, three days a week on site)
+Internship, 12 weeks, paid
+
+SYNTHETIC DEMO AD. The employer, role and every detail below are invented for the CallReady demo.
+
+About us
+Example Health Network runs four community hospitals and a growing virtual care service. Our Clinical Informatics team turns data from patient administration, pathology and outpatient systems into reports that clinicians and managers actually use.
+
+About the role
+We are offering a 12-week paid internship for a student in the final year of an IT, data science, health informatics or similar degree. You will join a small team of analysts and data engineers and work on a real project: cleaning and linking outpatient appointment data so the virtual care service can see where patients miss follow-up appointments.
+
+What you will do
+- Write SQL queries to extract and join appointment, referral and clinic data.
+- Clean and validate data in Python or R, and document every assumption you make.
+- Build a simple dashboard that shows missed follow-ups by clinic and by week.
+- Present your findings to clinicians and the service manager at the end of the placement.
+- Follow our data governance rules for working with de-identified patient data.
+
+About you
+- Comfortable with SQL (joins, grouping, window functions are a bonus).
+- Some experience with Python or R for data cleaning and analysis.
+- Able to explain technical work in plain language to people who are not technical.
+- Interested in how data can improve patient care.
+- Awareness of health data privacy and why it matters.
+- Available three days a week for the full 12 weeks.
+
+Nice to have
+- Exposure to health data standards such as FHIR or HL7.
+- Experience with a dashboard tool such as Power BI.
+
+How to apply
+Apply through your university careers portal with a resume and a short cover letter telling us which data project you are most proud of and why.

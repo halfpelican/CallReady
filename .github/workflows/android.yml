@@ -8,11 +8,13 @@ on:
     branches: [main]
     paths:
       - "android/**"
+      - "demo-data/**" # bundled into the app as assets and read by the unit tests
       - ".gitattributes" # keeps gradlew LF-only so it runs on Linux
       - ".github/workflows/android.yml"
   pull_request:
     paths:
       - "android/**"
+      - "demo-data/**"
       - ".gitattributes"
       - ".github/workflows/android.yml"
   workflow_dispatch:

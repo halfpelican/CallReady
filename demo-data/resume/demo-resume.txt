@@ -1,0 +1,43 @@
+JORDAN SAMPLE
+Melbourne VIC | 0491 570 313 | jordan.sample@example.com | https://example.org/jordan-sample
+
+SYNTHETIC DEMO RESUME. Jordan Sample is an invented person. Every school, employer, project and detail below is made up for the CallReady demo.
+
+PROFILE
+Final-year information technology student majoring in health informatics, with hands-on experience cleaning and reporting on messy data. I like turning spreadsheets nobody trusts into dashboards people use, and I can explain the results to people who are not technical.
+
+EDUCATION
+Bachelor of Information Technology (Health Informatics major), Example University
+Final year, completing at the end of this year. Weighted average mark: Distinction.
+Relevant units: Database Systems, Data Wrangling with Python, Health Information Systems, Data Visualisation, Software Engineering Project, Privacy and Ethics in Computing.
+
+PROJECTS
+Clinic wait-time dashboard (capstone, team of four)
+- Cleaned and linked three exported spreadsheets of synthetic outpatient appointments in Python (pandas), documenting every assumption in a data dictionary.
+- Wrote SQL views to calculate wait times by clinic and by week, using window functions for rolling averages.
+- Built a Power BI dashboard and presented it to a panel of academic staff and a visiting clinician; our team received the highest mark in the cohort.
+
+Volunteer roster app (personal project)
+- Built a small web app in Kotlin and TypeScript that lets a community food bank publish its weekly volunteer roster.
+- Added unit tests and a simple build pipeline; about thirty volunteers use it each week.
+
+Survey data clean-up (student society)
+- Merged five years of member survey results with inconsistent column names into one tidy table and wrote a short report on what changed over time.
+
+EXPERIENCE
+Student IT Helpdesk Assistant, Example University Library (casual, two years)
+- Resolve account, printing and Wi-Fi issues for students and staff, in person and through the ticket queue.
+- Wrote step-by-step guides that cut repeat tickets about printing setup.
+
+Retail Team Member, Example Grocer (casual, three years)
+- Handled stocktake counts and spotted recurring discrepancies, which led to a fix in how deliveries were recorded.
+- Trained new team members on the registers and on closing procedures.
+
+SKILLS
+Data: SQL, Python (pandas), R basics, Excel (lookups, pivot tables), Power BI
+Software: Kotlin, TypeScript, Git, unit testing
+Ways of working: agile team projects, documentation, presenting findings to non-technical audiences
+Health informatics: privacy principles, de-identification, introductory knowledge of clinical coding
+
+REFEREES
+Available on request.

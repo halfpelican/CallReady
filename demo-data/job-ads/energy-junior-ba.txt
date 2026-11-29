@@ -1,0 +1,31 @@
+Junior Business Analyst
+Example Energy
+Melbourne VIC (hybrid)
+Full-time, entry level
+
+SYNTHETIC DEMO AD. The employer, the role and every detail below are invented for the CallReady demo.
+
+About Example Energy
+Example Energy is a mid-sized electricity and gas retailer with a focus on solar and battery customers. We are replacing our billing platform over the next two years and need people who can connect the business and the delivery teams.
+
+The opportunity
+This is an entry-level role for a recent graduate who wants to build a career in business analysis. You will support senior business analysts on the billing replacement project and learn the craft on the job.
+
+Key responsibilities
+- Run workshops and interviews with customer service, billing and finance teams to understand how they work today.
+- Write clear user stories and acceptance criteria, and keep them up to date in Jira.
+- Draw current-state and future-state process maps.
+- Analyse data in Excel to size problems and check that requirements are met.
+- Help testers prepare test scenarios and triage defects.
+- Keep documentation accurate and easy to find.
+
+About you
+- A degree in business, information systems, IT or a related field.
+- Strong written communication and attention to detail.
+- Confident with Excel; experience with SQL is a plus.
+- Familiar with agile ways of working, ideally with some exposure to Jira or a similar tool.
+- Experience with process mapping, from a course or a project, is highly regarded.
+- An interest in the energy market and the shift to renewables.
+
+To apply
+Apply through our careers portal. There are no phone enquiries for this role.

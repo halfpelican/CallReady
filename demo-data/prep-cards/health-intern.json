@@ -1,0 +1,61 @@
+{
+  "summary": "Example Health Network wants a twelve-week intern to clean and link outpatient appointment data and show where patients miss follow-up appointments. They need solid SQL, Python or R for cleaning, and someone who can explain findings to clinicians in plain language.",
+  "keyRequirements": [
+    "SQL across joined appointment and referral data",
+    "Data cleaning in Python or R, with assumptions documented",
+    "A dashboard of missed follow-ups by clinic and week",
+    "Explaining findings to clinicians and managers",
+    "Care with de-identified patient data",
+    "Three days a week for the full twelve weeks"
+  ],
+  "pitch60s": "I'm a final-year IT student majoring in health informatics, and the work in this ad is very close to my capstone. My team took three messy appointment spreadsheets, cleaned and linked them in Python, wrote SQL views for wait times by clinic and week, and built a Power BI dashboard that we presented to academic staff and a visiting clinician. I kept a data dictionary of every assumption, because the clinician's first question was always where a number came from. I'd like to do the same thing with real outpatient data, and I can commit to three days a week for the whole placement.",
+  "stories": [
+    {
+      "requirement": "Data cleaning in Python or R, with assumptions documented",
+      "example": "Capstone clinic wait-time dashboard",
+      "star": {
+        "situation": "Three exported spreadsheets of appointments used different clinic names and date formats.",
+        "task": "Produce one table the team could trust for wait-time analysis.",
+        "action": "Wrote pandas scripts to standardise names and dates, removed duplicates, and recorded every rule in a data dictionary.",
+        "result": "One clean table; the panel singled out the data dictionary when they gave our team the top mark."
+      }
+    },
+    {
+      "requirement": "SQL across joined appointment and referral data",
+      "example": "Wait-time SQL views in the capstone",
+      "star": {
+        "situation": "The dashboard needed weekly wait times per clinic with a rolling average.",
+        "task": "Calculate them in the database rather than by hand in a spreadsheet.",
+        "action": "Wrote SQL views joining appointments to clinics, with window functions for the rolling averages.",
+        "result": "The dashboard refreshed in seconds and the numbers matched a manual spot check."
+      }
+    },
+    {
+      "requirement": "Explaining findings to clinicians and managers",
+      "example": "Presenting the capstone to a visiting clinician",
+      "star": {
+        "situation": "Our audience included a clinician with no interest in the code.",
+        "task": "Make the findings useful to her in ten minutes.",
+        "action": "Led with two clear charts and one recommendation, and kept the technical detail for questions.",
+        "result": "She asked to keep the dashboard to show her own team."
+      }
+    }
+  ],
+  "likelyQuestions": [
+    "Why digital health rather than a general data role?",
+    "Walk us through how you cleaned the data in your capstone.",
+    "How would you handle a data quality problem you found halfway through the placement?",
+    "How would you explain a missed-appointment trend to a busy clinician?",
+    "What do you know about privacy rules for patient data?",
+    "Have you worked with FHIR or HL7?"
+  ],
+  "questionsToAsk": [
+    "What would a successful placement look like to the team at the end of the twelve weeks?",
+    "Who will use the missed follow-up dashboard day to day?",
+    "How does the team review and test the SQL that interns write?"
+  ],
+  "redFlags": [
+    "No hands-on experience with FHIR or HL7 yet; say what you have read and how you would learn it.",
+    "All your data experience is on synthetic or exported data, not a live clinical system."
+  ]
+}

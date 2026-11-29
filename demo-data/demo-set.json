@@ -1,0 +1,338 @@
+{
+  "formatVersion": 1,
+  "applications": [
+    {
+      "key": "health-intern",
+      "roleTitle": "Digital Health Intern",
+      "employer": "Example Health Network",
+      "roleType": "Internship",
+      "source": "uni",
+      "sourceUrl": "https://example.com/careers/digital-health-intern",
+      "status": "Interview",
+      "appliedOn": { "day": -24 },
+      "closesOn": { "day": -14 },
+      "nextStep": "Panel interview (video call)",
+      "nextStepDue": { "day": 2 },
+      "resumeVersionLabel": "resume-v3-health",
+      "notes": "Placement advertised on the uni careers board. The panel is the clinical informatics lead and a data engineer.",
+      "snapshot": {
+        "adFile": "job-ads/health-intern.txt",
+        "resumeFile": "resume/demo-resume.txt",
+        "capturedAt": { "day": -24, "time": "21:40" }
+      },
+      "contacts": [
+        {
+          "name": "Sam Sample",
+          "organisation": "Example University Careers",
+          "role": "Industry Placement Coordinator",
+          "email": "sam.sample@example.com",
+          "phoneNumbers": [
+            { "number": "0491 570 156", "label": "mobile" }
+          ]
+        },
+        {
+          "name": "Dana Demo",
+          "organisation": "Example Health Network",
+          "role": "Clinical Informatics Lead",
+          "email": "dana.demo@example.com"
+        }
+      ],
+      "prepCard": {
+        "file": "prep-cards/health-intern.json",
+        "model": "demo-handwritten",
+        "generatedAt": { "day": -9, "time": "19:05" }
+      },
+      "matchScore": {
+        "score": 78,
+        "matchedSkills": ["Python", "SQL", "data cleaning", "dashboards", "stakeholder communication"],
+        "missingSkills": ["FHIR", "HL7"],
+        "method": "demo-handwritten",
+        "computedAt": { "day": -24, "time": "21:45" }
+      },
+      "callLogs": [
+        {
+          "number": "0491 570 156",
+          "startedAt": { "day": -10, "time": "11:20" },
+          "callType": "screen",
+          "whoCalled": "Sam Sample, placement coordinator",
+          "questionsAsked": [
+            "Why digital health rather than a general data role?",
+            "Tell me about a time you cleaned up a messy data set.",
+            "Can you commit to three days a week for the full twelve weeks?"
+          ],
+          "outcome": "Passed to the hiring team for a panel interview",
+          "nextStep": "Panel interview (video call)",
+          "nextStepDue": { "day": 2 }
+        }
+      ]
+    },
+    {
+      "key": "freight-data-intern",
+      "roleTitle": "Data Analyst Intern",
+      "employer": "Example Freight Co",
+      "roleType": "Internship",
+      "source": "Seek",
+      "sourceUrl": "https://example.com/jobs/data-analyst-intern",
+      "status": "Contacted",
+      "appliedOn": { "day": -12 },
+      "closesOn": { "day": 5 },
+      "nextStep": "Phone screen with the hiring manager",
+      "nextStepDue": { "day": 1 },
+      "resumeVersionLabel": "resume-v2-data",
+      "notes": "Advertised by a recruitment agency. The same recruiter handled the insurance graduate role.",
+      "snapshot": {
+        "adFile": "job-ads/freight-data-intern.txt",
+        "resumeFile": "resume/demo-resume.txt",
+        "capturedAt": { "day": -12, "time": "20:05" }
+      },
+      "contacts": [
+        {
+          "name": "Alex Example",
+          "organisation": "Example Talent Partners",
+          "role": "Senior Recruiter",
+          "email": "alex.example@example.com",
+          "phoneNumbers": [
+            { "number": "0491 570 157", "label": "mobile" },
+            { "number": "(03) 7010 2481", "label": "office" }
+          ]
+        }
+      ],
+      "prepCard": {
+        "file": "prep-cards/freight-data-intern.json",
+        "model": "demo-handwritten",
+        "generatedAt": { "day": -4, "time": "18:30" }
+      },
+      "matchScore": {
+        "score": 71,
+        "matchedSkills": ["Excel", "SQL", "Power BI", "data visualisation"],
+        "missingSkills": ["logistics domain knowledge", "VBA"],
+        "method": "demo-handwritten",
+        "computedAt": { "day": -12, "time": "20:10" }
+      },
+      "callLogs": [
+        {
+          "number": "(03) 7010 2481",
+          "startedAt": { "day": -4, "time": "14:05" },
+          "callType": "admin",
+          "whoCalled": "Alex Example, recruiter",
+          "questionsAsked": [
+            "Do you have full working rights in Australia?",
+            "When could you start, and how many days a week?"
+          ],
+          "outcome": "Recruiter is putting me forward to the hiring manager",
+          "nextStep": "Phone screen with the hiring manager",
+          "nextStepDue": { "day": 1 }
+        },
+        {
+          "number": null,
+          "startedAt": { "day": -2, "time": "16:45" },
+          "callType": "screen",
+          "whoCalled": "Hiring manager's assistant (number withheld)",
+          "questionsAsked": [
+            "What interests you about freight and logistics data?",
+            "Which tools did you use for your last dashboard, and who used it?"
+          ],
+          "outcome": "Short pre-screen; the full phone screen is booked",
+          "nextStep": "Phone screen with the hiring manager",
+          "nextStepDue": { "day": 1 }
+        }
+      ]
+    },
+    {
+      "key": "bank-grad-tech",
+      "roleTitle": "Graduate Technology Program",
+      "employer": "Example Bank",
+      "roleType": "Graduate program",
+      "source": "LinkedIn",
+      "sourceUrl": "https://example.com/graduates/technology",
+      "status": "Applied",
+      "appliedOn": { "day": -6 },
+      "closesOn": { "day": 8 },
+      "nextStep": "Online assessment if shortlisted",
+      "resumeVersionLabel": "resume-v3-general",
+      "notes": "Large intake. Expect an automated assessment before anyone calls.",
+      "snapshot": {
+        "adFile": "job-ads/bank-grad-tech.txt",
+        "resumeFile": "resume/demo-resume.txt",
+        "capturedAt": { "day": -6, "time": "22:10" }
+      },
+      "contacts": [
+        {
+          "name": "Graduate Recruitment Team",
+          "organisation": "Example Bank",
+          "email": "graduates@example.com",
+          "phoneNumbers": [
+            { "number": "(02) 5550 3170", "label": "switchboard" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "energy-junior-ba",
+      "roleTitle": "Junior Business Analyst",
+      "employer": "Example Energy",
+      "roleType": "Entry level",
+      "source": "Seek",
+      "sourceUrl": "https://example.com/jobs/junior-business-analyst",
+      "status": "Applied",
+      "appliedOn": { "day": -3 },
+      "closesOn": { "day": 11 },
+      "resumeVersionLabel": "resume-v2-data",
+      "notes": "No contact details in the ad. Applied through the employer's own portal.",
+      "snapshot": {
+        "adFile": "job-ads/energy-junior-ba.txt",
+        "resumeFile": "resume/demo-resume.txt",
+        "capturedAt": { "day": -3, "time": "19:30" }
+      },
+      "matchScore": {
+        "score": 52,
+        "matchedSkills": ["Excel", "requirements gathering", "documentation"],
+        "missingSkills": ["process mapping", "Jira", "energy market knowledge"],
+        "method": "demo-handwritten",
+        "computedAt": { "day": -3, "time": "19:35" }
+      }
+    },
+    {
+      "key": "council-it-support",
+      "roleTitle": "IT Support Officer (part-time)",
+      "employer": "Example City Council",
+      "roleType": "Part-time",
+      "source": "direct",
+      "sourceUrl": "https://example.com/council/careers/it-support-officer",
+      "status": "Draft",
+      "closesOn": { "day": 9 },
+      "nextStep": "Tailor the resume for service desk work",
+      "nextStepDue": { "day": 4 },
+      "notes": "Could fit around the final semester."
+    },
+    {
+      "key": "software-grad-dev",
+      "roleTitle": "Graduate Software Developer",
+      "employer": "Example Software Studio",
+      "roleType": "Graduate program",
+      "source": "LinkedIn",
+      "sourceUrl": "https://example.com/careers/graduate-developer",
+      "status": "Offer",
+      "appliedOn": { "day": -45 },
+      "closesOn": { "day": -35 },
+      "nextStep": "Reply to the written offer",
+      "nextStepDue": { "day": 6 },
+      "resumeVersionLabel": "resume-v3-general",
+      "notes": "Offer is for a February start. Compare with the health internship before replying.",
+      "snapshot": {
+        "adFile": "job-ads/software-grad-dev.txt",
+        "resumeFile": "resume/demo-resume.txt",
+        "capturedAt": { "day": -45, "time": "20:50" }
+      },
+      "contacts": [
+        {
+          "name": "Morgan Mockup",
+          "organisation": "Example Software Studio",
+          "role": "Engineering Manager",
+          "email": "morgan.mockup@example.com",
+          "phoneNumbers": [
+            { "number": "0491 570 158", "label": "mobile" }
+          ]
+        }
+      ],
+      "callLogs": [
+        {
+          "number": "0491 570 158",
+          "startedAt": { "day": -30, "time": "10:00" },
+          "callType": "interview",
+          "whoCalled": "Morgan Mockup, engineering manager",
+          "questionsAsked": [
+            "Talk me through a project you built from start to finish.",
+            "How do you decide what to test first?",
+            "Tell me about a disagreement in a team project and how it was resolved.",
+            "What would you want to learn in your first six months?"
+          ],
+          "outcome": "Moved to the final round",
+          "nextStep": "Final interview in the office",
+          "nextStepDue": { "day": -26 }
+        },
+        {
+          "number": "+61 491 570 158",
+          "startedAt": { "day": -8, "time": "15:30" },
+          "callType": "other",
+          "whoCalled": "Morgan Mockup, engineering manager",
+          "outcome": "Verbal offer; the written offer follows by email",
+          "nextStep": "Reply to the written offer",
+          "nextStepDue": { "day": 6 }
+        }
+      ]
+    },
+    {
+      "key": "insurance-data-grad",
+      "roleTitle": "Graduate Data Analyst",
+      "employer": "Example Insurance Group",
+      "roleType": "Graduate program",
+      "source": "Seek",
+      "sourceUrl": "https://example.com/jobs/graduate-data-analyst",
+      "status": "Rejected",
+      "appliedOn": { "day": -38 },
+      "closesOn": { "day": -28 },
+      "resumeVersionLabel": "resume-v2-data",
+      "notes": "Feedback: they wanted more SQL used on real production data.",
+      "contacts": [
+        {
+          "name": "Alex Example",
+          "organisation": "Example Talent Partners",
+          "role": "Senior Recruiter",
+          "email": "alex.example@example.com",
+          "phoneNumbers": [
+            { "number": "0491570157", "label": "mobile" }
+          ]
+        }
+      ],
+      "callLogs": [
+        {
+          "number": "0491 570 157",
+          "startedAt": { "day": -33, "time": "09:45" },
+          "callType": "screen",
+          "whoCalled": "Alex Example, recruiter",
+          "questionsAsked": [
+            "How would you find duplicate customer records in a table?",
+            "What is the difference between an inner join and a left join?",
+            "Why insurance?"
+          ],
+          "outcome": "Not progressed after the screen"
+        }
+      ]
+    },
+    {
+      "key": "retail-vacation-analyst",
+      "roleTitle": "Summer Vacation Analyst",
+      "employer": "Example Retail Group",
+      "roleType": "Vacation program",
+      "source": "uni",
+      "sourceUrl": "https://example.com/early-careers/vacation-program",
+      "status": "Withdrawn",
+      "appliedOn": { "day": -40 },
+      "closesOn": { "day": -30 },
+      "resumeVersionLabel": "resume-v1",
+      "notes": "Withdrew because the program dates clashed with the health internship.",
+      "contacts": [
+        {
+          "name": "Pat Placeholder",
+          "organisation": "Example Retail Group",
+          "role": "Early Careers Advisor",
+          "email": "pat.placeholder@example.com"
+        }
+      ]
+    },
+    {
+      "key": "museum-data-assistant",
+      "roleTitle": "Casual Collections Data Assistant",
+      "employer": "Example Museum of Science",
+      "roleType": "Casual",
+      "source": "direct",
+      "sourceUrl": "https://example.org/museum/jobs/collections-data-assistant",
+      "status": "Closed",
+      "appliedOn": { "day": -60 },
+      "closesOn": { "day": -50 },
+      "resumeVersionLabel": "resume-v1",
+      "notes": "The listing closed with no response."
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+Data Analyst Intern
+Example Freight Co (advertised by Example Talent Partners)
+Melbourne VIC (on site, warehouse and head office)
+Internship, 6 months, part-time, paid hourly
+
+SYNTHETIC DEMO AD. The employer, the agency, the role and every detail below are invented for the CallReady demo.
+
+Our client
+Example Freight Co moves pallets and parcels for retailers across three states from two distribution centres. The business has grown quickly and its reporting has not kept up. Much of it still lives in large spreadsheets.
+
+The role
+As the Data Analyst Intern you will work with the operations manager to replace manual spreadsheet reports with something faster and more reliable. Two to three days a week, for six months, with the chance of a graduate role at the end.
+
+Responsibilities
+- Pull delivery, depot and fleet data from the warehouse management system using SQL.
+- Tidy and reconcile data in Excel, and automate repetitive steps where you can.
+- Build and maintain Power BI dashboards for on-time delivery, damaged freight and truck utilisation.
+- Help the operations team define the metrics that matter and keep the definitions written down.
+- Spot unusual patterns and explain them clearly to depot managers.
+
+What our client is looking for
+- Currently studying business analytics, IT, data science, engineering or similar.
+- Strong Excel skills: lookups, pivot tables, clean formulas.
+- Working knowledge of SQL.
+- Some experience with Power BI or another visualisation tool.
+- Clear communication and a practical, curious attitude.
+- Experience with VBA or knowledge of logistics is a bonus.
+
+How to apply
+Send your resume through the job board listing. Shortlisted candidates will get a short call from the recruiter, then a phone screen with the hiring manager.
