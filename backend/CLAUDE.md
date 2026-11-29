@@ -1,5 +1,7 @@
 # CLAUDE.md — Project 8, Organisational Knowledge Management Platform
 
+> **This platform is now the server for CallReady.** Everything in this file still applies to work in this directory. Scope and order come from `docs/SPEC.md` and `docs/BACKLOG.md` at the repository root, not from the M6 gate or `M6-BUILD-PROMPT.md`, which are kept as the capstone's history. Paths in this file are relative to `backend/`. Requirement IDs for new work are `CR-nn`; commits use the root convention `S<stage>-<n>:`. The agents live in the root `.claude/agents/`.
+
 Read this before touching anything. It is the single source of truth for how this
 repository is built. Where this file and a chat instruction disagree, say so rather
 than silently following one.

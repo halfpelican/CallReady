@@ -1,15 +1,16 @@
 # CallReady
 
-Android app plus a small backend that briefs the user when a recruiter calls. Read `docs/SPEC.md` before any design decision and `docs/BACKLOG.md` to find the current ticket.
+CallReady is an Android app plus a server that briefs the user when a recruiter calls. The server in `backend/` is a fork of the Organisational Knowledge Management Platform (Django 5 + DRF, PostgreSQL 16 + pgvector, React + Vite, Claude Haiku 5.5 + Voyage `voyage-4`). `docs/SPEC.md` sets scope; `docs/BACKLOG.md` sets order. Read `docs/SPEC.md` before any design decision and `docs/BACKLOG.md` to find the current ticket.
 
 ## Repo layout
 
 ```
-android/     Kotlin, Jetpack Compose, Room, Hilt, Retrofit (minSdk 29)
-backend/     FastAPI, Pydantic, scikit-learn, Dockerfile
-docs/        SPEC.md, BACKLOG.md, decisions/
-demo-data/   Synthetic applications, contacts and job ads only
-.github/     CI workflows
+android/     Kotlin, Jetpack Compose, Room cache and outbox, Hilt, Retrofit (minSdk 29)
+backend/     The platform fork: apps/, config/, frontend/, docs/, its own CLAUDE.md
+docs/        SPEC.md, BACKLOG.md, decisions/ (CallReady's C- decisions)
+demo-data/   Synthetic data only
+.claude/     All eight agents live here, at the root
+.github/     CI for Android and for the platform
 ```
 
 ## Environment
@@ -22,18 +23,9 @@ cd android
 .\gradlew.bat assembleDebug
 .\gradlew.bat testDebugUnitTest
 .\gradlew.bat lint
-
-# Backend
-cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
-ruff check .
-ruff format --check .
-pytest
-uvicorn app.main:app --reload
-docker build -t callready-backend .
 ```
+
+Backend: the platform's commands are in `backend/README.md` and `backend/CLAUDE.md` (uv, Python 3.12, Docker for PostgreSQL, `pytest`, and `npm test` in `backend/frontend/`).
 
 Update this section if a command changes. Do not leave stale commands here.
 
@@ -42,57 +34,63 @@ Update this section if a command changes. Do not leave stale commands here.
 1. One ticket per session. Take the next unchecked ticket in `docs/BACKLOG.md` unless told otherwise.
 2. Before coding, state the plan in a few lines and wait for approval on anything that changes the spec, the data model or a public API.
 3. Write or update tests with the code. Run the relevant test command and show the result before saying a ticket is done.
-4. When a ticket is done: tick it in the backlog, summarise what changed and what to review, and remind Benjamin to commit. One commit per ticket, message format `S<stage>-<n>: <what changed>`.
+4. When a ticket is done: tick it in the backlog, summarise what changed and what to review, and commit it. One commit per ticket, message format `S<stage>-<n>: <what changed>`. The orchestrator may make the commit; Benjamin pushes.
 5. If something in the spec turns out to be wrong or impossible, stop and say so. Record the outcome in `docs/decisions/` as a short dated note.
 6. Benjamin reviews every stage. Explain non-obvious code in the summary so he can talk about it in an interview.
 
 ## Agents and orchestration
 
-The main session is the orchestrator. It plans, delegates, checks and reports. It does not write feature code itself except for small fixes to docs and config. Subagents live in `.claude/agents/`:
+The main session is the orchestrator. It plans, delegates, checks and reports. It does not write feature code itself except for small fixes to docs and config. Subagents live in `.claude/agents/`.
+
+Before any work inside `backend/`, read `backend/CLAUDE.md`. It governs everything in that directory: the provider rule, the tuned constants, the ten invariants, the migration rules and the definition of done. Paths in `backend/CLAUDE.md` and `backend/docs/` are relative to `backend/`. Two things in it are superseded here: scope and order come from `docs/SPEC.md` and `docs/BACKLOG.md`, not the M6 gate or `M6-BUILD-PROMPT.md`; and commits use this repository's `S<stage>-<n>:` convention. Inherited decisions are `D-nn` in `backend/docs/decisions.md`; CallReady's are `C-nn` in `docs/decisions/`.
 
 | Agent | Use it for |
 |---|---|
-| `android-builder` | Any ticket inside `android/` |
-| `backend-builder` | Any ticket inside `backend/` or `.github/` |
-| `docs-researcher` | Confirming Android, Gemini, Cloud Run or library behaviour from current docs before building on it |
-| `reviewer` | Independent read-only check of every finished ticket |
+| `django-backend` | Models, migrations, serializers, routes, auth, `backend/apps/applications/` |
+| `rag-pipeline` | Ingestion, retrieval, generation, the provider interface, prep cards |
+| `react-frontend` | Everything under `backend/frontend/` |
+| `android-builder` | Everything under `android/` |
+| `test-engineer` | The pytest and front-end suites |
+| `docs-researcher` | Confirming Android, hosting, Anthropic, Voyage and library behaviour from current docs |
+| `requirements-auditor` | Read-only check of finished work against the CR text in `docs/SPEC.md` |
+| `security-reviewer` | Read-only review of auth, exposure, tokens, hosting and the call path |
 
-Models: the orchestrator session runs Fable at high effort, set when the session is launched (`claude --model fable --effort high`). All four subagents run `claude-opus-5-5` at `xhigh` effort, set in their frontmatter. When delegating, do not pass a model or effort override; let each agent's definition decide.
+Models: the orchestrator session runs Fable at high effort, set when the session is launched (`claude --model fable --effort high`). All eight subagents run `claude-opus-5-5` at `xhigh` effort, set in their frontmatter. When delegating, do not pass a model or effort override; let each agent's definition decide.
 
 Per ticket:
 
 1. Orchestrator reads the ticket and the spec, and gives Benjamin a short plan. Wait for approval if the plan changes the spec, the data model or a public API.
 2. If the ticket depends on platform behaviour that changes, send `docs-researcher` first.
 3. Delegate to the right builder with the ticket ID, the spec sections to read, and the acceptance points.
-4. Send the builder's report to `reviewer`. On FAIL, send the must-fix list back to the builder and review again. Stop and ask Benjamin after two failed rounds.
-5. On PASS: tick the ticket in `docs/BACKLOG.md`, give Benjamin a summary with what to look at, and print the exact `git add` and `git commit` commands. Then stop and wait for him to commit before starting the next ticket.
+4. Send finished work to `requirements-auditor`, and also to `security-reviewer` when the ticket touches auth, tokens, hosting, uploads or the call path. On FAIL, send the must-fix list back to the builder and review again. Stop and ask Benjamin after two failed rounds.
+5. On PASS: tick the ticket in `docs/BACKLOG.md`, give Benjamin a summary with what to look at, and commit the ticket, or print the exact `git add` and `git commit` commands when he has said he will commit it himself. Never push; Benjamin pushes. Then stop before starting the next ticket.
 
-Run builders in parallel only when their tickets touch different top-level directories (one in `android/`, one in `backend/`). Never run two agents on the same directory at once. Subagents do not run git commands that change state.
+Parallel work: `android/` and `backend/` may run in parallel. Inside `backend/`, one agent at a time unless their files do not overlap and no migration is involved. Subagents do not run git commands that change state; only the orchestrator commits.
 
 ## Hard rules
 
 - Never commit real application data, phone numbers, resumes, API keys or `local.properties`. Demo data is synthetic and uses obviously fake names and numbers.
-- The Gemini key lives in Secret Manager (cloud) or an untracked `.env` (local). It never goes in the Android app.
+- Real personal data never enters the repository: no real applications, contact details, phone numbers, resumes, call notes, database dumps, media or keys, in code, tests, fixtures, corpus or docs.
+- Anthropic and Voyage keys live in an untracked `.env` locally and in the server's environment when hosted. Never in the Android app.
 - No network calls on the incoming-call path. The call screening service does a local Room lookup only.
-- The app never blocks, silences or rejects a call. It always responds "allow" first, then notifies.
-- The backend stores nothing and does not log request bodies.
-- Do not add features outside the spec (no Kanban board, no cover-letter generator).
+- The app never blocks, silences, rejects or records a call. It always responds "allow" first, then notifies.
+- Registration is closed in any deployment reachable from the internet (C-06). Anything that could reopen it goes to `security-reviewer`.
+- The server stays multi-role in code. Do not remove or bypass RBAC, permission-scoped retrieval or the dual-role tests to save time.
+- Do not add features outside `docs/SPEC.md`.
 
 ## Android conventions
 
 - MVVM: Composable → ViewModel (StateFlow) → Repository → Room DAO / Retrofit service.
 - Hilt for all dependencies. No singletons by hand.
+- The server is the source of truth. Room is a read cache plus an outbox. The device token is kept in encrypted storage and never logged. The server's base URL comes from build configuration.
 - Room migrations are written and tested once `v0.1` is tagged. Before that, destructive migration is acceptable.
 - Phone numbers are stored as E.164 via libphonenumber, default region AU.
 - Unit tests for ViewModels, repositories and number matching. Number matching needs cases for mobile, landline, `+61`, `0`-prefixed, spaces, and null (private number).
 
 ## Backend conventions
 
-- Pydantic models for every request and response.
-- The Gemini client sits behind an `LlmProvider` interface with a fake implementation for tests. Tests never call the real API.
-- Model name and other settings come from environment variables.
-- `ruff` for lint and format.
+Backend conventions are `backend/CLAUDE.md`.
 
 ## Things to verify, not assume
 
-Android call-screening behaviour and Gemini model names and quotas change. Check current official docs before implementing those parts and note what was found in `docs/decisions/`.
+Android call-screening behaviour, hosting options and prices, and Anthropic and Voyage model names, limits and prices change. Check current official docs before implementing those parts and note what was found in `docs/decisions/`.

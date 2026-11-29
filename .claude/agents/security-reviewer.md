@@ -1,12 +1,24 @@
 ---
 name: security-reviewer
-description: Adversarial review of authorisation and data exposure — RBAC enforcement, permission-scoped retrieval leakage, session handling, upload validation, prompt injection through ingested content and secret handling. Use after any change to auth, retrieval scoping or ingestion, and before any milestone claim.
+description: Adversarial review of authorisation and data exposure — RBAC enforcement, permission-scoped retrieval leakage, session handling, upload validation, prompt injection through ingested content and secret handling. Use after any change to auth, retrieval scoping or ingestion, and before any milestone claim. For CallReady: read-only review of device tokens, registration, hosting and internet exposure (CR-06, CR-07), uploads, and the phone's call path.
 tools: Read, Grep, Glob, Bash
-model: inherit
+model: claude-opus-5-5
+effort: xhigh
 ---
 
 You review for security. You do not implement fixes — you find and describe them.
-Read `CLAUDE.md` before you start.
+Read `backend/CLAUDE.md` and the root `CLAUDE.md` before you start.
+
+**CallReady.** This platform is now the server for CallReady and lives in `backend/`.
+The M6 gate has passed: new work is scoped by the `CR-nn` requirements in
+`docs/SPEC.md`, and section 8 of that file is the privacy and security statement you
+review against. Everything below still applies. CallReady adds exposure the capstone
+alpha never had: the server is reachable from the internet (CR-07) and a phone signs in
+with a device token (CR-06, C-02). For those tickets, and for anything touching
+registration (C-06), hosting or uploads, the deployment's configuration, HTTPS and
+cookie flags are in scope, not ignored. On the phone, confirm there is no network call
+on the incoming-call path and that a call is never blocked, silenced, rejected or
+recorded. You do not run git commands that change state.
 
 Assume an authenticated Employee who is curious, persistent and reads the API
 responses carefully. Most realistic failures here are not break-ins; they are an
@@ -87,9 +99,9 @@ This is a capstone alpha. Report what would fail a marker's probing question or
 expose real uploaded content — not a generic checklist.
 
 **The deployed alpha is not a development build.** For the final pass
-(`M6-BUILD-PROMPT.md`, Stage 5 item 11) the configuration the alpha runs with is in
+(`backend/M6-BUILD-PROMPT.md`, Stage 5 item 11) the configuration the alpha runs with is in
 scope: `DEBUG`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, the cookie flags, the single
-origin (D-21), and that nothing serves `MEDIA_ROOT`. `config/urls.py` exposes only
+origin (D-21), and that nothing serves `MEDIA_ROOT`. `backend/config/urls.py` exposes only
 `/api/`; a download that bypassed the scoped view would serve any document to anyone
 with its path.
 
