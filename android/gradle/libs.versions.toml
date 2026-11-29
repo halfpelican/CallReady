@@ -18,6 +18,7 @@ retrofit = "3.0.0"
 okhttp = "5.5.1"
 kotlinxSerialization = "1.9.0"   # newest built for Kotlin 2.2; bump only together with `kotlin`
 coroutines = "1.11.0"
+libphonenumber = "9.0.44"        # Google's artifact, not the Android fork (decision note section 5)
 robolectric = "4.18.1"
 androidxTestCore = "1.7.0"
 turbine = "1.2.1"
@@ -61,6 +62,9 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-coroutines-bom = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-bom", version.ref = "coroutines" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test" }
+
+# Phone numbers (E.164 normalisation)
+libphonenumber = { group = "com.googlecode.libphonenumber", name = "libphonenumber", version.ref = "libphonenumber" }
 
 # JVM unit tests
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }

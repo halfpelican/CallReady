@@ -98,6 +98,10 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
 
+    // Phone-number parsing and E.164 formatting. Plain-JVM library: metadata is read from
+    // classpath resources, so the normaliser needs no Context and is tested without Robolectric.
+    implementation(libs.libphonenumber)
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)

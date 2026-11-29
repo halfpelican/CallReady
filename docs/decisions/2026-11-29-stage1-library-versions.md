@@ -281,6 +281,13 @@ Settled by the S1-1 build and confirmed by the reviewer's own run (Temurin JDK 2
   - S1-5: every demo CallLog must be linked to a demo application, because a CallLog with no application has no demo marker and would survive demo deletion. Call only `deleteAllDemoData()`, never its two halves.
   - S3-5: the live count includes demo applications. Decide what demo mode does to the caller alert for real calls.
 
+## Outcome after S1-3 (orchestrator, 2026-11-29)
+
+- **Unresolved 6: settled.** With libphonenumber 9.0.44, every sampled ACMA fiction number normalises to the expected E.164 and passes `isValidNumber`: the 12 confirmed mobiles, the (02)/(03)/(07)/(08) 5550 and 7010 blocks sampled at 0000 and 9999, and 1800 160 401. A canary test in the Android suite keeps this true on library upgrades.
+- **Finding:** libphonenumber's general possibility check accepts an eight-digit Australian number with no area code (for example "5550 0100") and would format it as a wrong E.164. The normaliser rejects these with an extra fixed-line check. Validity still does not gate the result.
+- **Finding:** Android can hand over an incoming number as a percent-encoded `tel:` URI (`tel:%2B61...`). The normaliser decodes it; without that, every call would look withheld.
+- **Unresolved 5 still open:** the ACMA page itself has not been read directly. Benjamin to confirm the list in a browser before S1-5 relies on it.
+
 ## Still to test on the real phone
 
 Nothing in Stage 1 depends on the phone. Carry forward to S4: measure libphonenumber's first-call latency inside the `CallScreeningService` on the phone. The spec's allow-first rule means it cannot delay the response, but it affects how quickly the notification appears. If it is slow, consider the asset-based `MetadataLoader` from the libphonenumber FAQ.
