@@ -28,6 +28,8 @@ cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
+ruff check .
+ruff format --check .
 pytest
 uvicorn app.main:app --reload
 docker build -t callready-backend .
