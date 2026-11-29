@@ -35,10 +35,26 @@ Usage, in PowerShell (docs/measurement-runbook.md has the whole run)::
         --database kmp_obj02_20261027 --media-root C:\\kmp-measurement\\2026-10-27\\media `
         --out-dir C:\\kmp-measurement\\2026-10-27\\snapshot
 
+Every subcommand also takes ``--container NAME``, the database container to run in. Without it,
+the container is this checkout's own, found through Docker Compose as below.
+
 **Through the database container, as its own user.** pg_dump, dropdb, createdb and pg_restore
-run inside ``kmp_prototype-db-1`` (``--container``) with ``-U "$POSTGRES_USER"``, expanded by
-the container's own shell. No credential is read, passed or printed here, and an error from
-PostgreSQL has any role or user name in it redacted before it is shown.
+run inside the database container with ``-U "$POSTGRES_USER"``, expanded by the container's own
+shell. No credential is read, passed or printed here, and an error from PostgreSQL has any role
+or user name in it redacted before it is shown.
+
+**Which container (CallReady's C-10, S1-8c).** The one ``--container`` names, as given. Without
+it, this checkout's own: the ``db`` service of the docker-compose.yml beside ``scripts/``, as
+``docker compose ps --quiet db`` names it when run from that folder. That is the container
+``docker compose up -d`` makes there. COMPOSE_PROJECT_NAME in the folder's .env normally decides
+which project that is, but a COMPOSE_PROJECT_NAME or COMPOSE_FILE set in the shell overrides
+the .env, and two clones without one share the project name ``backend``. So Compose can name
+another checkout's container. The script therefore also reads the folder Compose recorded on
+the container (the ``com.docker.compose.project.working_dir`` label) and refuses a container
+that was not created from this checkout's folder. There is no default name and no fallback:
+when Compose cannot name exactly one running container of this checkout's, the script refuses.
+A fixed default would run, on a machine with two checkouts, in whichever checkout's container
+happened to carry that name.
 
 **What it refuses**, with exit code 2 and before running anything in the container:
 
@@ -53,7 +69,11 @@ PostgreSQL has any role or user name in it redacted before it is shown.
 - for a restore: a dump or media copy whose hash differs from snapshot.json, or a
   snapshot.json naming a different database;
 - for ``--into``: a COPY that is the snapshot's own database, or a protected name, and a
-  MEDIA_ROOT that already holds files, which would be another database's media.
+  MEDIA_ROOT that already holds files, which would be another database's media;
+- with no ``--container``: no docker-compose.yml beside ``scripts/``, no docker, a
+  ``docker compose ps`` that fails or names no running container, or more than one, and a
+  container with no working-folder label or one naming another folder. Checked where the
+  container is first needed, after every check above.
 """
 
 from __future__ import annotations
@@ -61,6 +81,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -74,7 +95,17 @@ if str(SCRIPTS_DIRECTORY) not in sys.path:
 import check_flm  # noqa: E402  for the FLM version the snapshot records
 import measurement_record  # noqa: E402
 
-DEFAULT_CONTAINER = "kmp_prototype-db-1"
+# This checkout's own database container is the `db` service of the compose file beside
+# scripts/, as Compose resolves it from that folder (C-10, S1-8c). There is no default name.
+COMPOSE_DIRECTORY = SCRIPTS_DIRECTORY.parent
+COMPOSE_FILE = COMPOSE_DIRECTORY / "docker-compose.yml"
+COMPOSE_SERVICE = "db"
+CONTAINER_ID = re.compile(r"[0-9a-f]{12,64}")
+# The folder `docker compose` was run from, which Compose records on every container it creates.
+WORKING_DIR_LABEL = "com.docker.compose.project.working_dir"
+WORKING_DIR_FORMAT = '{{index .Config.Labels "' + WORKING_DIR_LABEL + '"}}'
+# What a Go template prints for a key that is not there, if docker reads the raw JSON.
+NO_VALUE = "<no value>"
 RECORD_NAME = "snapshot.json"
 MEDIA_COPY_NAME = "media"
 REFUSED = 2
@@ -165,13 +196,120 @@ def docker() -> str:
     return found
 
 
-def check_container(container: str) -> None:
+def same_folder(label: str, directory: str | Path, *, paths=os.path) -> bool:
+    """Whether ``label``, a folder Compose recorded, is ``directory``.
+
+    Compared as text, the way the host compares paths: ``paths.normcase(paths.normpath(...))``
+    on both. On Windows that ignores case and treats / and \\ alike, and on every host a
+    trailing or doubled separator does not count. A sibling that shares the prefix, such as
+    ``backend-alpha``, is a different folder, and an empty label matches nothing. ``paths`` is
+    os.path; the tests pass ntpath or posixpath to check either host's rules on any host.
+    """
+    label = (label or "").strip()
+    if not label:
+        return False
+
+    def normal(path: str) -> str:
+        return paths.normcase(paths.normpath(path))
+
+    return normal(label) == normal(str(directory))
+
+
+def compose_container() -> str:
+    """This checkout's own database container, as Docker Compose names it. Refused otherwise.
+
+    ``docker compose ps --quiet db``, run from the folder that holds this checkout's
+    docker-compose.yml, so the project is the one ``docker compose up -d`` makes there. That
+    is normally COMPOSE_PROJECT_NAME from that folder's .env (C-10), or else the folder's own
+    name, but a COMPOSE_PROJECT_NAME or COMPOSE_FILE set in the shell overrides the .env. It
+    prints the ID of each running container of the service. Exactly one is accepted, and only
+    if the folder Compose recorded on it (WORKING_DIR_LABEL) is this checkout's. Anything else
+    is refused, never guessed at and never replaced by a fixed name.
+    """
+    def refuse(reason: str, advice: str | None = None) -> Refused:
+        return Refused(
+            f"cannot tell which container is this checkout's database: {reason}. "
+            + (advice or f"Start it with `docker compose up -d` from {COMPOSE_DIRECTORY}, or "
+                         "name the container with --container NAME.")
+        )
+
+    # Without a compose file in its working folder, Compose searches the parent folders and
+    # would answer for whichever project it found there.
+    if not COMPOSE_FILE.is_file():
+        raise refuse(f"{COMPOSE_FILE} does not exist")
+    try:
+        executable = docker()
+    except Refused as exc:
+        raise refuse(str(exc)) from exc
+    try:
+        completed = subprocess.run(
+            [executable, "compose", "ps", "--quiet", COMPOSE_SERVICE],
+            cwd=COMPOSE_DIRECTORY, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=60, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise refuse(f"`docker compose ps` could not be run ({exc})") from exc
+    if completed.returncode != 0:
+        error = (completed.stderr or "").strip().splitlines()
+        raise refuse(f"`docker compose ps` exited {completed.returncode}"
+                     + (f": {redact(error[-1])}" if error else ""))
+    found = (completed.stdout or "").split()
+    if not found:
+        raise refuse(f"Compose has no running container for the {COMPOSE_SERVICE} service")
+    if len(found) > 1:
+        raise refuse(f"Compose lists {len(found)} containers for the {COMPOSE_SERVICE} service, "
+                     "not one")
+    if not CONTAINER_ID.fullmatch(found[0]):
+        raise refuse(f"`docker compose ps` printed {found[0][:80]!r}, which is not a container ID")
+    container = found[0]
+
+    # Compose answered for whichever project this shell names. The container must show that it
+    # was created from this checkout's folder before anything runs in it.
+    try:
+        inspected = subprocess.run(
+            [executable, "inspect", "--format", WORKING_DIR_FORMAT, container],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise refuse(f"`docker inspect` could not be run ({exc})") from exc
+    if inspected.returncode != 0:
+        error = (inspected.stderr or "").strip().splitlines()
+        raise refuse(f"`docker inspect` exited {inspected.returncode} for the container {container} "
+                     "that Compose named" + (f": {redact(error[-1])}" if error else ""))
+    folder = (inspected.stdout or "").strip()
+    if folder in ("", NO_VALUE):
+        raise refuse(f"the container {container} that Compose named carries no {WORKING_DIR_LABEL} "
+                     f"label, so nothing shows it was created from {COMPOSE_DIRECTORY}")
+    if not same_folder(folder, COMPOSE_DIRECTORY):
+        raise refuse(
+            f"Compose named the container {container}, which was created from {folder}, not from "
+            f"this checkout's folder {COMPOSE_DIRECTORY}",
+            advice=("COMPOSE_PROJECT_NAME or COMPOSE_FILE set in this shell is the likely cause, "
+                    "since either overrides the folder's .env; otherwise another checkout uses the "
+                    "same Compose project name. Remove the variable from this shell, or give this "
+                    "checkout a COMPOSE_PROJECT_NAME of its own in its .env, or name the container "
+                    "with --container NAME."),
+        )
+    return container
+
+
+def check_container(container: str | None) -> str:
+    """The container every command then runs in, checked to be running.
+
+    ``container`` is the one --container names, used as given. None, with no --container,
+    means this checkout's own, from compose_container(). Resolved here, where the container is
+    first needed, so every earlier refusal still comes before docker is reached.
+    """
+    if container is None:
+        container = compose_container()
     completed = subprocess.run(
         [docker(), "inspect", "--format", "{{.State.Running}}", container],
         capture_output=True, text=True, timeout=60, check=False,
     )
     if completed.returncode != 0 or completed.stdout.strip() != "true":
         raise Refused(f"the container {container} is not running (docker compose up -d)")
+    return container
 
 
 def in_container(container: str, script: str, database: str, *, stdin=None, stdout=None,
@@ -206,7 +344,7 @@ PG_RESTORE = 'exec pg_restore -U "$POSTGRES_USER" --no-owner --exit-on-error --d
 # --- snapshot ----------------------------------------------------------------------------
 
 
-def snapshot(database: str, media_root: Path, out_dir: Path, container: str) -> dict:
+def snapshot(database: str, media_root: Path, out_dir: Path, container: str | None) -> dict:
     check_name(database, measurement_record.PROTECTED_DATABASES)
     out_dir = out_dir.resolve()
     media_root = media_root.resolve()
@@ -222,7 +360,7 @@ def snapshot(database: str, media_root: Path, out_dir: Path, container: str) -> 
                                                flm=version.as_record())
     except measurement_record.RecordError as exc:
         raise Refused(f"the snapshot cannot be recorded: {exc}") from exc
-    check_container(container)
+    container = check_container(container)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     dump = out_dir / f"{database}.dump"
@@ -286,13 +424,13 @@ def verify_snapshot(database: str, from_dir: Path) -> dict:
     return record
 
 
-def restore(database: str, media_root: Path, from_dir: Path, container: str) -> dict:
+def restore(database: str, media_root: Path, from_dir: Path, container: str | None) -> dict:
     check_name(database, measurement_record.NEVER_RESTORED)
     media_root = media_root.resolve()
     from_dir = from_dir.resolve()
     check_outside_checkouts(media_root, "MEDIA_ROOT")
     record = verify_snapshot(database, from_dir)
-    check_container(container)
+    container = check_container(container)
 
     in_container(container, DROPDB, database)
     in_container(container, CREATEDB, database)
@@ -308,7 +446,8 @@ def restore(database: str, media_root: Path, from_dir: Path, container: str) -> 
     return record
 
 
-def restore_into(database: str, copy: str, media_root: Path, from_dir: Path, container: str) -> dict:
+def restore_into(database: str, copy: str, media_root: Path, from_dir: Path,
+                 container: str | None) -> dict:
     """``restore --into``: the snapshot of ``database``, restored as the NEW database ``copy``.
 
     ``database`` is checked against snapshot.json and nothing else. No command names it,
@@ -330,7 +469,7 @@ def restore_into(database: str, copy: str, media_root: Path, from_dir: Path, con
             "empty folder, so they can never replace another database's."
         )
     record = verify_snapshot(database, from_dir)
-    check_container(container)
+    container = check_container(container)
 
     in_container(container, CREATEDB, copy)  # fails if it exists: nothing is ever replaced
     try:
@@ -348,11 +487,18 @@ def restore_into(database: str, copy: str, media_root: Path, from_dir: Path, con
     return record
 
 
-def create(database: str, container: str) -> None:
+def create(database: str, container: str | None) -> None:
     """An empty database for the measurement. createdb itself fails if it exists."""
     check_name(database, measurement_record.NEVER_RESTORED)
-    check_container(container)
+    container = check_container(container)
     in_container(container, CREATEDB, database)
+
+
+CONTAINER_HELP = (
+    "the database container to run in. Without it, this checkout's own: the db service of "
+    "docker-compose.yml, as `docker compose ps` names it from that folder; refused if Compose "
+    "cannot name exactly one running container, or names one created from another folder"
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -360,7 +506,8 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     create_command = commands.add_parser("create")
     create_command.add_argument("--database", required=True, help="the new database's name")
-    create_command.add_argument("--container", default=DEFAULT_CONTAINER)
+    # No default (S1-8c): None means "ask Compose for this checkout's own", in check_container.
+    create_command.add_argument("--container", default=None, metavar="NAME", help=CONTAINER_HELP)
     for name, folder in (("snapshot", "--out-dir"), ("restore", "--from-dir")):
         command = commands.add_parser(name)
         command.add_argument("--database", required=True, help="the measurement database's name")
@@ -368,7 +515,7 @@ def main(argv: list[str] | None = None) -> int:
                              help="the measurement server's MEDIA_ROOT")
         command.add_argument(folder, type=Path, required=True, dest="folder",
                              help="the snapshot folder, outside every git checkout")
-        command.add_argument("--container", default=DEFAULT_CONTAINER)
+        command.add_argument("--container", default=None, metavar="NAME", help=CONTAINER_HELP)
         if name == "restore":
             command.add_argument(
                 "--into", metavar="COPY",

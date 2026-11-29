@@ -51,15 +51,34 @@ Consequences:
 - On a machine using the C-10 settings, the backfill commands refuse the working database, exactly as they refuse `kmp` on a machine that sets nothing.
 - The hosted database (Stage 3) needs a name other than `callready` or `kmp` if those commands are to run there.
 
-## Known hazard, not fixed here
+## Addition, S1-8c: the snapshot script finds this checkout's own container
 
-`backend/scripts/snapshot_measurement_db.py` runs every one of its subcommands inside a container named by `--container`, and the default is `kmp_prototype-db-1`. On Benjamin's machine that is the other checkout's container. Run without `--container callready-db-1`:
+Found by the S1-8b builder; Benjamin decided on 2026-11-29 that it should be fixed.
 
-- `create` runs `createdb` there.
-- `snapshot` runs `pg_dump` there.
-- `restore --into` runs `createdb` and `pg_restore` there, and `dropdb` if the restore fails.
-- `restore` is the destructive one: it runs `dropdb --if-exists --force`, then `createdb` and `pg_restore`.
+**The hazard.** `backend/scripts/snapshot_measurement_db.py` runs every one of its subcommands inside a container named by `--container`, and the default was `kmp_prototype-db-1`. On Benjamin's machine that is the other checkout's container. Without `--container`, `create` ran `createdb` there, `snapshot` ran `pg_dump`, `restore --into` ran `createdb` and `pg_restore` (and `dropdb` if the restore failed), and `restore`, the destructive one, ran `dropdb --if-exists --force` before recreating the database. The name guard stopped `kmp` and `callready`, but any other database name would have been created, dumped or dropped on the other checkout's server.
 
-The name guard runs first and stops `kmp` and `callready` whatever the container, and `restore` also needs a matching `snapshot.json`. Any other database name would still be created, dumped or dropped on the other checkout's server. Until the default changes, pass `--container callready-db-1` on this machine, every time.
+**The fix.** There is no default container name any more. Without `--container`, the script does two things before it runs anything:
 
-Found by the S1-8b builder. Benjamin decided on 2026-11-29 that the default should change; that is ticket S1-8c.
+1. It asks Docker Compose for this checkout's database container (`docker compose ps --quiet db`, run from `backend/`). Normally `COMPOSE_PROJECT_NAME` in `backend/.env` decides which that is. If Compose cannot name exactly one running container, the script refuses.
+2. It checks that the container was created from this checkout's `backend/` folder, by reading the label Compose puts on every container it creates (`com.docker.compose.project.working_dir`). If the folder is another one, or the label is missing, the script refuses.
+
+A refusal exits with code 2 and runs nothing. An explicit `--container NAME` is used as given, with neither step. Every refusal that came before docker was reached still does.
+
+Step 2 was added after the S1-8c audit showed that step 1 alone was not enough: `COMPOSE_PROJECT_NAME` or `COMPOSE_FILE` set in the shell overrides `backend/.env`, and with `COMPOSE_PROJECT_NAME=kmp_prototype` Compose names the other checkout's container. Checked for real on 2026-11-30 with the script's own resolution function, which only lists and inspects: with no override it returned `callready-db-1`, and with that override it refused, naming the other checkout's folder.
+
+What follows from it:
+
+- The container is found from where the script file is, not from the current folder. Each checkout's copy of the script finds that checkout's container.
+- When the container is found through Compose, the `container` field of `snapshot.json` holds its full ID, not a name.
+- The folder check compares the path as text (ignoring case and separator style on Windows). A database started through a junction or symlink to `backend/` is refused; pass `--container` in that case.
+- Two clones that both lack a `.env` share the project name `backend`. The folder check tells them apart.
+
+## Still open
+
+The capstone's own instructions still name the capstone's machine layout:
+
+- `backend/docs/measurement-runbook.md` sets `$repo` and `$py` to the other checkout's folder (`...\KMP_Prototype\KMP_Prototype`), and two commands in its section 0 give the same folder in full. Followed as written on Benjamin's machine, its steps run the other checkout's copy of the scripts, which this fix never reaches, against the other checkout's database. Since S1-8c a warning at the top of its section 1 says so and points here; the paths themselves are unchanged.
+- `backend/docs/alpha-deployment.md` names the old alpha worktree in the same way, and sets `DATABASE_URL` to `127.0.0.1:5432` in two places, which on this machine is the other checkout's server.
+- One usage example in `backend/scripts/seed_objective02_tags.py` gives a database address on port 5432.
+
+Until these are rewritten or marked as the capstone's record, do not follow them on a machine that has both checkouts. Benjamin to decide where that is handled (S1-9 is the natural place).

@@ -116,6 +116,11 @@ Changing the order is a decision, not an edit to make on the day.
 
 ## 1. The names, in every PowerShell window used below
 
+> **CallReady: `$repo` and `$py` below name the platform's original checkout, not this one.**
+> Pasted as they are, every step runs that checkout's scripts against that checkout's `.env`. See
+> CallReady's C-10 note, `docs/decisions/2026-11-29-C-10-local-database-port-and-name.md` at the
+> repository root, under "Still open", before running anything here.
+
 Each step runs in a PowerShell window that has this block pasted into it. Environment variables
 belong to one window, and a value set in the shell wins over `.env`. A window without this block
 writes to whatever `.env` names, which in the main checkout is `kmp`.
@@ -176,8 +181,22 @@ It prints the FLM version twice: from `flm version`, and from the running server
 & $py manage.py migrate
 ```
 
-- **`create`** runs `createdb` in the `kmp_prototype-db-1` container, as the container's own
+- **`create`** runs `createdb` in this checkout's own database container, as the container's own
   user. It refuses `kmp` and `callready`, and it fails if the database already exists.
+- **Which container.** Without `--container`, every subcommand of the script (`create`,
+  `snapshot`, `restore`) asks Docker Compose for the `db` service's container, from the folder
+  that holds `docker-compose.yml` (`backend/` in CallReady). That is the container
+  `docker compose up -d` makes there. `COMPOSE_PROJECT_NAME` in that folder's `.env` normally
+  decides it (`callready-db-1` under CallReady's C-10 settings), but a `COMPOSE_PROJECT_NAME` or
+  `COMPOSE_FILE` set in the shell overrides the `.env`, and Compose would then name another
+  project's container. So the script also reads the folder Compose recorded on the container,
+  and refuses a container that was not created from this checkout's folder.
+- **When it refuses.** If Compose cannot name exactly one running container, or names one created
+  from another folder, the script refuses with exit 2 and runs nothing. Start the database with
+  `docker compose up -d` from that folder, or remove `COMPOSE_PROJECT_NAME` or `COMPOSE_FILE` from
+  the shell if the message names another folder, or name the container with `--container NAME`.
+  There is no default name: on a machine with two checkouts, a fixed one could be the other
+  checkout's.
 - **`migrate`** builds the schema, including the pgvector extension, from empty.
 
 **Writes:** a new empty database, then its schema, in the container's volume.
@@ -629,7 +648,7 @@ database.
 | Step | Writes | Where |
 |---|---|---|
 | 2 `check_flm.py` | nothing | — |
-| 3 `create`, `migrate` | an empty database, then its schema | `$db` in `kmp_prototype-db-1` |
+| 3 `create`, `migrate` | an empty database, then its schema | `$db` in this checkout's database container (step 3) |
 | 4 accounts | 1 Administrator, 21 load-test Employees | `$db` |
 | 5 server | uploads; audit, error and Waitress logs | `$root\media`, `$root\logs` |
 | 6 register | 1 Employee | `$db` |
