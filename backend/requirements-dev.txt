@@ -1,6 +1,0 @@
-# Local development and CI: the runtime set plus test and lint tools.
-# Never installed into the Docker image.
--r requirements.txt
-pytest==9.2.0
-httpx2==2.16.2
-ruff==0.17.6

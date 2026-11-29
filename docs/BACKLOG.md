@@ -1,81 +1,91 @@
-# CallReady — Backlog
+# CallReady — Backlog (v0.2, platform in backend/)
 
-One ticket per session. Tick the box, then commit: `S<stage>-<n>: <what changed>`. Commit at the end of every ticket, and push at the end of every stage.
+One ticket per session step. Tick the box, then commit: `S<stage>-<n>: <what changed>`. Push at the end of every stage with CI green.
 
-## Stage 0 — Before day one (Benjamin, no Claude needed)
+Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rules, and both of its test suites passing.
 
-- [ ] S0-1 Create public GitHub repo `halfpelican/callready` with MIT licence and Android + Python `.gitignore`
-- [ ] S0-2 Create a GCP project, attach billing, set a budget alert, enable Cloud Run, Artifact Registry, Secret Manager, Cloud Build
-- [ ] S0-3 Create a Gemini API key in Google AI Studio and store it in Secret Manager
-- [ ] S0-4 Confirm Android Studio, Docker Desktop, gcloud CLI, Python and Git are installed and signed in on the ThinkPad
-- [ ] S0-5 Turn on developer options and USB debugging on the phone; confirm the phone shows up in Android Studio
-- [ ] S0-6 Arrange a second number for test calls (another SIM, a landline, or a friend), including one that can call with the number withheld
-- [ ] S0-7 Gather inputs outside the repo: current resume, two or three real job ads saved as text, and a list of current live applications
-- [ ] S0-8 Create the Claude Project, paste in the project instructions, add SPEC.md, CLAUDE.md and BACKLOG.md as project knowledge
-- [ ] S0-9 Put CLAUDE.md in the repo root, SPEC.md and BACKLOG.md in `docs/`. Commit.
+## Done
 
-## Stage 1 — Foundations (Day 1)
+- [x] S1-1 Android and backend scaffolds
+- [x] S1-2 Room entities, DAOs and in-memory DAO tests
+- [x] S1-3 Phone-number normaliser and caller matcher with unit tests
+- [x] S1-4 GitHub Actions for Android and backend
 
-- [x] S1-1 Scaffold `android/` (Compose, Hilt, Room, Retrofit, minSdk 29) and `backend/` (FastAPI, pytest, ruff, Dockerfile). Both build and run a hello screen / `/health`
-- [x] S1-2 Room entities, DAOs and an in-memory DAO test suite for the section 6 data model
-- [x] S1-3 Phone-number normaliser and matcher with full unit tests (AU formats, null number)
-- [x] S1-4 GitHub Actions: Android unit tests + lint, backend pytest + ruff
-- [ ] S1-5 Synthetic demo data set in `demo-data/` and a loader
+## Stage 1 — finish foundations
 
-## Stage 2 — Backend live (Day 2)
+- [x] S1-5 Synthetic demo data set in `demo-data/` and a loader (unchanged; finish this in the current session before the pivot)
 
-- [ ] S2-1 `LlmProvider` interface, fake provider, Gemini provider with JSON schema output and one retry
-- [ ] S2-2 `POST /prep-card` with Pydantic validation and tests against the fake provider
-- [ ] S2-3 Shared-secret auth, no body logging, settings from environment
-- [ ] S2-4 Deploy to Cloud Run with the key from Secret Manager; smoke test from PowerShell
-- [ ] S2-5 Try three real job ads; tune the prompt; save before/after notes in `docs/decisions/`
+## Stage 1B — adopt the platform
 
-## Stage 3 — Tracker (Day 3)
+- [ ] S1-6 (Benjamin, by hand) Remove the FastAPI scaffold and import the platform into `backend/` with `git subtree add`. Copy in the v0.2 `docs/SPEC.md`, `docs/BACKLOG.md`, `docs/CLAUDE-CHANGES.md` and the two updated agent files. Agree the licence and README credit with the team in writing
+- [ ] S1-7 Apply `docs/CLAUDE-CHANGES.md`: update the root `CLAUDE.md`, add the banner to `backend/CLAUDE.md`, move the six platform agents from `backend/.claude/agents/` to the root `.claude/agents/`, set every agent to `model: claude-opus-5-5` and `effort: xhigh`, retire `backend-builder` and `reviewer`, write decision notes C-01 to C-09 in `docs/decisions/`
+- [ ] S1-8 Move the platform's CI workflow to the root `.github/workflows/` with `backend/` as its working directory, replacing `backend.yml`. Local check: database container up, `migrate`, `pytest`, and `npm test` in `backend/frontend/` all pass from the new location. CI green
+- [ ] S1-9 Remove the capstone measurement corpus and gate-only documents from the working tree (history keeps them), listing what was removed in a decision note. Root README rewritten for CallReady with the team credit
+- [ ] S1-10 Decision note on the phone's data: the Room schema becomes a read cache plus an outbox, and the server is the source of truth. List which entities change and which stay. No code yet
+- [ ] S1-11 `requirements-auditor`: confirm nothing the platform's invariants, scripts or tests rely on was removed or broken by the move
 
-- [ ] S3-1 Application list screen with status filter and "live" badge
-- [ ] S3-2 Add/edit application, contacts and phone numbers
-- [ ] S3-3 Snapshot on Applied: paste ad text, attach resume and cover letter, copy files into app storage
-- [ ] S3-4 Application detail screen
-- [ ] S3-5 Demo mode switch
+## Stage 2 — Applications on the server
 
-## Stage 4 — Caller alert (Day 4)
+- [ ] S2-1 CR-01: `backend/apps/applications/` models and migration (Application, Contact, PhoneNumber, StatusEvent), E.164 normalisation on save, matching the phone's status list
+- [ ] S2-2 CR-01: routes for applications, contacts and status changes; API contract and schema docs updated; tests from both roles
+- [ ] S2-3 CR-02: link Documents and Meetings to an Application; "Applied" requires the ad text and records the resume and cover letter sent
+- [ ] S2-4 CR-06: device-token sign-in for the phone (C-02), token list and revoke; `security-reviewer` review
+- [ ] S2-5 CR-06: one sync route returning live applications, contacts, numbers and prep-card state for the signed-in user
+- [ ] S2-6 CR-13: synthetic server-side demo corpus (job ads, resumes, call notes) and a loader command
+- [ ] S2-7 `requirements-auditor` on CR-01, CR-02 and the server side of CR-06
 
-- [ ] S4-1 Spike: read current Android docs, answer the five verification items in SPEC section 5, write the findings to `docs/decisions/`
-- [ ] S4-2 Call-screening role request flow with a clear explanation screen and notification permission
-- [ ] S4-3 `CallScreeningService`: allow first, local lookup, notification for the four cases in the spec
-- [ ] S4-4 Emulator tests with simulated calls, then real-phone tests: saved number, unknown number, withheld number, no live applications
-- [ ] S4-5 "Not a job call" action
+## Stage 3 — Hosting
 
-## Stage 5 — Prep cards and capture (Day 5)
+- [ ] S3-1 CR-07: `docs-researcher` prices the hosting choice in C-03 against the managed alternative; decision recorded
+- [ ] S3-2 CR-07: Linux container for Django with a production WSGI server; Compose file for server, database and HTTPS proxy; settings for hosts, CSRF origins and secure cookies
+- [ ] S3-3 CR-07: registration switch (C-06) with tests proving `/api/auth/register` refuses when closed
+- [ ] S3-4 CR-07: deploy runbook in `docs/deployment.md`; deploy; create the single account; database and media backup job
+- [ ] S3-5 `security-reviewer`: full pass on the internet-facing deployment. Must-fix items block real data
+- [ ] S3-6 Benjamin loads his real resume and job ads into the hosted instance through the web app. Nothing real goes in the repo
 
-- [ ] S5-1 Retrofit client, prep-card generation from the detail screen, cached in Room
-- [ ] S5-2 Prep card screen: full layout and compact "on the call" layout
-- [ ] S5-3 Notification tap deep-links to the right card or the live list
-- [ ] S5-4 After-call capture form and trigger (call-end detection or the 10-minute fallback)
-- [ ] S5-5 First-send privacy notice
+## Stage 4 — Android tracker and sync
 
-## Stage 6 — Data science layer (Day 6)
+- [ ] S4-1 CR-06: adapt the existing Room schema to the cache-and-outbox design in the S1-10 note; update DAO tests
+- [ ] S4-2 CR-06: Retrofit client against the API contract, token sign-in screen, encrypted token storage
+- [ ] S4-3 CR-06: sync on open and on a periodic background job; outbox retry
+- [ ] S4-4 CR-01: applications list and detail screens (read-only is enough for v0.1; editing happens on the web app)
+- [ ] S4-5 Demo mode on the phone from the S1-5 demo data
 
-- [ ] S6-1 `POST /match-score`: TF-IDF cosine + skills-vocabulary overlap, with tests
-- [ ] S6-2 Match score and skill-gap display on the detail screen
-- [ ] S6-3 Analytics screen: response rate by role type, days to first contact, callbacks by resume version, sample-size warnings
-- [ ] S6-4 Notebook in `backend/notebooks/` evaluating the scorer on the demo ads
+## Stage 5 — Caller alert
 
-## Stage 7 — Ship v0.1 (Day 7)
+- [ ] S5-1 CR-03: `docs-researcher` answers the verification items in SPEC section 6
+- [ ] S5-2 CR-03: role request flow, explanation screen, notification permission
+- [ ] S5-3 CR-03: `CallScreeningService`: allow first, local lookup with the existing matcher, notification for the four cases
+- [ ] S5-4 CR-03: emulator tests with simulated calls, then the real phone in flight mode with a saved, an unknown and a withheld number
+- [ ] S5-5 CR-03: "Not a job call" action. `security-reviewer` confirms no network on the call path
 
-- [ ] S7-1 Run the SPEC section 9 checklist on the real phone; fix what fails
-- [ ] S7-1b Limit Room's destructive-migration fallback to debug builds, and put a release build on the phone, before any real data is loaded (see `docs/decisions/2026-11-29-data-model-decisions-after-s1-2.md`)
-- [ ] S7-2 Load real applications into the phone (never into the repo)
-- [ ] S7-3 README: the story, a screenshot of the alert, architecture diagram, how to run in demo mode
-- [ ] S7-4 Tag `v0.1`, push, record a 60–90 second demo video in demo mode
+## Stage 6 — Prep cards and call capture
 
-## Pro phase — small tickets, one per session
+- [ ] S6-1 CR-04: prep-card operation on the provider interface (C-04): schema, prompt, stub-provider tests, provider contract doc updated
+- [ ] S6-2 CR-04: generate and fetch routes; stored per application; included in sync
+- [ ] S6-3 CR-04: Android prep-card screen, full and compact layouts; notification deep link
+- [ ] S6-4 CR-05: after-call form, outbox, call record created as a Meeting on the application (C-05)
+- [ ] S6-5 Tune the prep-card prompt on three real ads on the hosted instance; record before and after
 
-- [ ] P-1 Embedding-based match score; compare with TF-IDF in the notebook and README
-- [ ] P-2 Follow-up reminders from `nextStepDue`
-- [ ] P-3 Most-common-questions view from CallLog
-- [ ] P-4 Encrypted export/import of the database
-- [ ] P-5 Room migrations and migration tests
-- [ ] P-6 Accessibility and dark-theme pass
-- [ ] P-7 UI tests for the add-application and alert-tap flows
-- [ ] P-8 Add CallReady to resume, LinkedIn and Seek profile
+## Stage 7 — Web app and ship
+
+- [ ] S7-1 CR-08: applications list and detail pages in React, with front-end tests; navigation and wording changed to CallReady's
+- [ ] S7-2 Run the SPEC section 9 checklist on the real phone; fix what fails
+- [ ] S7-3 `requirements-auditor` and `security-reviewer` final pass
+- [ ] S7-4 README: the story, a screenshot of the alert, architecture diagram, how to run the demo. Tag `v0.1`, record a 60 to 90 second demo
+
+## Pro phase — one ticket per session
+
+- [ ] P-1 CR-09: ask scoped to one application
+- [ ] P-2 CR-10: skill match from stored embeddings, skill-gap list
+- [ ] P-3 CR-10: TF-IDF baseline and comparison notebook
+- [ ] P-4 CR-11: status timeline view (web, then phone)
+- [ ] P-5 CR-11: follow-up reminders
+- [ ] P-6 CR-11: tags and custom fields for applications in the web app
+- [ ] P-7 CR-12: analytics on the dashboard, with sample-size warnings
+- [ ] P-8 CR-05: call summaries and action items surfaced on the phone
+- [ ] P-9 CR-14: cover-letter draft and job summary
+- [ ] P-10 CR-14: LinkedIn headline and summary
+- [ ] P-11 Knowledge-gap log renamed and surfaced as "what to prepare"
+- [ ] P-12 Hosting upgrade to Cloud Run + Cloud SQL + object storage, if wanted for the portfolio
+- [ ] P-13 Add CallReady to resume, LinkedIn and Seek profile
