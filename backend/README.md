@@ -54,7 +54,9 @@ uv pip sync --python .venv/Scripts/python.exe requirements.txt
 #    keeps the provider it was set up with (D-131), so this is chosen once.
 Copy-Item .env.example .env
 
-# 3. PostgreSQL 16 + pgvector, the same database for every developer
+# 3. PostgreSQL 16 + pgvector, the same database for every developer.
+#    If port 5432 is already taken on this machine, set the port and the database name
+#    in .env first: .env.example shows the lines.
 docker compose up -d
 
 # 4. Build the schema from empty. The vector columns take AI_PROVIDER's width, and keep it:

@@ -1,11 +1,17 @@
 # Local PostgreSQL 16 + pgvector so all three developers run the same database
 # (Stage 1 item 3). Development credentials only: they match DATABASE_URL in
 # .env.example and are never used anywhere else.
+#
+# The host port and the database name can be set in .env (CallReady's C-10, in the
+# root docs/decisions/), for a machine where 5432 belongs to another checkout:
+# CALLREADY_DB_PORT and CALLREADY_DB_NAME, with a matching DATABASE_URL, and
+# COMPOSE_PROJECT_NAME for a container and volume of its own. Unset, everything is
+# as it always was: port 5432, database kmp.
 services:
   db:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_DB: kmp
+      POSTGRES_DB: ${CALLREADY_DB_NAME:-kmp}
       POSTGRES_USER: kmp
       POSTGRES_PASSWORD: kmp
     ports:
@@ -13,11 +19,11 @@ services:
       # container is the deployed alpha's data store (D-64 applied Waitress-side
       # only; item 11's early pass, 9 November 2026). The dev credentials above
       # must never be reachable from the network.
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${CALLREADY_DB_PORT:-5432}:5432"
     volumes:
       - kmp_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kmp -d kmp"]
+      test: ["CMD-SHELL", "pg_isready -U kmp -d ${CALLREADY_DB_NAME:-kmp}"]
       interval: 5s
       timeout: 5s
       retries: 12
