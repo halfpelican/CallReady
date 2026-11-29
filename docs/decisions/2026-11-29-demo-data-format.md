@@ -18,5 +18,6 @@ Affects: `demo-data/`, the Android demo loader, and any later ticket that define
 ## Still open
 
 - ACMA list: checked. Benjamin read the ACMA page (https://www.acma.gov.au/phone-numbers-use-tv-shows-films-and-creative-works) in a browser on 2026-11-29, before the S1-5 commit, and reported "I checked the ACMA, blocks checked." Automated fetches of that page had timed out for the researcher and the reviewer, so until then the list was known only through search excerpts. The numbers the demo set uses are the mobiles 0491 570 006, 156, 157, 158 and 313 and landlines inside the (02) 5550 and (03) 7010 blocks.
+- Demo resume: confirmed fictional. The S1-5 review asked Benjamin to check that the persona's resume and call notes do not echo his own history; he confirmed on 2026-11-29 that the demo resume is fictional.
 - Comments in the demo loader and `demo-data/README.md` name v0.1 ticket numbers for later work (demo switch, snapshot file copy, scorer notebook). They need renumbering when the v0.2 backlog is adopted.
 - The live-application count includes demo applications. The ticket that builds demo mode on the phone must decide what that means for the caller alert on real calls.
