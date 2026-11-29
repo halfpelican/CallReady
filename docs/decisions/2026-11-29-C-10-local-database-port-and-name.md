@@ -81,4 +81,4 @@ The capstone's own instructions still name the capstone's machine layout:
 - `backend/docs/alpha-deployment.md` names the old alpha worktree in the same way, and sets `DATABASE_URL` to `127.0.0.1:5432` in two places, which on this machine is the other checkout's server.
 - One usage example in `backend/scripts/seed_objective02_tags.py` gives a database address on port 5432.
 
-Until these are rewritten or marked as the capstone's record, do not follow them on a machine that has both checkouts. Benjamin to decide where that is handled (S1-9 is the natural place).
+Until these are fixed, do not follow them on a machine that has both checkouts. Benjamin decided on 2026-11-30 that S1-9 handles the paths; the ticket text in `docs/BACKLOG.md` says so.
