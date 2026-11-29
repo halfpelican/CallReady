@@ -1,0 +1,5 @@
+# Line endings that must not depend on the machine that cloned the repo.
+# The Gradle wrapper script runs on Linux in CI; the batch file runs on Windows.
+gradlew  text eol=lf
+*.sh     text eol=lf
+*.bat    text eol=crlf

@@ -1,0 +1,119 @@
+# Android CI for android/: JVM unit tests (including Robolectric) and Android lint.
+# Runs the same Gradle tasks as the local commands in CLAUDE.md, then checks that the
+# committed Room schema matches what the build generated.
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".gitattributes" # keeps gradlew LF-only so it runs on Linux
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "android/**"
+      - ".gitattributes"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+# The job only reads the repository: no write access, no secrets.
+permissions:
+  contents: read
+
+# One active run per branch or pull request. A newer push cancels the run it replaces.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests-and-lint:
+    name: Unit tests and lint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: android
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # gradle/gradle-daemon-jvm.properties pins the Gradle daemon to JDK 25. Providing it
+      # here means Gradle does not download a JDK of its own.
+      - name: Set up JDK 25 (Temurin)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      # Default (enhanced) caching of the Gradle User Home: the Gradle distribution,
+      # downloaded dependencies and compiled build scripts. Free for public repositories.
+      # Only runs on main write the cache; other branches and pull requests only read it.
+      # This step also checks gradle-wrapper.jar against the published Gradle checksums.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # Robolectric downloads its Android framework jar (about 250 MB for SDK 37) into
+      # ~/.m2, which setup-gradle does not cache. The key covers the Robolectric version
+      # (version catalog) and the target SDK (app build file). There are no restore-keys,
+      # so a change starts a clean entry and old jars never pile up.
+      - name: Cache Robolectric SDK jars
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/app/build.gradle.kts', 'android/app/src/test/resources/robolectric.properties') }}
+
+      # gradlew is stored in git without the executable bit.
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      # Diagnostic only, never fails. The runner image ships the Android SDK (ANDROID_HOME);
+      # this lists its platforms and build tools so a missing compileSdk is easy to spot.
+      - name: Show preinstalled Android SDK packages
+        run: ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" || true
+
+      - name: Unit tests
+        id: unit-tests
+        run: ./gradlew testDebugUnitTest
+
+      # Runs even when unit tests fail, so one run reports both. Lint fails only on errors
+      # (AGP defaults: abortOnError on, warningsAsErrors off, and the project overrides
+      # neither). Warnings, including the online "newer version available" checks, never
+      # fail the job.
+      - name: Lint
+        if: ${{ !cancelled() && steps.unit-tests.outcome != 'skipped' }}
+        run: ./gradlew lint
+
+      # The Room Gradle plugin rewrites android/app/schemas during the build. A changed or
+      # new file there means an entity changed without the matching schema being committed.
+      - name: Check the committed Room schema is up to date
+        if: ${{ !cancelled() && steps.unit-tests.outcome != 'skipped' }}
+        working-directory: ${{ github.workspace }}
+        run: |
+          changes="$(git status --porcelain --untracked-files=all -- android/app/schemas)"
+          if [ -z "$changes" ]; then
+            echo "The committed Room schema matches the build."
+            exit 0
+          fi
+          echo "::error title=Room schema out of date::The build changed android/app/schemas. Run the unit tests locally and commit everything under android/app/schemas. If an entity changed, also bump the version in @Database on CallReadyDatabase: a modified existing N.json means the bump is missing, a new untracked N.json means the new schema was not committed."
+          echo "Schema files the build changed (M) or added (??):"
+          echo "$changes"
+          git diff -- android/app/schemas
+          exit 1
+
+      # Uploaded on green runs too: lint warnings never fail the job, so the report is the
+      # only place to read them. Kept for 14 days.
+      - name: Upload test and lint reports
+        if: ${{ !cancelled() && steps.unit-tests.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-reports
+          path: |
+            android/app/build/reports/tests/testDebugUnitTest/
+            android/app/build/test-results/testDebugUnitTest/
+            android/app/build/reports/lint-results-debug.*
+          if-no-files-found: warn
+          retention-days: 14

@@ -19,7 +19,7 @@ One ticket per session. Tick the box, then commit: `S<stage>-<n>: <what changed>
 - [x] S1-1 Scaffold `android/` (Compose, Hilt, Room, Retrofit, minSdk 29) and `backend/` (FastAPI, pytest, ruff, Dockerfile). Both build and run a hello screen / `/health`
 - [x] S1-2 Room entities, DAOs and an in-memory DAO test suite for the section 6 data model
 - [x] S1-3 Phone-number normaliser and matcher with full unit tests (AU formats, null number)
-- [ ] S1-4 GitHub Actions: Android unit tests + lint, backend pytest + ruff
+- [x] S1-4 GitHub Actions: Android unit tests + lint, backend pytest + ruff
 - [ ] S1-5 Synthetic demo data set in `demo-data/` and a loader
 
 ## Stage 2 — Backend live (Day 2)
