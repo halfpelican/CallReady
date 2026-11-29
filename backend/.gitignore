@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+
+# Local configuration and secrets: never committed (CLAUDE.md section 7)
+.env
+.env.*
+!.env.example
+
+# Uploaded originals (FR-08), path from MEDIA_ROOT (docs/decisions.md D-05).
+# The default is media/ under the repository root; a MEDIA_ROOT pointed
+# elsewhere must be ignored there too.
+media/
+
+# Audit log (FR-05), path from AUDIT_LOG_PATH
+logs/
+
+# The password reset's file outbox (D-137), path from EMAIL_FILE_PATH. Each file is an email that
+# carries a working reset link.
+outbox/
+
+# Frontend
+node_modules/
+frontend/dist/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+# Office lock files (a ~$... twin appears beside any open .docx/.xlsx)
+~$*
+
+# The proposal and the plain-text extraction of it. The .docx is the spec, not
+# source; commit it deliberately if the team wants it in the repository.
+Project_8-proposal_complete_V4.5.docx
+proposal.txt

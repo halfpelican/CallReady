@@ -1,0 +1,31 @@
+# Direct dependencies, pinned exactly. Do not install from this file.
+#
+# requirements.txt is the fully pinned lock compiled from it, and is what CI and
+# every developer install:
+#
+#   uv pip compile requirements.in -o requirements.txt --python-version 3.12
+#   uv pip sync --python .venv/Scripts/python.exe requirements.txt
+Django==5.2.17
+djangorestframework==3.18.1
+bcrypt==5.0.0
+django-environ==0.14.0
+psycopg[binary]==3.3.5
+pgvector==0.5.0
+# Extraction parsers for FR-08's four accepted formats (D-15). TXT is read
+# directly, so it needs none. Stage 3.
+pypdf==6.19.0
+python-docx==1.2.0
+openpyxl==3.1.5
+openai==3.13.0
+anthropic==1.5.0
+# The WSGI server for the measured run and the alpha (D-64, D-85). Pure Python,
+# and it runs on native Windows, where Gunicorn does not.
+waitress==3.0.2
+# Serves the built SPA (frontend/dist) from the same origin as /api in the alpha
+# (D-64, Stage 5 item 9). Pure Python, so there is nothing to compile.
+whitenoise==6.12.0
+pytest==9.1.1
+pytest-django==4.14.0
+# Profile pictures (D-137): every upload is opened, size-checked and re-encoded, which
+# strips its metadata (a photo's GPS location among it) before anyone else sees it.
+pillow==13.0.0

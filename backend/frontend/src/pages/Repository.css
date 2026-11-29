@@ -1,0 +1,492 @@
+/* Document Repository page — modern, appealing layout. Tokens only. */
+
+.repository-page {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4);
+}
+
+.repository-page h1 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.repository-page__intro {
+  margin: 0 0 var(--space-6);
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  line-height: 1.6;
+}
+
+/* Upload link, and the other links that stand alone in a paragraph of the page
+   itself ("Back to documents", "Back to meetings"). Only those: `.repository-page`
+   frames the Ask and detail screens too, and a link that shares its line with
+   other text, such as an answer's "View the document", keeps its underline,
+   because colour alone does not set it apart from that text (SC 1.4.1). */
+.repository-page > p > a {
+  color: var(--color-primary);
+  text-decoration: none;
+  font-weight: var(--weight-medium);
+}
+
+.repository-page > p > a:hover {
+  text-decoration: underline;
+}
+
+/* Filter form */
+.repository-filter {
+  margin-bottom: var(--space-6);
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.repository-filter__label {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: var(--space-2);
+}
+
+.repository-filter__hint {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Browse section */
+.repository-browse {
+  margin-bottom: var(--space-6);
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.repository-browse h2 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+
+.repository-browse__hint {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.repository-browse__groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.repository-browse__state {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Facet groups */
+.facet-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 140px;
+}
+
+.facet-group h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.facet-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.facet-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  /* A control's boundary: 3:1, never the decorative separator (SC 1.4.11). */
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background-color: var(--color-background);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.facet-value:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background-color: var(--color-surface-alt);
+}
+
+.facet-value.selected {
+  background-color: var(--color-primary);
+  color: var(--color-primary-text);
+  border-color: var(--color-primary);
+}
+
+.facet-value__count {
+  font-size: var(--text-xs);
+  opacity: 0.8;
+}
+
+/* Active filters */
+.active-filter-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+
+.active-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-alt);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+.active-filter__name {
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+
+.active-filter__value {
+  font-weight: var(--weight-semibold);
+}
+
+.active-filter__remove {
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  padding: var(--space-1);
+  line-height: 1;
+}
+
+.active-filter__remove:hover {
+  color: var(--color-danger);
+}
+
+.active-filter__clear {
+  margin-left: auto;
+  font-size: var(--text-sm);
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.active-filter__clear:hover {
+  text-decoration: underline;
+}
+
+/* Results section */
+.repository-results {
+  margin-bottom: var(--space-6);
+}
+
+.repository-results__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.repository-results__heading h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+
+.repository-results__status {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* Table */
+/* `position: relative` restated from base.css, which says why: it keeps the
+   visually hidden caption and sort words inside the scroller (SC 1.4.10). */
+.table-scroll {
+  position: relative;
+  overflow-x: auto;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: var(--color-surface);
+}
+
+.data-table caption {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  text-align: left;
+}
+
+.data-table th {
+  text-align: left;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: var(--border-width) solid var(--color-border);
+  background-color: var(--color-surface-alt);
+}
+
+.data-table th[scope="col"] {
+  cursor: pointer;
+  user-select: none;
+}
+
+.data-table th[scope="col"]:hover {
+  color: var(--color-primary);
+}
+
+.data-table td {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.data-table tbody tr:hover td {
+  background-color: var(--color-surface-alt);
+}
+
+.data-table__title {
+  font-weight: var(--weight-medium);
+  color: var(--color-heading);
+}
+
+.data-table__title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.data-table__title a:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.data-table__type {
+  text-transform: uppercase;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+
+.data-table__meta {
+  white-space: nowrap;
+}
+
+.data-table__status {
+  font-weight: var(--weight-medium);
+}
+
+.data-table__message {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.data-table__action {
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* Empty / error states */
+.notice {
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-4);
+}
+
+/* A notice is not a control, so its border is the decorative separator. */
+.notice--info {
+  background-color: var(--color-info-surface);
+  border: var(--border-width) solid var(--color-border);
+  color: var(--color-primary-hover);
+}
+
+.notice--error {
+  background-color: var(--color-danger-surface);
+  border: var(--border-width) solid var(--color-border);
+  color: var(--color-danger-text);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .repository-browse__groups {
+    flex-direction: column;
+  }
+
+  .repository-results__heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-xs);
+  }
+}
+
+/* Status badges for document table rows */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.status--indexed {
+  background-color: var(--color-status-indexed-surface);
+  color: var(--color-status-indexed);
+}
+
+.status--processing,
+.status--extraction-failed,
+.status--insufficient-content,
+.status--indexing-failed,
+.status--too-large-to-index,
+.status--partially-indexed {
+  background-color: var(--color-status-not-indexed-surface);
+  color: var(--color-status-not-indexed);
+}
+
+/* ---- The detail screens, and the actions rows ---------------------------- */
+/* Restored as main has them. This file is shared by the document and meeting
+   detail screens and the Ask, Meetings and Search screens, and #119 rewrote it
+   for the repository list; these rules styled elements its rewrite does not
+   style at all, so they went with it, and a document's extracted text lost its
+   line breaks. Nothing below restyles anything #119 styled above. */
+
+/* The retry or "show all" action under a notice, and each screen's row of
+   actions: one set, spaced, wrapping at a narrow width. */
+.repository-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+/* An uploader is an email address: allowed to break rather than widen the table. */
+.data-table__uploader {
+  word-break: break-word;
+}
+
+/* FR-09: the stored transcript, viewable in full. Speaker labels and timestamps
+   are stored verbatim and are not parsed (out of scope for this version), so the
+   block preserves the line breaks it was given and imposes no structure of its
+   own. It scrolls rather than stretching the page. */
+.transcript {
+  max-height: 60vh;
+  margin: 0;
+  padding: var(--space-4);
+  overflow: auto;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-alt);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  /* Keeps the line breaks, wraps the long lines. */
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* FR-15: a document's extracted text, which is plain text. Untrusted input,
+   rendered as a text child; the line breaks it carries are kept here by CSS and
+   never by turning them into markup. It scrolls rather than stretching the page,
+   because a document's whole text can be long (D-63). */
+.extracted-text {
+  max-height: 60vh;
+  max-width: var(--measure-text);
+  padding: var(--space-4);
+  overflow: auto;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-alt);
+  line-height: var(--leading-normal);
+  /* Keeps the line breaks, wraps the long lines. */
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* What the extracted text is and is not: muted, and wrapping like prose. */
+.document-detail__note {
+  max-width: var(--measure-text);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.document-detail__actions,
+.meeting-detail__actions {
+  margin: 0 0 var(--space-5);
+}
+
+/* FR-10's summary on the document page (D-139), or the line in its place: set
+   apart from the metadata beneath it as the metadata is from the actions. Two
+   classes, so it outranks DocumentSummary.css's own margin whichever loads last. */
+.document-detail > .document-summary,
+.document-detail > .document-summary__none {
+  margin-bottom: var(--space-5);
+}
+
+/* Key/value list for a record's metadata. */
+.record-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-5);
+}
+
+.record-meta dt {
+  font-weight: var(--weight-medium);
+}
+
+.record-meta dd {
+  margin: 0;
+}
