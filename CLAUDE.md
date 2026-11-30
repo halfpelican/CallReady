@@ -83,7 +83,7 @@ Parallel work: `android/` and `backend/` may run in parallel. Inside `backend/`,
 - MVVM: Composable → ViewModel (StateFlow) → Repository → Room DAO / Retrofit service.
 - Hilt for all dependencies. No singletons by hand.
 - The server is the source of truth. Room is a read cache plus an outbox. The device token is kept in encrypted storage and never logged. The server's base URL comes from build configuration.
-- Room migrations are written and tested once `v0.1` is tagged. Before that, destructive migration is acceptable.
+- Room migrations are written and tested once `v0.1` is tagged. Before that, destructive migration is acceptable. The outbox is the exception: see S6-4b and C-12.
 - Phone numbers are stored as E.164 via libphonenumber, default region AU.
 - Unit tests for ViewModels, repositories and number matching. Number matching needs cases for mobile, landline, `+61`, `0`-prefixed, spaces, and null (private number).
 

@@ -2,7 +2,7 @@
 
 > Job trackers help you apply. CallReady makes sure you're ready when they call back.
 
-**Where the build stands.** Stage 1 of the original plan is done on the Android side: the Compose project, the Room schema and DAOs, the phone-number matcher and CI. All of it carries over. The only thing replaced is the FastAPI scaffold, which had a health route and nothing else.
+**Where the build stands.** Stage 1 of the original plan is done on the Android side: the Compose project, the Room schema and DAOs, the phone-number matcher and CI. All of it carries over, except two Room tables that the server now replaces (C-12). The only thing replaced is the FastAPI scaffold, which had a health route and nothing else.
 
 **What changed from v0.1 of this spec.** The backend is no longer a new stateless FastAPI service. It is a fork of the Organisational Knowledge Management Platform (`halfpelican/KMP_Prototype`), used with the team's approval. That reverses three earlier decisions: data now lives on the server (the phone keeps a cache), the AI provider is Anthropic + Voyage instead of Gemini, and the stack is Django instead of FastAPI. The caller alert, the reason the project exists, is unchanged.
 
@@ -70,7 +70,7 @@ Inherited decisions keep their `D-` numbers in `backend/docs/decisions.md`. Call
 - **CR-03 Caller alert (Android).** Section 6.
 - **CR-04 Prep card.** One per application: summary, key requirements, 60-second pitch, stories mapped to requirements, likely questions, questions to ask, gaps to prepare for. Stored server-side, cached on the phone.
 - **CR-05 After-call capture.** A 30-second form on the phone after a screened call. Saved to an outbox, posted as a call record linked to the application when online.
-- **CR-06 Phone sign-in and sync.** Token sign-in; pull of live applications, contacts, numbers and prep cards into Room; outbox for writes made offline.
+- **CR-06 Phone sign-in and sync.** Token sign-in; pull of every application with its contacts and numbers, and the prep cards of live applications, into Room (C-12); outbox for writes made offline.
 - **CR-07 Hosting.** Internet-reachable over HTTPS, registration closed, secrets outside the repo, backups of the database and uploaded files.
 - **CR-08 Web app.** Applications list and detail pages in the React front end; navigation and wording changed from the capstone's to CallReady's.
 - **CR-13 Demo corpus.** Synthetic applications, ads, resumes and call notes replace the capstone corpus in the working tree.
@@ -116,8 +116,8 @@ CallReady server = platform fork (Django 5 + DRF, PostgreSQL 16 + pgvector)
 Claude Haiku 5.5 (generation)  +  Voyage voyage-4 (embeddings)
 ```
 
-- The server is the source of truth. The phone holds a read cache plus an outbox. The Room schema already built becomes that cache; its CallLog table becomes the outbox.
-- Sync is deliberately simple: pull on app open and on a periodic background job; server wins; the outbox retries until accepted.
+- The server is the source of truth. The phone holds a read cache plus an outbox. The Room schema already built becomes that cache, less its Snapshot and MatchScore tables; its CallLog table becomes the outbox (C-12).
+- Sync is deliberately simple: pull on app open and on a periodic background job; server wins; the outbox retries until the server accepts a note or refuses it for good (C-12).
 - The platform's ten invariants in `backend/CLAUDE.md` section 6 stay in force, including permission filtering before ranking and citation verification in application code.
 
 ## 8. Privacy and security

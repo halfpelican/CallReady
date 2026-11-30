@@ -23,7 +23,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 - [x] S1-8b Guard the database named `callready` exactly as the platform guards `kmp` (D-84 decision 1, C-10): the measurement scripts and the classify and summarise commands refuse it, with tests
 - [x] S1-8c `backend/scripts/snapshot_measurement_db.py` no longer defaults to the container `kmp_prototype-db-1`: it uses this checkout's own Compose database container, or refuses when it cannot tell which that is (C-10's known hazard), with tests and the runbook updated
 - [x] S1-9 Remove the capstone measurement corpus and gate-only documents from the working tree (history keeps them), listing what was removed in a decision note. Root README rewritten for CallReady with the team credit. Also fix the paths in `backend/docs/measurement-runbook.md` and `backend/docs/alpha-deployment.md` that name the capstone's own checkout and port 5432, so that following them cannot act on another checkout (C-10, "Still open")
-- [ ] S1-10 Decision note on the phone's data: the Room schema becomes a read cache plus an outbox, and the server is the source of truth. List which entities change and which stay. No code yet
+- [x] S1-10 Decision note on the phone's data: the Room schema becomes a read cache plus an outbox, and the server is the source of truth. List which entities change and which stay. No code yet
 - [ ] S1-11 `requirements-auditor`: confirm nothing the platform's invariants, scripts or tests rely on was removed or broken by the move
 
 ## Stage 2 — Applications on the server
@@ -32,7 +32,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 - [ ] S2-2 CR-01: routes for applications, contacts and status changes; API contract and schema docs updated; tests from both roles
 - [ ] S2-3 CR-02: link Documents and Meetings to an Application; "Applied" requires the ad text and records the resume and cover letter sent
 - [ ] S2-4 CR-06: device-token sign-in for the phone (C-02), token list and revoke; `security-reviewer` review
-- [ ] S2-5 CR-06: one sync route returning live applications, contacts, numbers and prep-card state for the signed-in user
+- [ ] S2-5 CR-06: one sync route returning every application with its contacts and numbers, and prep-card state for the live ones, for the signed-in user (C-12)
 - [ ] S2-6 CR-13: synthetic server-side demo corpus (job ads, resumes, call notes) and a loader command
 - [ ] S2-7 `requirements-auditor` on CR-01, CR-02 and the server side of CR-06
 
@@ -67,6 +67,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 - [ ] S6-2 CR-04: generate and fetch routes; stored per application; included in sync
 - [ ] S6-3 CR-04: Android prep-card screen, full and compact layouts; notification deep link
 - [ ] S6-4 CR-05: after-call form, outbox, call record created as a Meeting on the application (C-05)
+- [ ] S6-4b Before the after-call form is used on the real phone, a schema change must not wipe unsent notes in the outbox: a tested Room migration for the outbox table, or the destructive fallback turned off (C-12)
 - [ ] S6-5 Tune the prep-card prompt on three real ads on the hosted instance; record before and after
 
 ## Stage 7 — Web app and ship
