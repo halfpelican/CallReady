@@ -9,12 +9,14 @@ on:
     paths:
       - "android/**"
       - "demo-data/**" # bundled into the app as assets and read by the unit tests
+      - "shared/**" # test cases the server's suite and the Android suite both read (C-12)
       - ".gitattributes" # keeps gradlew LF-only so it runs on Linux
       - ".github/workflows/android.yml"
   pull_request:
     paths:
       - "android/**"
       - "demo-data/**"
+      - "shared/**"
       - ".gitattributes"
       - ".github/workflows/android.yml"
   workflow_dispatch:

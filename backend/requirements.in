@@ -29,3 +29,7 @@ pytest-django==4.14.0
 # Profile pictures (D-137): every upload is opened, size-checked and re-encoded, which
 # strips its metadata (a photo's GPS location among it) before anyone else sees it.
 pillow==13.0.0
+# CallReady CR-01 (S2-1): the Python port of Google's libphonenumber, which normalises a
+# saved number to E.164. The same version number as the phone's libphonenumber
+# (android/gradle/libs.versions.toml), so both sides read the same numbering metadata (C-12).
+phonenumbers==9.0.44

@@ -32,6 +32,15 @@ have lengths of their own: `Users.email` and `LoginAttempts.attempted_email` are
 file column. Every "integer" and "bigint" column is non-negative, by a check constraint, and
 "JSON" and "jsonb" are both `jsonb`.
 
+> **1 December 2026 (CallReady, CR-01, S2-1).** CallReady's four tables at the end of §1 follow the
+> same rules. `varchar(255)`: `role_title`, `employer`, `role_type`, `resume_version_label`, and the
+> `name`, `organisation`, `role` and `label` columns of `Contacts` and `PhoneNumbers`. `varchar(32)`:
+> `status`, `source`, `from_status` and `to_status`, which hold §3's vocabularies. Postgres `text`:
+> `next_step` and `notes`. Three have lengths of their own: `Applications.source_url` is
+> `varchar(2048)`, the most Django's URL validator accepts, `Contacts.email` `varchar(254)`, and
+> `PhoneNumbers.e164` `varchar(21)`, the longest E.164 string libphonenumber can produce.
+> `StatusEvents.sequence` is an integer, non-negative by its check constraint like the rest.
+
 **Foreign keys.** Each foreign key's row says what deleting the row it points to does:
 **protect** refuses the delete while this row points to it, cascade delete removes this row with
 it, and **set NULL** keeps this row and clears the column. D-12 set the policy for migration v1:
@@ -617,6 +626,93 @@ lists the table.
 lock write none, so the table grows by at most one row per account per lock window, plus one per
 release.
 
+### Applications — CR-01 (CallReady)
+
+**CallReady's four tables** begin here: `Applications`, `Contacts`, `PhoneNumbers` and
+`StatusEvents`, added by `applications 0001_initial` (S2-1, 1 December 2026), in `apps/applications`.
+Their requirement is CR-01 in the repository root's `docs/SPEC.md`, not an FR of the proposal. The
+phone keeps a read cache of the first three (`docs/decisions/2026-11-30-C-12-phone-cache-and-outbox.md`
+at the repository root), so their fields follow the phone's Room entities, with the platform's UUID
+keys and an application's creation time added. **Owner only** (Benjamin's ruling for S2-1): an
+application belongs to the user who created it. It is not scoped by role and has no
+`visible_to_roles`, and the routes that enforce the owner rule are S2-2's.
+
+| Field | Type | Notes |
+|---|---|---|
+| `application_id` | UUID PK | the id the phone caches, as text (C-12) |
+| `owner_id` | UUID FK → Users | the user who created it; **protect** on delete, as `Documents.uploaded_by`, so a user who owns applications cannot be deleted |
+| `role_title` | text | required |
+| `employer` | text | required |
+| `role_type` | text | free text, e.g. "Internship"; blank when not recorded |
+| `source` | text | fixed vocabulary — see §3 (`APPLICATION_SOURCE_VALUES`); blank when not recorded |
+| `source_url` | text (URL) | the job ad's address; blank when not recorded |
+| `status` | text | fixed vocabulary — see §3; default `Draft` (`DEFAULT_APPLICATION_STATUS`). Written when the row is inserted and by `Application.change_status()`, each time with a `StatusEvents` row |
+| `applied_on` | date, nullable | |
+| `closes_on` | date, nullable | many ads have none |
+| `next_step` | text (long) | blank when there is none |
+| `next_step_due` | date, nullable | |
+| `resume_version_label` | text | blank when not recorded |
+| `notes` | text (long) | |
+| `created_at` | timestamp | the phone's "most recent" orders by it, because the id is random (C-12) |
+| `updated_at` | timestamp | |
+
+### Contacts — CR-01 (CallReady)
+
+| Field | Type | Notes |
+|---|---|---|
+| `contact_id` | UUID PK | |
+| `application_id` | UUID FK → Applications | cascade delete |
+| `name` | text | required: the label the contact is shown by, a person or a desk such as "Talent team" |
+| `organisation` | text | blank when not recorded |
+| `role` | text | blank when not recorded |
+| `email` | text | blank when not recorded |
+
+The same recruiter on two applications is two rows, as on the phone.
+
+### PhoneNumbers — CR-01 (CallReady)
+
+| Field | Type | Notes |
+|---|---|---|
+| `phone_number_id` | UUID PK | |
+| `contact_id` | UUID FK → Contacts | cascade delete |
+| `e164` | text | the number in E.164 and nothing else: `PhoneNumber.save()` normalises it (libphonenumber, default region AU; `docs/SPEC.md` section 6) and refuses a number that cannot be normalised. What was typed is not kept |
+| `label` | text | free text, e.g. "mobile" or "switchboard"; blank when there is none |
+
+Unique on `(contact_id, e164)` (`phone_numbers_unique_number_per_contact`): a number appears once on
+a contact, and may appear on any number of contacts and applications. The phone matches a call
+against `e164` as exact text, so the server's normaliser must give the string the phone's gives:
+`shared/phone-number-cases.json`, at the repository root, holds the cases both suites check (C-12).
+
+### StatusEvents — CR-01 (CallReady)
+
+| Field | Type | Notes |
+|---|---|---|
+| `status_event_id` | UUID PK | |
+| `application_id` | UUID FK → Applications | cascade delete |
+| `sequence` | integer | 1, 2, 3… per application, unique with `application_id`: the order the events were made in, and what a timeline orders by, never `changed_at` |
+| `from_status` | text | fixed vocabulary — see §3; blank on an application's first event |
+| `to_status` | text | fixed vocabulary — see §3 |
+| `changed_at` | timestamp | the application's `created_at` on its first event, and the `updated_at` the change wrote on any other |
+| `changed_by` | UUID FK → Users, nullable | who made the change, the owner on the first event; **set NULL** if the user is deleted, so the event outlives them |
+
+One row is written when an application is created, in the same transaction, and one per change of
+status through `Application.change_status()`, which writes the status and its event in one
+transaction and writes nothing for a "change" to the status already stored. Any status may follow
+any other. The write paths that change a status with no event, an ordinary `save()` with an edited
+status and `QuerySet.update()` among them, are named in `apps/applications/models.py`, and two are
+pinned by tests.
+
+**`sequence` orders the history** (Benjamin's ruling during S2-1). The first event is 1, and each
+change takes the next number, read under the application's row lock that `change_status()` already
+holds, so two changes at once cannot take the same number. One application's numbers have no gaps
+while its events are deleted only with it: an event deleted directly leaves a gap, and if it was the
+last, the next change takes its number again. A unique constraint,
+`status_events_unique_sequence_per_application`, backs the numbering in the database. The model's default ordering is `application_id`, then `sequence`. `changed_at` says when
+a change happened but cannot order the history: two changes can carry the same timestamp, as Windows
+clocks tick at about 15.6 ms (the reason `MeetingSummaries.run_number` exists). An event created
+other than through those two writers gets no number from the model: without one the database
+refuses it (NOT NULL), and with a number the application already has, the constraint does.
+
 ---
 
 ## 2. Deferred to NIT3004 — not in migration v1
@@ -694,6 +790,11 @@ KNOWLEDGE_MAP_TRUNCATION_REASONS = ("node_count", "depth")
 # The knowledge map's second view (D-138), 16 November 2026:
 EVIDENCE_MAP_NODE_TYPES = ("claim", "passage")
 EVIDENCE_MAP_RELATIONSHIPS = ("cites",)
+# CallReady, CR-01 (S2-1), 1 December 2026:
+APPLICATION_STATUS_VALUES = ("Draft", "Applied", "Contacted", "Interview", "Offer", "Rejected",
+                             "Withdrawn", "Closed")
+LIVE_APPLICATION_STATUSES = ("Applied", "Contacted", "Interview")   # a subset, no column's
+APPLICATION_SOURCE_VALUES = ("Seek", "LinkedIn", "direct", "uni", "other")
 ```
 
 These live in `apps/core/constants.py`. Status values are fixed rather than free text
@@ -753,6 +854,16 @@ response too: that view stores nothing either. `EVIDENCE_MAP_NODE_TYPES` is what
 of an answered question (`AnswerCitations.statement_text`), and a **passage**, the chunk it
 cites. `EVIDENCE_MAP_RELATIONSHIPS` is its one link: a claim **cites** a passage. The caps and
 the truncation reasons are the first view's.
+
+The three `APPLICATION` vocabularies are CallReady's (CR-01, S2-1), and the phone holds copies of
+two of them, so each value is spelled exactly as the phone stores it (C-12, "The status list"):
+`apps/applications/tests/test_phone_agreement.py` holds them to the phone's enums.
+`APPLICATION_STATUS_VALUES` is `Applications.status`'s and `StatusEvents`' two columns'; a new
+application is a `Draft` (`DEFAULT_APPLICATION_STATUS`), and any status may follow any other.
+`LIVE_APPLICATION_STATUSES` is CR-01's "live", the statuses the phone's caller alert counts; it backs
+no column. `APPLICATION_SOURCE_VALUES` is `Applications.source`'s: the phone's four values, then
+`other`, which the phone does not hold yet (what it does with a value it does not know is open for
+S4-1, C-12).
 
 `DOCUMENT_STATUS_VALUES` is the proposal's own §7.0 set. It **supersedes** the five
 values this section carried until 2026-09-21 — `Uploaded`, `Extracting`, `Indexed`,
@@ -901,6 +1012,10 @@ to 0010 in the merge of 15 November 2026, before it had been pushed or applied t
 `accounts 0011` and is planned immediately after it, before `documents 0001`. It was re-pointed
 from 0010 in the merge of 17 November 2026, as 0011 was in the merge of 15 November, with no
 merge migration.
+CallReady's `applications 0001_initial` (CR-01, S2-1, 1 December 2026) depends only on `Users`,
+through Django's swappable dependency on `AUTH_USER_MODEL`, which names `accounts 0001`. It creates
+its four tables and touches none of the platform's, and the plan check in
+`apps/core/tests/test_schema.py` does not pin where the executor places it.
 
 Enable the `vector` extension in its own migration before any table carrying a vector
 column.

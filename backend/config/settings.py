@@ -76,6 +76,8 @@ INSTALLED_APPS = [
     "apps.retrieval",
     "apps.ai",
     "apps.api",
+    # CallReady (CR-01): applications, contacts, phone numbers and status events.
+    "apps.applications",
 ]
 
 MIDDLEWARE = [

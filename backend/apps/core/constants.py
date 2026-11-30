@@ -1225,3 +1225,37 @@ ACTION_ITEM_ORIGINS = ("ai", "user")
 # November 2026, finding 2 (D-125's third note): without it one account could add rows without end,
 # and every reader of the meeting loads them all. A starting value: no meeting in any set comes near.
 MAXIMUM_ACTION_ITEMS_PER_MEETING = 200
+
+# --- CallReady: applications (CR-01, S2-1; docs/decisions/2026-11-30-C-12) --------------------
+# CallReady's vocabularies, at the repository root's docs/SPEC.md. They are listed in
+# docs/schema-v1.md section 3 with the platform's, marked CallReady's.
+#
+# An application's status (CR-01). Spelled exactly as the phone stores them (the storedValue of
+# android/.../data/local/entity/ApplicationStatus.kt): the sync sends these strings and the phone
+# reads them back by exact match, so a value spelled differently here would be a row the phone
+# cannot read (C-12, "The status list"). Any status may follow any other: CR-01 sets no transition
+# rules. apps/applications/models.py, Application.change_status, is the write path that records a
+# change.
+APPLICATION_STATUS_VALUES = ("Draft", "Applied", "Contacted", "Interview", "Offer", "Rejected",
+                             "Withdrawn", "Closed")
+(APPLICATION_DRAFT, APPLICATION_APPLIED, APPLICATION_CONTACTED, APPLICATION_INTERVIEW,
+ APPLICATION_OFFER, APPLICATION_REJECTED, APPLICATION_WITHDRAWN,
+ APPLICATION_CLOSED) = APPLICATION_STATUS_VALUES
+# "Live" (CR-01): the statuses in which a call may be a recruiter's, so the phone's caller alert
+# counts them (SPEC section 6). The phone's copy is ApplicationStatus.LIVE_SQL_LIST.
+LIVE_APPLICATION_STATUSES = (APPLICATION_APPLIED, APPLICATION_CONTACTED, APPLICATION_INTERVIEW)
+# A new application is a Draft unless it is created with another status (Benjamin's ruling for
+# S2-1).
+DEFAULT_APPLICATION_STATUS = APPLICATION_DRAFT
+# Where the job was found. The phone's four stored values, spelled as it stores them
+# (ApplicationSource.kt, storedValue), then "other", which the phone does not hold yet: what the
+# phone does with a source it does not know is still open for S4-1 (C-12, "Still open"). Optional
+# on an application, where blank means not recorded.
+APPLICATION_SOURCE_VALUES = ("Seek", "LinkedIn", "direct", "uni", "other")
+(APPLICATION_SOURCE_SEEK, APPLICATION_SOURCE_LINKEDIN, APPLICATION_SOURCE_DIRECT,
+ APPLICATION_SOURCE_UNI, APPLICATION_SOURCE_OTHER) = APPLICATION_SOURCE_VALUES
+# The region a number written without a country code is read as (SPEC section 6: "libphonenumber,
+# default region AU"). The phone's normaliser reads numbers with the same region
+# (LibPhoneNumberNormaliser.DEFAULT_REGION), and the two must agree (apps/applications/
+# phone_numbers.py).
+PHONE_NUMBER_DEFAULT_REGION = "AU"

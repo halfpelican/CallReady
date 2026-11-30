@@ -156,6 +156,24 @@ SCHEMA_V1 = {
         {"attempt_id", "attempted_email", "source_ip", "success", "attempted_at",
          "event", "user_id", "released_by", "locked_until"},
     ),
+    # 1 December 2026 (CallReady, CR-01, S2-1): CallReady's four tables, added by
+    # applications 0001. The columns are docs/schema-v1.md section 1's.
+    "applications": (
+        ("application_id",),
+        {"application_id", "owner_id", "role_title", "employer", "role_type", "source",
+         "source_url", "status", "applied_on", "closes_on", "next_step", "next_step_due",
+         "resume_version_label", "notes", "created_at", "updated_at"},
+    ),
+    "contacts": (
+        ("contact_id",),
+        {"contact_id", "application_id", "name", "organisation", "role", "email"},
+    ),
+    "phone_numbers": (("phone_number_id",), {"phone_number_id", "contact_id", "e164", "label"}),
+    "status_events": (
+        ("status_event_id",),
+        {"status_event_id", "application_id", "sequence", "from_status", "to_status",
+         "changed_at", "changed_by"},
+    ),
 }
 
 # schema-v1.md section 2: deferred to NIT3004, must not exist in v1. document_analysis left this
@@ -165,7 +183,7 @@ SCHEMA_V1 = {
 SECTION_2_TABLES = {"mfa_recovery_codes"}
 SECTION_2_USER_COLUMNS = {"mfa_enabled", "mfa_secret"}
 
-OUR_APPS = ("core", "accounts", "documents", "meetings", "retrieval")
+OUR_APPS = ("core", "accounts", "documents", "meetings", "retrieval", "applications")
 
 
 def columns_of(table):
