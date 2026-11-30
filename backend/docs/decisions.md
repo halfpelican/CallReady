@@ -2305,6 +2305,13 @@ ingestion's frequent status saves cheap.
 - CLAUDE.md invariant 2 now carries a **dated** correction rather than a silent edit. The
   claim stands; the note records that it was untrue for thirteen days and how it was found.
 
+> **Closed on 30 November 2026 (D-144).** The table's
+> `bulk_create(update_conflicts=True, update_fields=["visible_to_roles"])` row, "no", and the
+> paragraph pinning it as a known hole were true from 25 September 2026 until then. The upsert
+> now cascades: `VisibilityCascadeQuerySet.bulk_create` re-stamps, in the same transaction, the
+> chunks of every row it wrote. The pinning test failed against the fix, as it was written to,
+> and is replaced. D-144 lists the write paths that still do not cascade.
+
 ## D-48 · A reopened thread is re-scoped on read, and its statements are renumbered
 
 **Status:** Settled by the user · **Date:** 2026-09-25 · **Stage:** 4 item 11b ·
@@ -5647,6 +5654,14 @@ slice of item 9 that the measurement needs · **Concerns:** Objective 03, NFR-08
     ingest script and the k6 virtual users are sequential.
   - The in-flight slot is extended to the three ingestion routes if that is cheap. Otherwise the
     gap is recorded here.
+
+> **Dated note, 30 November 2026 (D-145): one exception to "after each route's own refusals".**
+> Reprocess decides its 404, 409 and 422 under the document's row lock since D-145. It asks for
+> that lock without waiting first, and when the row is free its refusals still come before the
+> slot, as below. When another request holds the row, it takes the slot first and only then waits
+> for the row, so that a user's second reprocess of a document is this 429 at once instead of a
+> thread waiting on the row, which is what the slot was built to prevent. Benjamin chose that
+> shape on 30 November 2026 ("Keep D-85's order").
 
 > **Built on 27–28 October 2026, in item 6's phase 2.** This records what was built and what the
 > build found.
@@ -24770,3 +24785,1286 @@ are those of the files as the checkers read them, before the corrections above.
   If "Remove the stale lines" was meant to reach them, they are two short paragraphs to delete.
 - **The README's command for `FLM_SERVE_PORT`** was not run on the development laptop, where the
   variable is already set at that level.
+
+## D-143 · A document or meeting deleted after a write route's scoped lookup is that lookup's 404 on four more routes, where each answered an unhandled 500
+
+**Status:** Settled by the user for three of the routes; the fourth, reprocess, is the same rule
+applied by the session that built this, for him to confirm at review · **Date:** 2026-11-22 ·
+**Concerns:** FR-10 (confirming a classification), FR-16 (starting a summary, adding an action
+item), FR-08 (reprocess), FR-15's and D-99's deletions, D-46, D-139, CLAUDE.md invariant 1,
+`apps/api/views.py` · **Supersedes:** nothing. It applies D-139's rule for the classify route, "A
+document deleted meanwhile is the scoped lookup's 404, word for word", to four more routes.
+
+> **Dated note, 30 November 2026: what Benjamin decided (D-145).** He kept the fourth route's
+> behaviour, reprocess's 404, and answered the three things this entry left him. On the summary
+> POST, the add, the PATCH and reprocess, D-145 locks the source's row after the permission check
+> and decides the rest under it. That closes "Named and not fixed" item 3, the summary POST's
+> 200 in item 2, and item 1 except three of its windows: the classify route's 422, which D-145
+> does not touch; the 403, still checked before any lock and reading nothing of the source; and
+> reprocess's 429, which comes first while another request holds the document's row. The code
+> and the tests this entry describes for those windows changed with it: the three catch clauses
+> on the summary, the add and reprocess are gone, and their tests delete before the new lock,
+> or, for the summary's reply, at the end of the run's transaction. This entry is otherwise left
+> as written.
+
+**What prompted it.** D-142's review of the reference documents, on 22 November 2026, found three
+write routes that answer an unhandled `500 {"detail": "A server error occurred."}` when their
+document or meeting is deleted between the scoped lookup and the write: confirming a
+classification, starting a meeting summary and adding an action item. The contract promises `404`
+for a source that is not there. D-142's "Benjamin's decisions of 22 November 2026", item 2,
+records the
+recommendation to fix them as the classify route was fixed on 21 November (D-139), in their own
+pull request, and "Approved". It names D-143 as the entry that records the fix. This change was
+built in a session started from a written brief, which quotes Benjamin's approval as "in their
+own small pull request".
+
+Nothing leaked and nothing was half-written. Each failure was an exception raised before any write,
+or after a write that had committed whole. It is a robustness fix of low severity.
+
+**The number and the branch.**
+
+- **The number.** D-142 is the documentation review's, merged as PR #127 (`3a950d9`) on 22 November
+  2026, and it reserves D-143 for this fix. On 22 November, before the first commit, no worktree,
+  branch or open pull request mentioned D-143. On 29 November, before the push, the only mentions
+  outside this branch were D-142's own sentence, and no `## D-143` heading existed anywhere.
+- **The rebase.** The branch was built on `main` at `5553331`, and rebased on 29 November onto
+  `main` at `e9f33e0` (PRs #127 to #129). None of those touched a file these commits change, and
+  the rebase applied without a conflict. The commits' identifiers changed: `866f31e` is now
+  `9fe8ebb`, `3673530` is `d468c16`, `81b27ae` is `c02e3ef`, `4e5748a` is `cefc447`, and `c28cd9b`
+  is `2fe27fa`. A record below that names the old identifier ran before the rebase.
+- **The branch is `fix/FR-10-deleted-source-is-404`.** The change spans three requirements. Two of
+  the brief's three routes are FR-16's and the fourth is FR-08's. FR-10 is taken as the primary one
+  (CLAUDE.md §7) because the rule applied is FR-10's: D-139 settled it for the classify route, the
+  confirm route is that route's sibling, and D-139 is the entry a reader comes from. Each commit
+  carries the id of the requirement whose route it changes.
+
+**What the sweep found: five routes, not three.** The brief asked for the same gap to be looked for
+on the other write routes that name a document or a meeting by id. Each was probed on `main` at
+`5553331`: the real `delete_document` or `delete_meeting` was run at one point after the route's
+scoped lookup, and the route was sent its cheapest valid request, from both roles wherever it
+admits both. Route 5's 500 is the exception: it shows only in autocommit, as a server runs,
+because inside a test's transaction the foreign key is checked at the end, and the autocommit
+probe ran from an Administrator session alone. Five routes answered an unhandled 500:
+
+| | Route | The window | What was raised |
+|---|---|---|---|
+| 1 | `POST /api/documents/{id}/classification` | after the confirm commits, before the department is re-read | `Document.DoesNotExist`, from `refresh_from_db` |
+| 2 | `POST /api/meetings/{id}/summary` | before `request_summary` locks the row | `Meeting.DoesNotExist`, from `select_for_update().get()` |
+| 3 | `POST /api/meetings/{id}/action-items` | before `add_action_item` locks the row | the same |
+| 4 | `POST /api/documents/{id}/reprocess` | after the route's file check, before `reprocess_document` locks the row | `Document.DoesNotExist`, from `select_for_update().get()` |
+| 5 | `PATCH /api/meetings/{id}/action-items/{item_id}` | the meeting deleted before `edit_action_item` saves | `IntegrityError`: `save()` finds no row to update, inserts one, and its foreign key to the meeting fails |
+
+- **Routes 1 to 3** are the brief's three.
+- **Route 4 is the identical pattern:** a scoped lookup, then `select_for_update().get(pk=...)`,
+  with `DoesNotExist` uncaught. The brief's rule was to fix another instance only if it is the
+  identical pattern. It is fixed here, in a commit of its own, so it can be dropped at review
+  without touching the other three.
+- **Route 5 is not the identical pattern, and is not fixed.** See "Named and not fixed", item 3.
+
+**The decision.** On routes 1 to 4, a source deleted in that window is answered exactly as the
+scoped lookup answers an id that names nothing: `404 {"detail": "No Document matches the given
+query."}` or `404 {"detail": "No Meeting matches the given query."}`. That is also the status and
+the body an id outside the caller's scope gets (D-46), so no answer tells "deleted just now" from
+"never existed" or "not permitted" (invariant 1).
+
+**What changed.**
+
+- **`apps/api/views.py`**, four `except` clauses and the docstrings beside them:
+  - `DocumentClassificationView.post`: the re-read of the department is guarded as the classify
+    route's has been since D-139. `Document.DoesNotExist` becomes
+    `Http404(DOCUMENT_NOT_FOUND_MESSAGE)`.
+  - `MeetingSummaryView.post` and `MeetingActionItemsView.post`: `Meeting.DoesNotExist` from
+    `request_summary` and from `add_action_item` becomes `Http404(MEETING_NOT_FOUND_MESSAGE)`.
+  - `DocumentReprocessView.post`: `Document.DoesNotExist` from `reprocess_document` becomes
+    `Http404(DOCUMENT_NOT_FOUND_MESSAGE)`. The in-flight slot (D-85) is released by the `finally`
+    that was already there.
+- **`apps/meetings/summaries.py`, `apps/ingestion/documents.py`:** docstrings only.
+  `request_summary`, `add_action_item` and `reprocess_document` now say that they raise
+  `DoesNotExist` for a source deleted before their lock, and which answer the route gives. No code
+  changed there, so `request_summary`'s other callers behave as before: FR-09's ingestion, which
+  catches everything; `manage.py summarise_meetings`; and the measurement script
+  `scripts/objective04_run.py`. The other two functions have no other caller.
+- **Why the views catch the model's own `DoesNotExist`, and no new exception was added.** It is
+  what the classify route does for its re-read (D-139), and it leaves every caller that is not a
+  route untouched. On today's code it can catch nothing else, for three reasons together:
+  - in each of the three functions the lock is the only place a `Meeting` or a `Document` row is
+    read with `get()`, and nothing inside the `try` reads a foreign key to either;
+  - once the lock is held the row cannot be deleted, because both deletions take that lock first;
+  - the two places where other code runs inside the call catch everything themselves:
+    `start_summary_run`, which `request_summary`'s commit callback calls, and `_classify` inside
+    `reprocess_document`'s pipeline.
+
+  The security review names what this rests on (its finding 5): each `try` spans the whole call.
+  If either of those two guards were ever narrowed, a stray `DoesNotExist` would be answered as the
+  scoped 404 after work had committed.
+- **`docs/api-contract.md`: two rows and one bullet, for two windows this entry names.** The four
+  rows already promised `404`, and none of their 404s changes. The brief said to edit the contract
+  only where a row would otherwise be untrue, and two were. Until D-142 merged, its branch was
+  editing that file.
+  - **`POST /api/meetings/{id}/action-items`** said of the owner 400 that "only an Administrator
+    can meet it". An Employee meets it when the meeting is deleted before the body is validated.
+    It was so before this change. The row now names that one exception. The serializer's
+    docstring, which said the same, says so too.
+  - **`POST /api/meetings/{id}/summary`** listed only `202` as success, and its `status` bullet
+    said `null` means no summary was ever requested. A meeting deleted after its run is requested
+    and before the reply is read is answered `200` with `status` `null` ("Named and not fixed",
+    item 2). The row and the bullet now name that race, and the row names its `404` for a meeting
+    deleted before the run is requested, as the classify route's row names its own.
+
+**What each of the four routes answers, window by window, after the change.** Every row but the
+last three is held by a test in the file named, run from an Employee and from an Administrator
+session.
+
+| Route | The source is deleted | Answer | Test |
+|---|---|---|---|
+| Confirm | before the confirm takes its lock | the lookup's 404 (it was already) | `test_document_classification.py`, `…deleted_before_its_classification_is_confirmed…` |
+| Confirm | after the confirm commits, before the department is re-read | the lookup's 404 (was 500) | the same file, `…deleted_after_its_classification_is_confirmed…` |
+| Start a summary | before `request_summary`'s lock | the lookup's 404 (was 500); no run written, none started | `test_meeting_summary.py`, `…deleted_before_its_run_is_requested…` |
+| Start a summary | a transcript under the minimum, deleted after the lookup and before the reply is read | 422 with FR-16's sentence and an empty state | the same file, `…too_short_meeting_deleted_meanwhile…` |
+| Start a summary | after the run's transaction commits, before the reply is read | 200 with an empty state. The run starts as that transaction commits, so it may already have called the provider; nothing it writes survives the deletion (item 2) | the same file, `…deleted_after_its_run_is_requested…`, for the reply; the run by the security review's probe |
+| Add an action item | before `add_action_item`'s lock | the lookup's 404 (was 500); no item written | `test_meeting_action_items.py`, `…deleted_before_the_item_is_written…` |
+| Add an action item | before the body is validated, with an `owner_id` sent | 400 `{"owner_id": ["This person cannot see this meeting, …"]}` | the same file, `…owner_sent_for_a_meeting_deleted…` |
+| Reprocess | after the file check, before `reprocess_document`'s lock | the lookup's 404 (was 500); the slot released | `test_document_reprocess.py`, `…deleted_after_the_file_check…` |
+| Reprocess | before the file check, its file gone with it | 422 "This document has no stored original to reprocess." | the same file, `…deleted_before_the_file_check…` |
+| Reprocess | before the file check, its file still on disk | the lookup's 404 | the security review's probe only |
+| Reprocess | a row the lookup read as Indexed, deleted before the status check | 409 "This document is already indexed." | probed only |
+| Add an action item | after the item commits | 201 with the item, which then went with the meeting | probed only |
+
+"An empty state" is `{"status": null, "queued_for_retry": false, "summary": null, "action_items":
+[], "can_edit": true}`: no run, no summary and no item of the meeting.
+
+**Named and not fixed.** Items 1, 2 and 4 raise nothing. Item 3 is an unhandled 500, item 5 a
+command's traceback, and item 6 a 500 that was read and not reproduced. None discloses anything: in
+every case the scoped lookup had admitted the caller to the source a moment earlier, and no body
+carries anything that the caller's own scoped read had not already shown them.
+
+1. **An answer a route decides before it takes its lock is decided from what the scoped lookup
+   read.** A source deleted before such a check is still answered it: reprocess's 409 and its 422,
+   the summary's 422, and the classify route's 422 that D-139 names. The owner's 400 comes at the
+   same point and for another reason: its check is a live scope query, so a meeting deleted before
+   it fails for every owner, and the deletion itself gives the 400 (the contract and the
+   serializer's docstring say so since `28ce280`). Those are the rows above marked 422, 400 and
+   409. Reprocess's 422 needs the stored file gone as well as the
+   row: while a deleted document's file is still on disk, the route goes on to the lock and
+   answers the 404. By reading and not probed, the same holds for the 403 and for a 400 on any
+   other field, since neither check reads the source, and for reprocess's in-flight 429, which
+   depends only on the caller's own slot. Closing one would take a
+   second lookup before the answer, and a deletion can still land after that lookup: it narrows
+   the window and does not close it. The windows D-143 closes are different in kind, because under
+   the lock the row cannot be deleted.
+   - **Against the brief's first "done" line.** Read to the letter, "each fixed route answers
+     exactly what the scoped lookup answers" asks for the 404 in every window. The four routes give
+     it in the window that raised, and in these they answer as the table says. D-139 left the
+     classify route's 422 the same way, and said so. Whether that is enough is Benjamin's to say.
+2. **A reply read after the write commits is read from what is left.** The summary POST's 200
+   above is one. Its run is started by a commit callback, as `request_summary`'s transaction
+   commits, so on a server the run can reach the provider before the deletion lands. The run and
+   the deletion both lock the meeting's row first: either the deletion removes what the run
+   stored, or the run finds no meeting and stores nothing. The security review measured the
+   first, in autocommit with the inline runner: one provider call, a Ready summary and a chunk
+   written, then all of it removed by the deletion. For the thread runner, the default, it
+   reasoned the interleaving and did not run it. The transcript sent is one the caller could
+   read. On routes this change does not touch, measured on `main` at `5553331`: applying a
+   tag answers 201 `{"tag_details": []}`; confirming or rejecting a proposed tag answers 200
+   `{"classification": null, "tag_details": []}`; confirming a tag link answers 200 with the link,
+   and removing one 204. Each of those routes already answers the lookup's 404 when the document
+   is deleted before its write (`NotOnThisDocument`).
+3. **`PATCH /api/meetings/{id}/action-items/{item_id}` still answers an unhandled 500** when the
+   meeting is deleted between the item's lookup and the save. `edit_action_item` calls
+   `item.save()` with no lock. Django finds no row to update, inserts one, and the insert's foreign
+   key to the meeting fails: `IntegrityError`, measured in autocommit, as a server runs. Nothing is
+   written. It has a second face, which is not an error: when only the item is deleted meanwhile
+   and the meeting is still there (another person's delete, or a Regenerate replacing an extracted
+   item nobody had touched), the PATCH answers 200 and the save re-creates the item with the edit
+   applied. As the security review read it, an extracted item comes back marked edited, so later
+   Regenerates keep it; it still carries the earlier run's `summary_id` and passage numbers; and
+   the insert stamps a new `created_at`. It cannot cross a scope boundary: the row keeps its
+   `meeting_id`, and the route admits only items of the meeting the scoped lookup resolved. A fix
+   has to decide what that PATCH should answer, so it is not the identical pattern, and it is
+   **Benjamin's decision**. Two shapes it could take:
+   - `edit_action_item` locks the meeting's row, as the add does, and reads the item again under
+     it. A meeting or an item that has gone is then the lookup's 404, and an edit is ordered
+     against a Regenerate, which holds that lock while it replaces items.
+   - `item.save(force_update=True)`, with the "did not affect any rows" error answered as the 404.
+     No lock, and an edit can still interleave with a Regenerate.
+4. **The deletes answer 204, by design.** `DELETE /api/documents/{id}` and `DELETE
+   /api/meetings/{id}`, for a source another request deleted first: both docstrings say "tolerated".
+   `DELETE …/action-items/{item_id}` for an item that went with its meeting is 204 too.
+5. **`manage.py summarise_meetings`** still ends with a traceback when a meeting is deleted between
+   its selection and `request_summary`'s lock. `request_summary` raises as it did.
+6. **Read, not probed.** `POST …/tags/{content_tag_id}/confirm` serialises `link.tag` after its
+   transaction. A 500 there needs the document deleted and that tag retired by an Administrator,
+   both committing in that instant. `retire_tag`'s docstring already records a "rare loser …
+   answered 500" of its own, about a Tag and not a source.
+
+**The tests.** Eighteen new cases: nine functions, each run from both roles through
+`session_client`. Each runs the real `delete_document` or `delete_meeting` at the point it names,
+by wrapping the function the route calls, as D-139's two tests do.
+
+- `apps/api/tests/test_document_classification.py`, "A document deleted while its classification
+  is confirmed (D-143)": the two windows of the confirm route. Each compares the answer with the
+  answer the same route gives an id that names nothing, status and body, and checks that no row of
+  the document is left.
+- `apps/api/tests/test_meeting_summary.py`, "A meeting deleted while its summary is requested
+  (D-143)": the closed window, and the two named ones. The meeting carries an action item, and in
+  the first two a Ready summary as well, so that a reply built from anything but the database as
+  the deletion left it would show them. The second also asserts that no provider is called. That
+  holds the test's own ordering, in which the commit callback runs after the deletion, and says
+  nothing of a server (item 2); its docstring says so.
+- `apps/api/tests/test_meeting_action_items.py`, "A meeting deleted while an item is added
+  (D-143)": the closed window, and the owner's 400.
+- `apps/api/tests/test_document_reprocess.py`, "A document deleted while it is reprocessed
+  (D-143)": the closed window, with the slot seen held when the deletion lands and free after the
+  404; and the 422.
+
+Five of the nine functions hold a window D-143 closes or already held, and four hold a window it
+names and leaves. Those four pass before and after the change: they pin what the route answers
+there, so that a later change to it is seen.
+
+**Deliberate breaks.** Each new test failed under at least one break before it was relied on, and
+every break was reverted.
+
+- **How:** a script applied each break alone to a copy of the committed tree (`git archive`), ran
+  the four test files whole, restored the touched file byte for byte, and checked it by SHA-256.
+  The fourteen breaks ran as two halves on two copies, each half after a control run of its own;
+  both control runs passed the same 253 tests.
+- **Where it ran:** three times, and the three generated tables are identical, compared byte for
+  byte. The table below is the third run's.
+  - on `81b27ae`, the three fixes;
+  - on `c28cd9b`, after the two commits that answer the security review's findings 4 and 1, which
+    change one docstring, and one test's docstring and a comment;
+  - on `28ce280`: those five commits rebased onto `main` at `e9f33e0`, and the commit that
+    answers the requirements audit's findings 3, 6 and 11, which changes the contract and one
+    docstring.
+  - **Not counted:** an attempt on `2fe27fa`, the rebased head, on 29 November. The database
+    container had been stopped for four days, so its control run errored on all 253 tests and no
+    break was applied. The requirements audit found that a draft of this entry had counted it.
+- **B1 to B4 are the fix removed,** one route each: what `main` does. They are the "fails without
+  the fix" runs. B5 to B8 keep the 404 and drop the lookup's body. B9 and B10 are the confirm
+  route's first window and the reprocess slot. B11 to B14 make a named window raise, or change its
+  answer.
+- **The table is generated from the runs' junit files, not typed.** The script, the reports and the
+  logs are outside the repository, in the session's scratchpad; the scripts are also in the session
+  group's notes folder, under `d143-evidence`.
+
+The control run: 253 passed, 0 failed, 0 errors, over the four files.
+
+| Test | Fails under |
+|---|---|
+| `test_document_classification.py` › `test_a_document_deleted_after_its_classification_is_confirmed_and_before_the_reply_is_the_same_404`, both roles | B1, B5 |
+| `test_document_classification.py` › `test_a_document_deleted_before_its_classification_is_confirmed_is_the_scoped_404`, both roles | B9 |
+| `test_document_reprocess.py` › `test_reprocessing_a_document_deleted_after_the_file_check_is_the_scoped_404_and_frees_the_slot`, both roles | B4, B8, B10 |
+| `test_document_reprocess.py` › `test_reprocessing_a_document_deleted_before_the_file_check_is_the_no_original_422`, both roles | B14 |
+| `test_meeting_action_items.py` › `test_adding_to_a_meeting_deleted_before_the_item_is_written_is_the_scoped_404_and_writes_nothing`, both roles | B3, B7 |
+| `test_meeting_action_items.py` › `test_an_owner_sent_for_a_meeting_deleted_before_the_body_is_read_is_the_owners_400`, both roles | B13 |
+| `test_meeting_summary.py` › `test_post_for_a_meeting_deleted_after_its_run_is_requested_is_answered_with_nothing_of_it`, both roles | B11 |
+| `test_meeting_summary.py` › `test_post_for_a_meeting_deleted_before_its_run_is_requested_is_the_scoped_404_and_starts_nothing`, both roles | B2, B6 |
+| `test_meeting_summary.py` › `test_post_for_a_too_short_meeting_deleted_meanwhile_is_its_422_with_nothing_of_it`, both roles | B12 |
+
+The breaks, each applied alone, run, and reverted, with the touched file checked by SHA-256:
+
+- **B1** (`apps/api/views.py`): The confirm route re-reads the department unguarded, as it did before D-143: a document deleted after the confirm committed raises DoesNotExist, unhandled. 2 failed, 251 passed.
+- **B2** (`apps/api/views.py`): The summary POST no longer catches Meeting.DoesNotExist, as before D-143: a meeting deleted before request_summary's lock is an unhandled exception. 2 failed, 251 passed.
+- **B3** (`apps/api/views.py`): The action-item add no longer catches Meeting.DoesNotExist, as before D-143: a meeting deleted before add_action_item's lock is an unhandled exception. 2 failed, 251 passed.
+- **B4** (`apps/api/views.py`): The reprocess route no longer catches Document.DoesNotExist, as before D-143: a document deleted before reprocess_document's lock is an unhandled exception. 2 failed, 251 passed.
+- **B5** (`apps/api/views.py`): The confirm route's new 404 carries DRF's generic body, not the scoped lookup's. 2 failed, 251 passed.
+- **B6** (`apps/api/views.py`): The summary POST's new 404 carries DRF's generic body, not the scoped lookup's. 2 failed, 251 passed.
+- **B7** (`apps/api/views.py`): The action-item add's new 404 carries DRF's generic body, not the scoped lookup's. 2 failed, 251 passed.
+- **B8** (`apps/api/views.py`): The reprocess route's new 404 carries DRF's generic body, not the scoped lookup's. 2 failed, 251 passed.
+- **B9** (`apps/api/views.py`): The confirm route no longer maps NotOnThisDocument, so a document deleted before the confirm takes its lock is an unhandled exception. 4 failed, 249 passed.
+- **B10** (`apps/api/views.py`): The reprocess route releases its slot after the call instead of in finally, so the 404 of a document deleted meanwhile leaves the slot taken. 2 failed, 251 passed.
+- **B11** (`apps/api/views.py`): The summary POST re-reads the meeting before it builds its reply, so a meeting deleted after its run was requested raises DoesNotExist, unhandled. 2 failed, 251 passed.
+- **B12** (`apps/api/views.py`): The summary POST answers a too-short transcript without the 422. 4 failed, 249 passed.
+- **B13** (`apps/api/serializers.py`): The action-item body no longer refuses an owner who cannot read the meeting. 4 failed, 249 passed.
+- **B14** (`apps/api/views.py`): The reprocess route's file check no longer catches OSError, so a stored original missing from disk is an unhandled exception. 4 failed, 249 passed.
+
+Tests that are not new and that a break also failed:
+
+- **B9:** 2: `test_confirming_a_document_never_classified_is_the_same_404[administrator]`; `test_confirming_a_document_never_classified_is_the_same_404[employee]`
+- **B12:** 2: `test_post_under_the_minimum_is_422_and_writes_nothing[administrator]`; `test_post_under_the_minimum_is_422_and_writes_nothing[employee]`
+- **B13:** 2: `test_an_owner_who_cannot_see_the_meeting_is_refused_on_an_add`; `test_an_owner_who_cannot_see_the_meeting_is_refused_on_an_edit`
+- **B14:** 2: `test_reprocessing_a_document_whose_file_is_gone_from_disk_is_a_422_and_is_logged[administrator]`; `test_reprocessing_a_document_whose_file_is_gone_from_disk_is_a_422_and_is_logged[employee]`
+
+**The suites,** on `28ce280`. The working tree held nothing uncommitted but this entry's draft,
+which no test reads. After it, `135ff5d` changed one clause of the contract (the focused
+re-audit's N3), and the one test that reads the contract file passed again.
+
+- **`pytest`,** the whole suite: 6122 passed in 23 min 24 s, exit 0, with the dual-role
+  matrix at 54 of 54 protected endpoints. CI's run of `main` at `e9f33e0` passed 6099 and skipped
+  5, which this machine runs: 6104, and this change's 18 cases make 6122. Before the rebase, on
+  `81b27ae` and on `c28cd9b`, it had passed 6117 each time, against 6094 and 5 skipped on CI at
+  `5553331`.
+- **`npm test`** in `frontend/`: 1265 passed in 67 files, exit 0, after `npm ci`, on `28ce280`, as
+  on `81b27ae` and `c28cd9b`. No front-end file is changed.
+  - It was run after `npm ci`. Before it, the worktree's `frontend/node_modules`, a copy of the
+    main checkout's, held Vitest 5.0.2 where `package-lock.json` pins 5.0.5. On that copy the run
+    passed the same 1265 tests and exited 1, on 14 unhandled errors from Vitest's own
+    `URL.createObjectURL`, in `profilePicture.test.jsx` (13) and `profilePassword.test.jsx` (1).
+    `npm ci` installed the locked versions in the worktree only ("found 0 vulnerabilities"), and
+    the errors went. CI installs with `npm ci`, so it never saw them. That was on 22 November.
+    By 29 November the main checkout's own `node_modules` held 5.0.5 too, and this worktree's
+    was installed again with `npm ci` before the last run.
+- **`npm run lint`** (oxlint): exit 0. **`npm run build`:** exit 0, with Vite's standing warning
+  that the main chunk is over 500 kB. Both on `28ce280`, as on `81b27ae`.
+- **`manage.py makemigrations --check --dry-run`,** on `28ce280`: "No changes detected". No model
+  is changed. It also printed D-131's warning `ai.W004`, "The database could not be read": the
+  runner names a database with a suffix, which exists only as the test database's base name.
+
+**The security review of `81b27ae` (22 November 2026).** `security-reviewer`, on Opus 5.5 at
+max effort, read the three fixes and this entry as it then stood, read-only, and ran two probes of
+its own.
+
+- Its report is kept whole outside the repository, in the session group's notes folder, as
+  `d143-security-review-81b27ae-verbatim.md`, saved by script straight from the agent's transcript.
+  Its probes and their outputs are beside it, under `d143-evidence/security-review-probes`.
+- Its line numbers are at `81b27ae`, and its line numbers for this entry are the draft's. The
+  rebase changed none of the code it read but `config/settings.py`, where D-142's `112ae83`
+  changed `FLM_BASE_URL`'s default and moved the review's "settings line 486" (`SUMMARY_RUNNER`)
+  to line 489, its content unchanged. The contract rows and the serializer docstring corrected
+  after the requirements audit came after this review.
+- Its verdict and opening paragraph, quoted by script from that file:
+
+> PASS WITH NOTES
+>
+> I found no security defect in the change. I traced all four new 404s and measured them: each is identical to the scoped lookup's answer, nothing else can reach the new `except` clauses, and nothing is left behind on the new paths. The notes are statements in D-143 (and one view docstring) that are not true as written, plus the limits of the tests. Findings 1 to 4 are wording corrections for D-143's reviews section; none is a blocker.
+
+| | Finding | How it marked it | What was done |
+|---|---|---|---|
+| 1 | This entry and a test's docstring said the run "finds nothing and calls no provider" when the meeting is deleted after the run is requested. That is true only in the test, where the commit callback is held until after the deletion | Confirmed, measured | The window table, item 2 and "The tests" now say what a server does. The test's docstring and a comment say what its assertion holds (`2fe27fa`, `c28cd9b` before the rebase) |
+| 2 | "Named and not fixed" opened with "None of these raises", which its items 3, 6 and 7 contradict (3, 5 and 6 since the requirements audit's renumbering) | Confirmed | The opening now names the items that raise |
+| 3 | "No body carries anything of the source beyond what the caller sent" was not literally true, and item 1 left out reprocess's in-flight 429 | Confirmed | Reworded as the review suggested, and the 429 added |
+| 4 | The reprocess docstring said a document deleted before the route's checks has no stored original. While its file is still on disk the answer is the new 404 | Confirmed, measured | The docstring corrected (`cefc447`, `4e5748a` before the rebase); a row added to the window table and a sentence to item 1 |
+| 5 | Over-catching by the new `except` clauses | Refuted for today's code; plausible as a future fragility | "What changed" now credits the two guards as well as the lock, and names the fragility |
+| 6 | The PATCH that is not fixed: this entry describes it accurately; it is robustness, not security; the re-creation cannot cross a scope boundary | Confirmed | Its side effects added to item 3 |
+| 7 | Parity of the four new 404s with an unknown id's and an out-of-scope id's, from both roles: status, body, all ten response headers, the throttle count and the log record | Refuted: no difference found | Nothing to do |
+| 8 | State left behind on the new 404 paths | Refuted: nothing is left | Nothing to do |
+| 9 | The named windows: disclosure, and reach by a caller the scoped lookup would not admit | Refuted | Nothing to do |
+| 10 | The tests: vacuous, or unfaithful to a concurrent delete | Refuted as vacuous; faithful within limits it lists | The limits added to "Not covered" |
+
+What its finding 7 says still differs between a new 404 and an unknown id's, none of it reachable
+without passing the scoped lookup first: latency; on reprocess, the caller's own slot is held
+through the window; and the server log now records a WARNING where it recorded an ERROR with a
+traceback.
+
+**The requirements audit of `2fe27fa` (29 November 2026).** `requirements-auditor`, on Opus 5.5
+at max effort, read the rebased branch, this entry and the contract clause as they then stood,
+read-only. A first start on `81b27ae`, on 22 November, was stopped within minutes, before it
+reported, because the account's shared usage window was nearly spent.
+
+- Its report is kept whole outside the repository, in the session group's notes folder, as
+  `d143-requirements-audit-2fe27fa-verbatim.md`, saved by script straight from the agent's
+  transcript. Its line numbers for this entry are that draft's.
+- Its verdict and opening paragraphs, quoted by script from that file, its heading line set in bold:
+
+> **Audit: D-143, a deleted source answers the scoped 404 — branch `fix/FR-10-deleted-source-is-404` at `2fe27fa`, plus the uncommitted D-143 and contract clause — 29 November 2026**
+>
+> **Verdict: INCOMPLETE**
+>
+> The code is right. All four routes now answer the scoped lookup's own 404, word for word, in the window that used to raise a 500. Each new test runs from an Employee session and an Administrator session. Breaks B1–B4 each fail exactly the two cases of the one test that claims to need that fix.
+>
+> I rebuilt the break table myself from the junit files of runs 1 and 2, without `break_table.py`. It matches D-143 row for row and count for count.
+
+| | Finding | What was done |
+|---|---|---|
+| 1 | `pytest` had not passed on `2fe27fa`: the database container had been stopped for four days, so the third run's tests errored until the container was started, and that run was stopped unfinished | Benjamin approved starting the container. The suites and the breaks ran again on `28ce280`; "The suites" and "Deliberate breaks" record that run |
+| 2 | This entry claimed a third break run, on `2fe27fa`, with an identical table. That run's control errored, and its table file was a copy of the second run's | The claim was false and is withdrawn. The breaks ran on `28ce280` instead, and "Where it ran" says what each run was |
+| 3 | The summary POST's row was untrue in a window this entry names: it listed only `202`, and its `status` bullet said `null` means no summary was ever requested | The row and the bullet name the `200` race, and the row the new `404` (`28ce280`). "What changed" lists both contract rows |
+| 4 | This entry contradicted itself about the contract: the rows were "not changed" while one gained a clause, and a corrected sentence stayed under "Named and not fixed" and "Not covered" | Reworded; the corrected sentence moved to "What changed", and the items renumbered |
+| 5 | The reference to D-142 named a heading that does not exist | It is "Benjamin's decisions of 22 November 2026", item 2 |
+| 6 | The contract clause said "before the body is read"; the window lasts until the owner is checked | "validated" (`28ce280`) |
+| 7 | "As the security review lists them" was inaccurate: the review's finding 10 names deferred foreign-key checks, and the thread runner comes from its "What I did not check" | "Not covered" now follows the review |
+| 8 | "The rebase changed no line of the code it read" missed D-142's change to `config/settings.py` | The exception is named, under the security review |
+| 9 | The sweep's "from both roles" did not hold for route 5's autocommit probe, which ran as an Administrator alone | Said, beside the sweep |
+| 10 | The too-short row's empty state needs the deletion to land before the reply is read | Said |
+| 11 | `ActionItemWriteSerializer`'s docstring made the claim the contract clause corrects | The docstring names the exception (`28ce280`) |
+| 12 | Read to the letter, the brief's first "done" line is not met in the named windows | Marked declined by the audit, as "Named and not fixed", item 1, leaves it to Benjamin |
+| 13 | Nit: the reprocess docstring leaves out that the caller's own in-flight `429` comes before the 404 | Not changed: item 1 names that `429` |
+
+**The focused re-audit of `28ce280` (29 November 2026).** The same agent type and model, a fresh
+agent, read-only, asked only whether the thirteen findings were resolved, whether the edits made
+anything new untrue, and whether the run on `28ce280` and the audit section above are true. Its
+report is kept whole beside the first, as `d143-requirements-reaudit-28ce280-verbatim.md`. Its
+verdict and opening paragraphs, quoted by script from that file, its heading line set in bold:
+
+> **Focused re-audit: D-143, branch `fix/FR-10-deleted-source-is-404` at `28ce280`, plus the uncommitted D-143 (29 November 2026)**
+>
+> **Verdict: INCOMPLETE**
+>
+> All thirteen findings from this morning's audit are now resolved, or recorded as declined. Nothing in the code is in doubt.
+> - pytest passed on `28ce280`: 6122 tests, exit 0, with all 54 protected endpoints tested from both roles.
+> - The four test files passed again in my own run: 253 tests, including the 18 new cases.
+> - I rebuilt the break table from run 4's junit files alone. It is the table in D-143.
+
+It found the thirteen resolved or recorded as declined, and six new points, all text:
+
+| | Finding | What was done |
+|---|---|---|
+| N1 | Item 1 counted the owner's 400 among answers decided from what the scoped lookup read. Its check is a live scope query, which a deleted meeting fails for every owner, as the contract clause and the serializer's docstring now say | Item 1 says so. The re-audit notes that the wording predates the first audit |
+| N2 | The security table's row 2 still named items 3, 6 and 7 after the renumbering | Their new numbers are given beside them |
+| N3 | The summary POST's new `404` clause did not allow for a transcript under the minimum, which is still the `422` at that point, because `request_summary` checks the length before its lock | The clause says so (`135ff5d`). The one test that reads the contract file, `frontend/tests/profilePicture.test.jsx`, passed again: 28 of 28 |
+| N4 | The first audit's quote set its heading line in bold without saying so | Said, for both quotes |
+| N5 | The first audit's row 1 said every test of the third run errored. The run's tests errored until the container was started, and it was stopped unfinished | Corrected |
+| N6 | The first audit's row 3 said the bullet names the new `404`; only the row does | Corrected |
+
+It also observed, as not a finding, that `GET /api/meetings/{id}/summary` has the same race as the
+POST: a meeting deleted between its lookup and its read of the latest run is answered `status`
+`null`. The GET is not a write route, this entry names no window of it, and the bullet is left as
+it is.
+
+**The final check of `135ff5d` (29 November 2026).** The re-audit's agent, resumed with its context,
+checked only N1 to N6 and the section above, read-only. Its report is kept whole beside the other
+two, as `d143-requirements-final-check-135ff5d-verbatim.md`. Its verdict and opening paragraph,
+quoted by script from that file, its heading line set in bold:
+
+> **Final check: D-143, branch `fix/FR-10-deleted-source-is-404` at `135ff5d`, plus the uncommitted D-143 (29 November 2026)**
+>
+> **Verdict: COMPLETE**
+>
+> All six findings from the re-audit are fixed as written. The new section quotes my report exactly, apart from the bold heading it declares, and its table describes my findings truly. These edits made nothing new untrue.
+
+It ran `frontend/tests/profilePicture.test.jsx` itself on `135ff5d` (28 of 28), and found
+`pytest`'s 6122 still standing for this head, since nothing changed after `28ce280` is read by a
+test. It lists as left with Benjamin, recorded here and not gaps: confirming the reprocess fix;
+whether the named windows meet the brief's first "done" line; and the action-item PATCH.
+
+**Not covered:**
+
+- **No test races two database connections.** Each test places the deletion at a seam, with a
+  wrapper round the function the route calls, as D-139's two tests do. The four closed windows were
+  also probed once in autocommit, as a server runs them, with the deletion placed the same way: the
+  same four 404s. That probe is transactional, and it is not in the repository. Also not
+  exercised by any test, as the security review's finding 10 lists them: a second connection
+  holding the row lock; the deletion's own removal of the stored file when it commits, which the
+  422 test does by hand; foreign-key checks, which a test's transaction defers to its end (why the
+  PATCH was measured in autocommit); and a server's ordering of the commit callback that starts a
+  summary run. Nor the thread runner's interleaving with a deletion, which the review reasoned
+  through and did not run.
+- **The answers on routes this change does not touch** ("Named and not fixed", items 2 to 4) are
+  from the probe of `main` at `5553331`, not from tests. The probe, and what it recorded on `main`
+  and on `81b27ae`, are in the session group's notes folder, under `d143-evidence`.
+- **The action-item PATCH** ("Named and not fixed", item 3) is left as it is.
+
+## D-144 · An upsert that writes `visible_to_roles` re-stamps its chunks, which closes D-47's pinned hole, and three older holes in the same cascade are closed with it
+
+**Status:** Settled by the user, with his answers of 30 November 2026 (end of entry) ·
+**Date:** 2026-11-30 · **Concerns:** FR-11, CLAUDE.md invariants 1 and 2, D-47, D-53,
+`apps/core/visibility.py` · **Supersedes:** D-47's coverage-table row for
+`bulk_create(update_conflicts=True, …)` and its paragraph pinning that row as a known hole. The
+rest of D-47 stands.
+
+**What prompted it.** On 30 November 2026 Benjamin asked for confirmation that "A bulk upsert of a
+Document or Meeting does not re-stamp its chunks' visibility". It was confirmed by running
+`test_bulk_create_upsert_is_a_known_hole_and_does_not_cascade`, which passed for both sources on
+Django 5.2.17. His answer was "Fix it".
+
+**The gap.** `bulk_create(update_conflicts=True, update_fields=[…"visible_to_roles"…])` is an
+`INSERT … ON CONFLICT DO UPDATE`. It reaches neither `VisibilityCascadeMixin.save()` nor
+`VisibilityCascadeQuerySet.update()`, so it narrowed the source row and left its chunks carrying
+the old, wider scope. The source-row routes fail closed on that disagreement (D-53). `POST
+/api/ask` filters on the chunk stamp, so an Employee could still have been answered from a source
+narrowed to Administrators. That is invariant 1 broken for answers. No application code upserts a
+Document or Meeting, so the gap was never reached. D-47 pinned it with a test on 25 September 2026
+and left it for FR-15's bulk visibility editing, which was never built.
+
+**The decision.** `VisibilityCascadeQuerySet` gains a `bulk_create` override, so an upsert through
+`objects`, a related manager or `abulk_create` cascades like every other write through them. Three
+older holes in the same cascade were found during the work, by the reviews and by the session that built it, and closed with it. Each dated from
+D-47's override, and nothing in the repository reached any of them:
+
+- `save(update_fields=<an iterator>)` crashed, because the mixin's guard consumed the iterator
+  before Django read it. It failed closed.
+- `save()` with its arguments given positionally widened a source's chunks beyond the source. The
+  guard read `update_fields` from the keywords alone, so `save(False, False, None, ["status"])` on
+  a stale instance pushed its wider in-memory scope onto the chunks while Django wrote only
+  `status`.
+- `update()` raced with other connections in two places, both measured. It read its keys and
+  ran its UPDATE in two statements, so under READ COMMITTED a row committed into the filter
+  between them was updated but never re-stamped. And its read-back took no lock, so a commit
+  re-scoping a row that had left the filter could land between the read-back and the re-stamp,
+  leaving that row's chunks at the scope read back: possibly wider than the source.
+
+**How it works.**
+
+- **`bulk_create`.**
+  - `update_fields` and `unique_fields` are read once into lists and forwarded as lists, because
+    both Django and the override iterate them. Every other argument is forwarded as given, and
+    Django's return value is returned.
+  - It cascades only when `update_conflicts` is set and `update_fields` names the column, as
+    `save(update_fields=…)` mirrors what the save wrote.
+  - The INSERT, the read-back and the re-stamp run inside one `atomic()`. An empty batch issues no
+    SQL, as Django's own does.
+  - **The rows are found by their `unique_fields` values, not by `obj.pk`.** Both sources have a
+    Python-side `uuid4` primary key, so every object has a pk before the INSERT. A conflict on
+    `Document.content_hash` updates a stored row whose pk is different, and Django leaves
+    `obj.pk` as it was.
+  - The code states four rules for finding and counting those rows. The examples are examples,
+    not a list of cases:
+    1. **An expression as a pk or key value is refused before the INSERT**, with
+       `UpsertCascadeError`. The database computes it, so the rows written could not be found
+       again. Example: a `RawSQL` subquery resolved to one row at the INSERT and another at the
+       read-back. This is stricter than stock Django, which accepts such calls.
+    2. **Objects are matched and counted by their key values as sent to the database** (the
+       field's `get_prep_value`), not as Python compares them. Examples: in a varchar column 1,
+       True and 1.0 are three rows; a UUID and its string, or 7 and "7", name one.
+    3. **An object with a NULL in its key is matched on its whole key**, its NULL columns required
+       to be NULL, and on its pk. Under a plain unique constraint NULL never conflicts, so such an
+       object was inserted under its own pk. Under a NULLS NOT DISTINCT constraint, single-column
+       or composite, the term can find only the object's own row. If the upsert updated another
+       row, the term finds nothing and rule 4 refuses the upsert; if it updated the object's own
+       row, the upsert is accepted and re-stamped.
+    4. **A read-back that finds fewer rows than were counted rolls the upsert back**, with
+       `UpsertCascadeError` raised inside the `atomic()`. Example: varchar drops spaces padded
+       past its length, so a padded `content_hash` conflicts with the stored row but no longer
+       finds it.
+  - With `batch_size`, two objects can name one row from separate statements, and that row counts
+    once.
+  - The stored scope is read back and the chunks are re-stamped by one helper,
+    `_restamp_stored_scopes`, which `update()` now shares.
+- **`update()`** follows two rules for concurrency:
+  - **The UPDATE touches only rows it read that still match.** It is held to the keys just read,
+    still under the queryset's own filter. A row that enters the filter between the read and the
+    UPDATE is not updated at all, and the count returned does not include it.
+  - **The read-back is locked** (`select_for_update()`). A concurrent re-scope either committed
+    before the read-back, and is read, or waits until this transaction commits, and its own
+    cascade runs after.
+  - Without a race, nothing changes.
+- **`save()`.**
+  - Positional arguments are read as the keywords they stand for, in Django's own order, with
+    Django's deprecation warning and its two errors (too many arguments, a name given twice). Only
+    keywords are passed on.
+  - `update_fields` is then read once into a list and written back into the keywords.
+
+**Measured on Django 5.2.17 and Postgres 16, not assumed.** The facts come from scratch tests that
+were run and deleted.
+
+- A new `Document()` or `Meeting()` has a pk before any insert.
+- Upserting a new instance with the same `content_hash` and a different pk left one row, under the
+  stored pk, with the new roles. `obj.pk` is unchanged afterwards. For these models the INSERT has
+  no RETURNING clause, and Django skips the pk for objects that already had one.
+- On Postgres, for a non-empty batch, Django refuses `update_conflicts` without `unique_fields`
+  before any SQL runs. An empty batch returns `[]` before that check.
+- In one statement, Postgres refuses two objects naming one row ("ON CONFLICT DO UPDATE command
+  cannot affect row a second time"). With `batch_size=1` both succeed, leave one row, and the
+  second object's scope wins.
+- Under the current plain unique constraint, a NULL-key term and a value term cannot land on one
+  row: every attempt raised `IntegrityError` on the primary key. Under a NULLS NOT DISTINCT
+  constraint they can, which is why rule 3 matches the whole key.
+- `CharField.get_prep_value` gives `str(value)` for anything not already a string or None: 1 →
+  '1', True → 'True', 1.0 → '1.0', Decimal("1.00") → '1.00'. A stock `bulk_create` sends and
+  stores exactly that. `UUIDField.get_prep_value` gives the same `uuid.UUID` for a UUID, its
+  string, its hex and its int.
+- `abulk_create` is `sync_to_async(self.bulk_create)`, and it reaches the override. `asave()`
+  converts its own positional arguments and calls `save()` with keywords only.
+- `Model.save(self, *args, force_insert, force_update, using, update_fields)` is Django's order
+  (`base.py:830`, `_parse_save_params` at `base.py:790-824`). An AST scan of Django's source found
+  five `.save(...)` calls with positional arguments, and none calls a model's `save()` with
+  positional arguments of its own. One, `contrib/auth/base_user.py:65`, is the user model's
+  `save()` passing its caller's `*args` on.
+- `Meeting` has no unique field besides its pk, so the `content_hash` tests are Document-only.
+  Three foreign keys point at `Meeting`, but `Meeting` has none of its own and no many-to-many
+  field points at it, so no related manager returns meetings and the related-manager test is
+  Document-only too.
+
+**The reviews.**
+
+- **First commit, `cc3e812`.** The security review and the requirements audit ran in parallel.
+  - **Security review: FAIL.** An iterator `unique_fields` was consumed by Django, so the read-back
+    matched nothing, and the source narrowed while its chunks stayed wide. Measured on both models
+    with a generator, `iter()` and `map()`. Also: an iterator `update_fields` made every upsert
+    through `objects` raise; rows were matched on Python-side values (the padded hash); and the new
+    "only raw SQL remains" sentences were false.
+  - **Requirements audit: INCOMPLETE.** The same iterator hole; an empty batch without
+    `unique_fields` raised `TypeError` where Django returns `[]`; no test upserted more than one row
+    (its breaks BX1, first object only, and BX2, every row given the first row's scope, passed all
+    52 tests); and the same false sentences. It also found `save(update_fields=<iterator>)`
+    crashing, outside the commit.
+  - **Closed in `9e71afe`**, with 41 new cases. The positional `save()` widening, found in that
+    round, was closed in `26b1f20` with 8 new cases.
+- **Re-review of `d70b6a8`.**
+  - **Security: PASS WITH NOTES.** All four first-round findings closed, and the positional fix held
+    under every attack. Its notes: the count could be fooled by keys equal in Python but stored
+    differently (1 and True); a UUID and its string were refused; a NULL-key term could miss under
+    NULLS NOT DISTINCT; and `update()`'s race, measured with two connections.
+  - **Audit: COMPLETE WITH NOTES.** All five first-round gaps closed, the break tables matched the
+    XML, both suites passed locally and in CI (run 46363724945). Its notes were six documentation
+    errors in this entry and the code's prose. Two of them, a false statement and a reference to a
+    section that did not exist, it asked to be fixed before merge.
+  - **Closed in `7b30443`**, with 8 new cases, and in this entry's text.
+- **Final check of `3a2b82f`.**
+  - **Security: PASS WITH NOTES.** N1–N4 closed. New: a composite NULLS NOT DISTINCT constraint
+    fooled the NULL-key term; an expression as a unique key slipped past the count; the narrower
+    `update()` race reproduced, and could widen; and one wording slip about `RuntimeError`.
+  - **Audit: COMPLETE WITH NOTES.** The branch met the definition of done, and its six earlier
+    notes were closed. New: three documentation notes on this entry: a pointer to a section that
+    did not exist yet, an unqualified measured fact, and the narrower race left with no reason or
+    owner. CI run 46373311976 on `3a2b82f` passed both jobs.
+  - **Closed in `fe81db6`**, with 5 new cases, and in this entry's text. The narrower race is
+    closed, so it needs no owner.
+- The checks of the final code, `fe81db6`, are recorded under "Final checks" at the end of this
+  entry.
+
+**For Benjamin to confirm.** Two choices the session made, both confirmed (end of entry):
+
+1. **The mixin emits Django's deprecation warning itself**, since Django no longer sees the
+   positional arguments. It imports `RemovedInDjango60Warning` at module level, so under Django
+   6.0 the app fails to load until the positional block is removed. That is deliberate: otherwise
+   the mixin would keep accepting positional arguments after Django stopped. A call-time lookup
+   would fail more softly.
+2. **The duplicate-argument check mirrors Django's.** A keyword left at its default value
+   (compared by identity) is not counted as given, so the mixin accepts exactly the calls Django
+   accepts, with Django's messages.
+
+`UpsertCascadeError` subclasses `RuntimeError`, not a database error, on purpose. The project
+turns `IntegrityError` into a 409 duplicate or a name clash, and a startup check reads
+`DatabaseError` as the database being unavailable. `ValueError` was not used for the expression
+refusal either: several production parsing paths catch it and would read a refusal as bad input.
+The one production handler that names `RuntimeError`, in `apps/ingestion/audio.py`, wraps WAV
+header decoding, which runs no upsert.
+
+**Deliberate breaks.** The tables below were built by script from the final run's JUnit XML.
+
+- The run used `apps/core/tests/test_visibility_cascade.py` with `--create-db`.
+- `apps/core/visibility.py` was restored byte for byte after each of the 29 runs. Its SHA-256
+  matched afterwards, `0cadd653…`, the file committed as `a96f6ce`. That commit changed only
+  docstrings after `fe81db6`, and the whole set was re-run on it; `fe81db6`'s own run, on
+  `180be8d7…`, gave the same table.
+- R0 is informational: the file as finally checked, `3a2b82f`, against the final tests. It fails
+  the 7 new or changed cases. Five fail for the faults the final check reported. The two
+  empty-batch cases fail because that code issued a SAVEPOINT pair for an empty batch, which
+  `fe81db6` also changed.
+- The coordinating session rebuilt the per-run counts from the same XML with its own script, and
+  they agree.
+- Every D-144 test case (74 of the file's 114) fails under at least one break, and every break
+  fails at least one test.
+
+| run | description | pytest exit | restored |
+|---|---|---|---|
+| B0 | baseline: no break | 0 | True |
+| R0 | informational: visibility.py as committed in 3a2b82f (round 4, finally reviewed) | 1 | True |
+| B1 | bulk_create hands straight to super() (no cascade at all) | 1 | True |
+| B2 | rows identified by obj.pk only | 1 | True |
+| B3 | no atomic() around the INSERT and the re-stamp | 1 | True |
+| B4 | update_fields guard removed: every upsert cascades | 1 | True |
+| B5 | an object with a NULL key matched by its values (IS NULL), not by its pk | 1 | True |
+| B6 | docstring: the table's upsert row put back to the known hole | 1 | True |
+| B7 | "pk" in unique_fields not translated to the pk's name | 1 | True |
+| B8 | no list conversion of unique_fields | 1 | True |
+| B9 | no list conversion of update_fields in bulk_create | 1 | True |
+| B10 | no early return for an empty batch | 1 | True |
+| B11 | no count check | 1 | True |
+| B12 | save() without list conversion of update_fields | 1 | True |
+| B13 | count checked against len(created), not distinct rows | 1 | True |
+| B14 | docstring: the _base_manager row removed from the table | 1 | True |
+| B15 | save(): positional arguments ignored and passed on as they came (the old reading) | 1 | True |
+| B16 | save(): no check for too many positional arguments | 1 | True |
+| B17 | save(): no check for a name given positionally and by keyword | 1 | True |
+| B18 | save(): no deprecation warning for positional arguments | 1 | True |
+| B19 | save(): positional arguments read in the wrong order (using and update_fields swapped) | 1 | True |
+| B20 | upsert terms keyed by the raw Python value (the old reading) | 1 | True |
+| B21 | no isnull on a NULL key's term | 1 | True |
+| B22 | update() not restricted to the keys read (the old reading) | 1 | True |
+| B23 | a NULL key's term without its non-NULL key values | 1 | True |
+| B24 | an expression as a pk or key value not refused | 1 | True |
+| B25 | update()'s read-back not locked (no select_for_update) | 1 | True |
+| BX1 | the auditor's BX1: only the first object is matched and re-stamped | 1 | True |
+| BX2 | the auditor's BX2: every written row stamped with the first stored row's scope | 1 | True |
+
+Each test's failing cases out of its cases, per run:
+
+| test (round) | B0 | R0 | B1 | B2 | B3 | B4 | B5 | B6 | B7 | B8 | B9 | B10 | B11 | B12 | B13 | B14 | B15 | B16 | B17 | B18 | B19 | B20 | B21 | B22 | B23 | B24 | B25 | BX1 | BX2 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `matrix[*-bulk_create(update_conflicts=True)]` (1) | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 |
+| `test_the_matrix_covers_every_path_the_module_docstring_claims` (1) | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 |
+| `test_an_upsert_conflicting_on_content_hash_re_stamps_the_stored_rows_chunks` (1) | pass 1 | pass 1 | FAIL 1/1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 |
+| `test_a_hashless_object_in_a_content_hash_upsert_is_matched_by_its_own_pk` (1) | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 |
+| `test_a_failed_cascade_rolls_the_upsert_back` (1) | pass 2 | pass 2 | FAIL 2/2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 |
+| `test_an_upsert_that_does_not_write_the_column_does_not_touch_the_chunks` (1) | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 |
+| `test_abulk_create_reaches_the_same_cascade` (1) | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 |
+| `test_a_related_manager_upsert_cascades_too` (2) | pass 1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 |
+| `test_one_upsert_narrowing_two_sources_to_different_scopes_re_stamps_each` (2) | pass 4 | pass 4 | FAIL 4/4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | FAIL 4/4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | pass 4 | FAIL 4/4 | FAIL 4/4 |
+| `test_one_upsert_with_two_content_hash_conflicts_re_stamps_both_stored_rows` (2) | pass 2 | pass 2 | FAIL 2/2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | FAIL 2/2 |
+| `test_two_objects_naming_one_row_from_separate_statements_count_as_one_row` (2) | pass 1 | pass 1 | FAIL 1/1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 |
+| `test_an_upsert_given_unique_fields_as_an_iterator_still_re_stamps` (2) | pass 6 | pass 6 | FAIL 6/6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | FAIL 6/6 | FAIL 6/6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 |
+| `test_an_upsert_given_update_fields_as_an_iterator_naming_the_column_cascades` (2) | pass 6 | pass 6 | FAIL 6/6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | FAIL 6/6 | pass 6 | FAIL 6/6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 |
+| `test_an_upsert_given_update_fields_as_an_iterator_not_naming_the_column_succeeds` (2) | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | FAIL 6/6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 |
+| `test_an_empty_upsert_without_unique_fields_returns_an_empty_list` (2) | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 |
+| `test_an_upsert_whose_key_the_database_stores_differently_is_refused_and_rolled_back` (2) | pass 1 | pass 1 | FAIL 1/1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 |
+| `test_a_save_given_update_fields_as_an_iterator_naming_the_column_cascades` (2) | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | FAIL 6/6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 |
+| `test_a_save_given_update_fields_as_an_iterator_not_naming_the_column_succeeds` (2) | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | FAIL 6/6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 | pass 6 |
+| `test_a_positional_update_fields_not_naming_the_column_leaves_the_chunks_at_the_stored_scope` (3) | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | FAIL 2/2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 |
+| `test_a_positional_update_fields_naming_the_column_cascades` (3) | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 |
+| `test_a_save_argument_given_positionally_and_by_keyword_raises_and_writes_nothing` (3) | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 |
+| `test_too_many_positional_save_arguments_raise_and_write_nothing` (3) | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 |
+| `test_keys_python_calls_equal_but_the_database_stores_apart_count_as_two_rows` (4) | pass 3 | pass 3 | FAIL 3/3 | FAIL 3/3 | pass 3 | pass 3 | pass 3 | pass 3 | pass 3 | pass 3 | pass 3 | pass 3 | pass 3 | pass 3 | pass 3 | pass 3 | pass 3 | pass 3 | pass 3 | pass 3 | pass 3 | FAIL 3/3 | pass 3 | pass 3 | pass 3 | pass 3 | pass 3 | FAIL 3/3 | FAIL 3/3 |
+| `test_one_row_named_by_its_uuid_and_by_its_string_counts_as_one` (4) | pass 2 | pass 2 | FAIL 2/2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 |
+| `test_one_row_named_by_7_and_by_its_text_counts_as_one` (4) | pass 1 | pass 1 | FAIL 1/1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 |
+| `test_a_null_key_upsert_that_updated_another_row_is_refused` (4) | pass 1 | pass 1 | FAIL 1/1 | pass 1 | FAIL 1/1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 |
+| `test_a_row_another_connection_moves_into_the_filter_mid_update_is_left_alone` (4) | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 |
+| `test_a_null_key_upsert_under_a_composite_nulls_not_distinct_constraint_is_refused` (5) | pass 1 | FAIL 1/1 | FAIL 1/1 | pass 1 | FAIL 1/1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 |
+| `test_an_upsert_given_an_expression_as_a_key_is_refused_before_anything_is_written` (5) | pass 1 | FAIL 1/1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 |
+| `test_an_upsert_given_an_expression_as_a_pk_is_refused_before_anything_is_written` (5) | pass 2 | FAIL 2/2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | pass 2 | FAIL 2/2 | pass 2 | pass 2 | pass 2 |
+| `test_a_row_read_but_not_updated_stays_locked_until_its_chunks_are_re_stamped` (5) | pass 1 | FAIL 1/1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | pass 1 | FAIL 1/1 | pass 1 | pass 1 |
+
+No break fails any test outside D-144's cases. Failures per run (whole file, 114 tests, 74 of them D-144's): B0 0, R0 7, B1 39, B2 10, B3 5, B4 2, B5 3, B6 2, B7 27, B8 6, B9 12, B10 2, B11 3, B12 12, B13 4, B14 2, B15 2, B16 2, B17 2, B18 8, B19 4, B20 6, B21 1, B22 1, B23 1, B24 3, B25 1, BX1 9, BX2 9
+
+**Test counts.** The cascade file has 114 tests, up from 44: the 2 pinned tests went and 72 new
+cases came. The whole suite was run in parts, each with `--create-db`: 6,192 passed, the full
+collected count. `apps/core` passed in one run with both transactional tests inside it.
+`makemigrations --check --dry-run` reports no changes.
+
+**What the cascade still does not reach.** The module docstring's table lists seven routes as
+"no". Closing any of the first five was Benjamin's decision, and he chose to leave them
+named (end of entry):
+
+- **`_base_manager`**, a plain `Manager`: its `update()`, `bulk_create(update_conflicts=True)` and
+  `bulk_update()` write the column without re-stamping. `Meta.base_manager_name = "objects"` would
+  close it, with an additive `AlterModelOptions` migration.
+- **Any other queryset that is not a `VisibilityCascadeQuerySet`**, such as one built by hand with
+  `models.QuerySet(model=Document)`. `base_manager_name` would not close this one.
+- **Deserialization (`loaddata`)**, which calls `save_base(raw=True)` and skips the mixin's
+  `save()`.
+- **A direct `save_base()` call**, which skips it in the same way.
+- **Historical models in a `RunPython` data migration**, which have neither the override nor the
+  manager. No migration writes the column today.
+- **A direct write to `ContentChunk.visible_to_roles`**, which is how the fail-closed tests build a
+  disagreement.
+- **Raw SQL and `psql`.**
+
+These routes are pinned only as rows in that table, which the docstring-claims test checks; no
+behavioural test pins them. Their measurements are the reviewers' probes. Nothing in the
+repository uses any of them on a source.
+
+**Other limits.** The first three were found by the last security check, and none has a live path:
+
+- **The locked read-back can deadlock.** If `update()` locks one row, and another transaction
+  holding a row this update read then asks for the locked one, Postgres detects the cycle and
+  aborts one transaction, which rolls back whole. Measured: the update was aborted, the other
+  transaction committed with its own cascade, and both rows ended with source and chunks agreeing.
+  No production code takes two source locks in one transaction: ingestion, summaries, deletion,
+  reindex and classification each lock one source.
+- **Rule 2 assumes a key value prepares to the same database value every time**, as Django's own
+  field values do. Measured: a Python object whose `str()` named one row at the INSERT and another
+  at the read-back left the first row narrowed with wide chunks. It held before `fe81db6` too.
+- **A refused upsert leaves nothing in the database, but a file a `FileField` stored during the
+  INSERT stays in `MEDIA_ROOT`.** Measured with rule 4's padded hash. Nothing serves `MEDIA_ROOT`,
+  and no upsert carries files today.
+- **The lock test shows the mechanism, not the overlap.** It shows the row stays locked through
+  the re-stamp window: a competing write times out. That the competing write then runs its own
+  cascade after this transaction commits is shown in sequence, not as two live transactions
+  overlapping, because a blocking join would deadlock the test.
+- **The tests build one example of each rule.** The rules are stated in general, and the test
+  docstrings say each test is an example.
+- The two NULLS NOT DISTINCT tests change the constraint inside their own transaction, and rely
+  on Postgres's transactional DDL and on running their DDL before writing any `documents` row.
+  Marked `transaction=True`, they would leave the changed constraint for later tests.
+- Reading the scope back is untested on an expression value. After an upsert the stored scope
+  equals the object's own list unless that list is an SQL expression.
+- One database only: `atomic()` without `using`, and `_default_manager`, as `update()` already
+  assumes.
+- The explicit `bulk_create` signature copies Django 5.2.17's, so a keyword a later Django adds
+  would raise `TypeError` until the override is updated.
+- `asave()` with positional arguments is not tested, because Django converts them before calling
+  `save()`.
+- CLAUDE.md section 6, invariant 2 still reads as an unqualified guarantee. The audit noted it.
+  Benjamin approved a dated qualification naming these routes (end of entry).
+
+**Records left as written.** These are dated records of the hole as it then stood, and they stay
+true of their dates:
+
+- D-47's table and paragraph, which now carry a dated note pointing here;
+- D-49's list of what the Stage 4 security review deferred;
+- D-53's mentions, and D-61's and D-90's verbatim verdicts, which are never edited;
+- D-73, FR-15's deletion ("stays pinned, not closed");
+- `docs/stage-4-open-items.md:130`.
+
+The live claims were changed with the code: the `visibility.py` docstrings, the `scoped_documents`
+docstring, `apps/api/answers.py`, and the docstrings of `test_source_rows_fail_closed.py` and
+`test_fr12_traceability_survives_reprocess.py`.
+
+**The number and the branch.** On 30 November 2026, before the first commit, no branch on GitHub
+or locally, no worktree and no open pull request mentioned D-144. The highest number anywhere was
+D-143, on `main` at `3b25cc7` (PR #130). The branch is `fix/FR-11-upsert-restamps-chunks`:
+
+- `cc3e812`, the fix;
+- `8d65001` and `d70b6a8`, this record;
+- `9e71afe`, the first review's fixes;
+- `26b1f20`, the positional `save()` fix;
+- `7b30443`, the re-review's fixes;
+- `3a2b82f` and `73f3dc1`, this record again;
+- `fe81db6`, the final check's fixes;
+- `a96f6ce`, the last security check's docstring corrections.
+
+**Final checks.** The last pass ran on `73f3dc1`, whose code is `fe81db6`'s.
+
+- **Security: PASS WITH NOTES.** R1, R2, R3 and the slip are closed: the composite NULLS NOT
+  DISTINCT upsert is refused, both expression keys are refused before the INSERT, and the
+  narrower race's competing write now waits for the lock and then commits with its own cascade.
+  Its three new items, the deadlock, rule 2's assumption and the stored file, have no live path.
+  They are named under "Other limits". The code's docstrings that overstated them were corrected
+  in `a96f6ce`, and the break set was re-run on that file.
+- **Audit: COMPLETE WITH NOTES.** The branch meets the definition of done, and N7–N9 are closed.
+  Its two notes on this entry, rule 3's NULLS NOT DISTINCT sentence and R0's reasons, are
+  corrected above.
+- **CI:** run 46384440680 on `73f3dc1` passed both jobs: the Django suite on Postgres, and the front end's lint, build and `npm test`. CI on the final head runs with the pull request.
+
+**Benjamin's answers of 30 November 2026.** After the final checks he was asked four questions,
+each with a recommended choice, and chose the recommended one each time:
+
+1. **The module-level `RemovedInDjango60Warning` import: "Keep it".** Under Django 6.0 the app
+   fails to load until the positional `save()` block is removed, so that block cannot outlive
+   Django's own support. Django stays pinned at 5.2.17.
+2. **The duplicate-argument check: "Match Django".** The mixin accepts exactly the calls Django
+   accepts, with Django's messages.
+3. **The five routes that bypass the cascade: "Leave them named".** `_base_manager`, a queryset
+   built by hand, `loaddata`, a direct `save_base()` and a `RunPython` data migration stay as they
+   are, named in `apps/core/visibility.py` and in this entry. No migration is added.
+4. **CLAUDE.md invariant 2: "Add a dated note".** The note names those routes and points here.
+   It is on its own branch, `docs/FR-11-invariant-2-dated-note`, stacked on this one because it
+   cites D-144.
+
+## D-145 · Four write routes lock their document or meeting after the permission check and decide the rest under it, so a source deleted after the scoped lookup is that lookup's 404 in most of the windows D-143 left, and the action-item PATCH no longer re-creates a deleted item
+
+**Status:** Settled by Benjamin on 30 November 2026, with three things for him to confirm at
+review: the two windows closed beyond what he was told (the owner 400 and the summary POST's 200),
+the lock's reading through the caller's scope, and the PATCH's meeting lock ("Named and not fixed",
+item 1) · **Date:** 2026-11-30 · **Concerns:** FR-16 (editing and adding an action item, starting
+a summary), FR-08 (reprocess), D-143, D-85, D-53, D-125's third note, CLAUDE.md invariant 1,
+`apps/api/views.py` · **Supersedes:** D-143's "Named and not fixed" item 3; its item 2 as far as
+the summary POST's 200 goes; and its item 1 except three of its windows, the classify route's 422,
+the 403, and reprocess's 429 while another request holds the document's row. D-85's slot order
+gains one exception (its dated note of 30 November 2026). It keeps D-143's fourth route's 404.
+
+**What prompted it.** D-143 (PR #130, merged on 29 November 2026 as `3b25cc7`) left Benjamin three
+things to decide. On 30 November the session that built it explained each, with options, and he
+answered: "1. A, 2. Move the checks under the lock., 3. keep it."
+
+1. **The action-item PATCH:** option A of D-143's item 3. Lock the meeting's row, then read the item
+   again under it.
+2. **The windows D-143 named, where a route answered a 409, 422, 400 or 200 for a source deleted
+   after its scoped lookup:** move the checks under the lock, rather than accept them as D-139 had
+   accepted the classify route's 422.
+3. **D-143's reprocess fix** (`c02e3ef`): keep it. What is kept is its behaviour, the scoped 404
+   for a document deleted before the reprocess locks it. Its code is not: `c02e3ef`'s
+   `except Document.DoesNotExist` clause is removed here (`96ddda8`), because the route's own lock
+   now gives that 404, and its two tests are rewritten.
+
+Two of the windows close further than the explanation he answered said they would. It said the
+owner check "doesn't work easily" under the lock, because it runs while the body is validated, and
+it did not say the summary POST's 200 would close. Both close here by the same means as the rest:
+the route holds the lock across validation, and reads the summary POST's reply under the lock
+again. They are named here so that he can say if he wants either as it was.
+
+Later the same day the security review found that locking reprocess's row before the in-flight
+slot let every further reprocess of one document wait on that row, each holding a server thread
+(its finding 1, below). He was offered three ways out: "Slot first", which would have changed
+reprocess's slot order whenever the caller's slot is held; "Keep D-85's order", a lock asked for
+without waiting first; and "Reprocess as D-143 left it", undoing the move for reprocess alone. He
+chose "Keep D-85's order".
+
+**The number and the branch.**
+
+- **The number.** D-144 is the FR-11 branch's, `fix/FR-11-upsert-restamps-chunks`, merged as PR
+  #131 (`ef75086`) on 30 November 2026 while this branch was being reviewed. Before the push,
+  D-145 appeared on no other branch or remote branch, in no other worktree's
+  `docs/decisions.md`, in no stash and in no open pull request. This branch first wrote D-144 in
+  its commits, before that check found the FR-11 claim. The three commits were renumbered before any push: 49 lines of their files changed, each
+  only by the number, and one line in each of the three commit messages.
+- **The branch is `fix/FR-16-deleted-source-under-lock`.** Three of the four routes, and the whole
+  of the first decision, are FR-16's. Reprocess is FR-08's. Its commits are `96ddda8` and
+  `ff08375`, and two FR-16 commits touch it as well: `c812d5b`, whose scoped lock helpers both
+  routes share, and `3f70fc7`, which corrects reprocess's docstring, the contract's D-85 clause and
+  `test_ingestion_in_flight.py`'s docstrings.
+- **`main` was merged in, not rebased onto** (`ac518ae`), once PR #131 had merged, so that D-144
+  sits before this entry and the commit hashes this entry and the reprocess docstring cite stay
+  valid. At the merge, no file was changed by both branches. The suites and the breaks below ran
+  on the merge.
+
+**The decision.** One rule for the four routes: the summary POST, adding an action item, editing
+one, and reprocess. After the scoped lookup and the permission check, the route opens a transaction
+and locks the source's row, with `lock_document_or_404` or `lock_meeting_or_404`, and decides
+everything else under that lock: the body's validation, the 409 and 422 checks, the write, and the
+reply, and on reprocess the in-flight slot. `delete_document` and `delete_meeting` lock the same
+row first, and a plain `DELETE` of a locked row waits for its lock too. So a deletion has either
+committed before the route's lock, and the answer is the scoped lookup's own 404, the status and
+body an unknown or out-of-scope id gets (D-46, invariant 1), or it arrives after the lock and waits
+until the reply has been decided. The lock reads the row again, so every check after it reads the
+row as it then stands, not the copy the scoped lookup read.
+
+- **The lock reads the row through the caller's scope**, `scoped_documents` or `scoped_meetings`
+  (D-53). So a source narrowed out of that scope between the lookup and the lock fails closed with
+  the same 404, as the lookup itself would now answer. This was not one of Benjamin's choices. The
+  first version read the row through the model's manager, and the full suite's D-53 structural
+  test (`test_source_rows_fail_closed.py`) failed on those two reads: request-serving code reads
+  source rows only through the scoped helpers. `c812d5b` changed them. A named exception in that
+  test would have kept the old reads; the scoped reads are what D-53 asks for.
+- **The summary POST holds the lock twice.** Its run is started by a commit callback, and a run the
+  server has no room for is queued in that callback; the contract's `202` reports either. So the
+  reply cannot be read before the run's transaction commits. The POST takes the lock, requests the
+  run (or answers the too-short `422`, with its reply) and commits; then it takes the lock again
+  and reads the reply. A meeting deleted between the two is the 404. Its run may already have
+  reached the provider; what it stores goes with the meeting, as D-143's security review measured.
+- **The PATCH locks the item's row as well as the meeting's.** The item `DELETE` route takes no
+  meeting lock, so it is the item's own lock, taken by the PATCH's read
+  (`select_for_update(of=("self",))`), that makes such a delete wait. `edit_action_item` now saves
+  with `force_update`, so a row that has gone anyway raises rather than being inserted again. Both
+  go beyond option A's wording; option A's promised outcome needs them.
+- **Reprocess keeps D-85's order, without a thread waiting on a busy row.** It asks for the row lock
+  without waiting first (`lock_document_now_or_none`: `NOWAIT` in a savepoint, PostgreSQL's `55P03`
+  read as "busy", any other error raised). Free, the 404, the 409 and the 422 are decided under it
+  and only then is the slot taken, as D-85 has it. Held by another request (a reprocess running, a
+  deletion, or a classification, a tag or a summary being written to the document), the slot is
+  taken first, so that this user's second reprocess of a document is the 429 at once, and only then
+  does the route wait for the row and decide the rest under it. The slot is released after the
+  transaction commits.
+
+**What changed.**
+
+- **`apps/api/views.py`.** The two lock helpers, each taking the request and reading through the
+  scoped helper, and `lock_document_now_or_none`. The four routes as above. Reprocess's checks move
+  into `_refusal`, called on the locked row. `action_item_or_404` gains `lock=True`, which only
+  the PATCH passes. D-143's three `except ...DoesNotExist` clauses, on the summary POST, the add and
+  reprocess, are removed: under the route's own lock, the domain function's lock is taken again by
+  the same transaction and cannot find the row gone; the security review confirmed that nothing
+  deletes these rows without taking their lock. The confirm route's D-143 guard is unchanged. The
+  docstrings and the FR-16 block comment say what each route now does.
+- **`apps/meetings/summaries.py`.** `edit_action_item` saves with `force_update=True`.
+  `request_summary` checks the transcript's length on the row it has locked, so for its callers
+  outside the route a too-short meeting deleted before its lock is `Meeting.DoesNotExist`, as any
+  other deleted meeting is, and never `TranscriptTooShort` from a row that has gone. FR-09's
+  ingestion checks the length itself before calling it, and is unaffected.
+- **`apps/ingestion/documents.py`, `apps/api/serializers.py`, `apps/api/tests/test_ingestion_in_flight.py`:**
+  docstrings only.
+- **`docs/api-contract.md`.** D-143's two clauses describing the windows now closed are withdrawn:
+  the action-items row's exception to "only an Administrator can meet" the owner 400, and the
+  summary POST's `200` race with its `status` bullet. The summary POST, the add, the PATCH and
+  reprocess rows each name their 404 for a source deleted after the lookup and before the route's
+  lock, and say that one deleted after the lock waits for the reply. The D-85 clause ("Every
+  refusal comes first") names reprocess's one exception, a busy row.
+- **`docs/decisions.md`.** This entry, and dated notes on D-143 and D-85.
+
+**What each route answers, window by window, after the change.** Each row's test runs from an
+Employee and from an Administrator session. Two rows' tests are pins rather than proof, as the
+notes beneath say.
+
+| Route | The source is deleted | Answer | Was | Test |
+|---|---|---|---|---|
+| PATCH an item | the meeting, before the lock | the lookup's 404 | the same (the item read came after the permission check) | `test_meeting_action_items.py`, `…item_of_a_meeting_deleted_before_its_lock…` |
+| PATCH an item | the item, before the lock | the lookup's 404, and the item stays gone | the same | the same file, `…item_deleted_before_the_lock…` (a pin: no break fails it) |
+| PATCH an item | the meeting, after the item's read and before the save | the deletion waits; the edit's 200 commits first, then the deletion takes the meeting and the item | an unhandled 500 (`IntegrityError`) | `test_action_item_edit_lock.py`, two connections |
+| PATCH an item | the item, by the item `DELETE` route, after the read and before the save | the delete waits; the edit's 200, then the `204`, and the item is gone | a 200 whose save re-created the item | the same file |
+| PATCH an item | not deleted; narrowed to Administrators before the lock | an Employee: the lookup's 404, the item unchanged; the Administrator: the 200 | the edit applied | `test_meeting_action_items.py`, `…edit_of_a_meeting_narrowed_out…` |
+| Add an item | before the lock, any body | the lookup's 404, no item written | with an `owner_id`, the 400 for an owner who cannot read the meeting | the same file, `…adding_to_a_meeting_deleted_before_its_lock…` |
+| Add an item | not deleted; narrowed to Administrators before the lock | an Employee: the lookup's 404, no item; the Administrator: the 201 | answered, and the item added | the same file, `…a_meeting_narrowed_out…` |
+| Start a summary | before the first lock | the lookup's 404, no run written or started | the same since D-143 | `test_meeting_summary.py`, `…deleted_before_its_lock…` |
+| Start a summary | a transcript under the minimum, before the first lock | the lookup's 404 | the 422, beside an empty state | the same file, `…too_short_meeting_deleted_before_its_lock…` |
+| Start a summary | between the run's commit and the reply's lock | the lookup's 404 | a 200 with `status` null, no summary and no items | the same file, `…deleted_after_its_run_is_requested…` (the deletion is placed at the end of the run's transaction, the nearest point one connection reaches) |
+| Start a summary | not deleted; narrowed to Administrators before the first lock | an Employee: the lookup's 404, no run; the Administrator: the 202 | the run requested | the same file, `…narrowed_out_of_the_callers_scope…` |
+| Reprocess | before the lock, the stored file still on disk, or gone | the lookup's 404, no slot asked for | the 404 since D-143 (on disk); the 422 for no stored original (gone) | `test_document_reprocess.py`, `…deleted_before_its_lock…` |
+| Reprocess | before the lock, read as Indexed by the lookup | the lookup's 404 | the 409 already indexed | the same file, `…indexed_document_deleted_before_its_lock…` |
+| Reprocess | before the lock, while the caller's slot is held, the row free | the lookup's 404, the slot left with its holder | the 429 in flight | the same file, `…while_the_callers_slot_is_held…` |
+| Reprocess | not deleted; made Indexed after the lookup | the 409, read from the locked row | a second reprocess of an indexed document | the same file, `…checks_read_the_row_under_its_lock…` |
+| Reprocess | not deleted; narrowed to Administrators before the lock | an Employee: the lookup's 404, no slot; the Administrator: the checks, here the 409 | answered from the lookup's copy | the same file, `…narrowed_out_of_the_callers_scope…` |
+| Reprocess | not deleted; the row held by another request, and the caller's slot held | the 429 at once, while the row is still held | (the first version of this change waited for the row, holding a thread) | `test_reprocess_busy_row.py`, two connections |
+| Reprocess | the row held by another request that then deletes the document; the caller's slot free | takes the slot, waits for the row, then the lookup's 404; the slot free again | (on `main`: the slot, then `reprocess_document`'s lock, then D-143's 404) | the same file |
+
+Two unit tests hold the domain functions: `edit_action_item` raises on a row that has gone and
+inserts nothing, and `request_summary` raises `Meeting.DoesNotExist` for a too-short meeting
+deleted before its lock.
+
+**Named and not fixed.**
+
+1. **The PATCH's meeting lock is what scope-checks the PATCH; the item's lock is what makes a
+   deletion wait.** `delete_meeting`'s cascade has to delete the item's row, and the item `DELETE`
+   route deletes it, so each waits on the item's lock with or without the meeting's. The meeting
+   lock reads through the caller's scope, which the item's lock does not, and while it is held
+   the meeting's visibility cannot change between the owner check and the save. Break C7, which
+   removes the meeting lock and keeps the item's, fails `test_an_edit_of_a_meeting_narrowed_out_of_the_callers_scope_before_the_lock_fails_closed[employee]`.
+   Option A names the lock. Whether to keep it is Benjamin's to confirm.
+2. **Windows that stay as D-143 recorded them.** The classify route's 422 (D-139), decided before
+   any lock, and confirming a classification, where D-143's guard answers the 404 after the confirm
+   commits. The 403: on the three FR-16 routes the permission is checked after the scoped lookup,
+   as D-73 orders the two; reprocess checks it by its permission class, before the lookup, for
+   every id, so it never had D-143's 403 window; on all four it comes before the lock, which is
+   this change's choice, and it reads nothing of the source. The FR-10 tag routes' replies read after their write
+   commits (D-143 item 2). The deletes' 204 by design (item 4). `manage.py summarise_meetings`'
+   traceback (item 5), and the confirm route's read-not-probed 500 (item 6). Benjamin's answer was
+   about the windows of the routes D-143 fixed, as they were explained to him.
+3. **The read routes** (the summary's GET, a meeting's or document's detail) read without a lock.
+   A source deleted mid-read is answered from what is left. They are not write routes.
+4. **A visibility change mid-request fails closed on these four routes only.** Their lock reads
+   through the caller's scope. Every other route that writes after a scoped lookup answers a caller
+   narrowed out in between as it did before. The summary POST's second lock, for its reply, reads
+   through the scope too, so a meeting narrowed out after the run was requested is the 404 for
+   that caller while the run goes on.
+5. **Reprocess: an error that PostgreSQL raises at commit is now a 500, where `main` answered the
+   duplicate 409** (the security review's finding 4, read and not reproduced). `reprocess_document`'s
+   transaction is now a savepoint inside the route's. The content-hash clash still fails at once
+   and is still the 409. A foreign-key check deferred to commit, such as a run's tag link to a tag
+   `retire_tag` deleted meanwhile, now fails outside the `except IntegrityError` and is the generic
+   500; `retire_tag`'s docstring already accepts that rare loser. `main` answered it as a
+   duplicate, which it was not.
+6. **The PATCH now waits behind a Regenerate that is storing its summary** (finding 5).
+   `_store` holds the meeting's lock across the summary's embedding call, so the PATCH and the
+   summary POST's second lock queue behind it, as the add and the POST's first lock already did.
+7. **While another request holds a document's row, reprocess's 429 comes before its 404, 409 and
+   422** (the busy-row case above). With the caller's own slot held, it tells them one thing about
+   a document already in their scope: whether another request is working on it, since an Indexed
+   document is the 409 while its row is free and the 429 while it is busy. The security re-review
+   found that latency already reveals the same thing, on `main` and on every head of this branch,
+   and that nothing out of the caller's scope is reached. The contract's D-85 clause and D-85's
+   dated note name the order.
+8. **The branch's history is not one commit per finished change** (the requirements audit's
+   finding 9). `12996e1` made the PATCH's locks, but its PATCH tests also pass on `main`'s code:
+   the tests that fail without the locks came in `65bfa9b`, a separate `test(FR-16)` commit, and
+   `12996e1`'s first docstrings for those tests claimed the old code answered otherwise, which
+   `65bfa9b` withdrew. No test failed without the PATCH's meeting lock until `364d5c6`, which is
+   also where `c812d5b`'s scoped reads first got a PATCH and a summary test: break C7 failed
+   nothing on `65bfa9b`, `c812d5b` or `674dca5`. `12996e1` and `96ddda8` fail the D-53 scan, fixed
+   in `c812d5b`. `96ddda8` to
+   `c812d5b` carry the busy-row regression that `ff08375` fixes. They merge together, but with
+   merge commits they stay in `main`'s history, so a bisect or a cherry-pick of one of them meets
+   that state. The commits are not squashed, because this entry and the code cite their hashes.
+
+**Not covered.**
+
+- **Only the PATCH and reprocess's busy row have two-connection tests in the branch.** That a
+  deletion arriving after the lock waits for the reply rests, for the add and both of the summary
+  POST's locks, on reading alone: every deletion locks the row first, and a plain `DELETE` of a
+  locked row waits. The security review's probes measured a deletion waiting for reprocess's free
+  row and for the PATCH, and a deletion committed in the summary POST's gap between its two locks,
+  which is the 404; no probe tried the add with a deletion after its lock.
+- **The summary POST's run is not exercised against a deletion on a server's ordering.** In the
+  test, the commit callback runs after the deletion, as D-143's test said of its own.
+- **A run the server has no room for** (the "busy" queue) is not exercised with a deletion in the
+  branch's tests; the security review's probe saw its `202` with `Unavailable` and
+  `queued_for_retry` true, as the contract says.
+- **A narrowing at the summary POST's second lock has no branch test.** The branch's summary
+  narrowing test narrows before the first lock, so its 404 comes from that lock; the second lock
+  reads through the scope by the same helper, and only the security review's probe measured it,
+  narrowing between the two locks. No break unscopes the second lock alone.
+- **Two paths of reprocess's busy row have no branch test,** measured by the security review's
+  probes only: the busy path followed by a 409 or a 422, with the slot released, and an
+  `OperationalError` other than `55P03` from the `NOWAIT`, which is raised and answered 500.
+
+**The tests.** Twenty new or rewritten test functions, 42 cases. Each API case runs from an Employee and an Administrator session,
+through `session_client` or, in the two transactional files, a parameter over both roles. D-143's
+seven test functions on these three routes are rewritten. Four had wrapped a domain function
+(`request_summary` twice, `add_action_item`, `reprocess_document`), putting the deletion after
+what is now the route's lock, where on a server none can land; each now deletes after the
+permission check (or the reprocess lookup) and before the lock. One deleted after
+`request_summary` returned, and still does: it is the nearest point one connection reaches to the
+gap between the summary POST's two locks, and a deletion placed inside the reply's own transaction
+would be rolled back with its 404. Two already deleted before the lock and were rewritten because
+their answers changed, the add's owner 400 and reprocess's 422, both now the 404.
+
+**Deliberate breaks.** 22 breaks, each applied alone to a `git archive` copy of `ac518ae`: the 5 test files run whole, the file restored and checked by SHA-256, and the table below generated from the runs' junit files by script. Earlier runs of the list as it then stood, on `65bfa9b` (C1 to C17), `c812d5b` (C1 to C19), `674dca5` and `3f70fc7` (all 22), are kept in this session's scratch folder; the table is the final head's. The run on `3f70fc7`, before `main` was merged in, failed the same cases under every break.
+
+- **Breaks no test fails:** none.
+- **New test cases no break fails:** 5.
+  - The Administrator half of `test_a_meeting_narrowed_out_of_the_callers_scope_before_the_lock_fails_closed`, `test_an_edit_of_a_meeting_narrowed_out_of_the_callers_scope_before_the_lock_fails_closed`, `test_post_for_a_meeting_narrowed_out_of_the_callers_scope_before_its_lock_fails_closed`. Each is the mirror of an Employee case that the scope breaks fail: it passes under every break by design, and would fail only a route that refused everyone.
+  - `test_editing_an_item_deleted_before_the_lock_is_the_scoped_404_and_does_not_bring_it_back`, administrator and employee. It holds an answer the PATCH already gave, because the PATCH read the item after its permission check, and is kept as a pin on that 404 and on the item staying gone.
+- **C5 is the PATCH as it was before this change.** It fails `test_a_meeting_deleted_while_an_edit_holds_it_waits_and_the_item_is_not_recreated`, `test_an_edit_of_a_meeting_narrowed_out_of_the_callers_scope_before_the_lock_fails_closed`, `test_an_item_deleted_while_an_edit_holds_it_waits_and_stays_deleted`: no single-connection test of a deletion, because a deletion before the lock got the same 404 before and after.
+
+The control run: 153 passed, 0 failed, 0 errors, over the 5 files.
+
+| Test | Fails under |
+|---|---|
+| `test_action_item_edit_lock.py` › `test_a_meeting_deleted_while_an_edit_holds_it_waits_and_the_item_is_not_recreated`, both roles | C5 |
+| `test_action_item_edit_lock.py` › `test_an_item_deleted_while_an_edit_holds_it_waits_and_stays_deleted`, both roles | C5, C6 |
+| `test_document_reprocess.py` › `test_a_document_narrowed_out_of_the_callers_scope_before_the_lock_fails_closed[administrator]` | C16 |
+| `test_document_reprocess.py` › `test_a_document_narrowed_out_of_the_callers_scope_before_the_lock_fails_closed[employee]` | C3, C4, C14, C16, C19 |
+| `test_document_reprocess.py` › `test_reprocessing_a_document_deleted_before_its_lock_is_the_scoped_404_and_takes_no_slot[administrator-file_gone]` | C3, C4, C14, C16 |
+| `test_document_reprocess.py` › `test_reprocessing_a_document_deleted_before_its_lock_is_the_scoped_404_and_takes_no_slot[administrator-file_still_on_disk]` | C3, C4, C16 |
+| `test_document_reprocess.py` › `test_reprocessing_a_document_deleted_before_its_lock_is_the_scoped_404_and_takes_no_slot[employee-file_gone]` | C3, C4, C14, C16 |
+| `test_document_reprocess.py` › `test_reprocessing_a_document_deleted_before_its_lock_is_the_scoped_404_and_takes_no_slot[employee-file_still_on_disk]` | C3, C4, C16 |
+| `test_document_reprocess.py` › `test_reprocessing_a_document_deleted_before_its_lock_while_the_callers_slot_is_held_is_the_404`, both roles | C3, C4, C16 |
+| `test_document_reprocess.py` › `test_reprocessing_an_indexed_document_deleted_before_its_lock_is_the_scoped_404`, both roles | C3, C4, C14 |
+| `test_document_reprocess.py` › `test_the_checks_read_the_row_under_its_lock_not_the_lookups_copy`, both roles | C15, C16, C17 |
+| `test_meeting_action_items.py` › `test_a_meeting_narrowed_out_of_the_callers_scope_before_the_lock_fails_closed[administrator]` | NONE |
+| `test_meeting_action_items.py` › `test_a_meeting_narrowed_out_of_the_callers_scope_before_the_lock_fails_closed[employee]` | C1, C2, C18 |
+| `test_meeting_action_items.py` › `test_adding_to_a_meeting_deleted_before_its_lock_is_the_scoped_404_and_writes_nothing[administrator-no_owner]` | C1, C2 |
+| `test_meeting_action_items.py` › `test_adding_to_a_meeting_deleted_before_its_lock_is_the_scoped_404_and_writes_nothing[administrator-with_owner]` | C1, C2, C10 |
+| `test_meeting_action_items.py` › `test_adding_to_a_meeting_deleted_before_its_lock_is_the_scoped_404_and_writes_nothing[employee-no_owner]` | C1, C2 |
+| `test_meeting_action_items.py` › `test_adding_to_a_meeting_deleted_before_its_lock_is_the_scoped_404_and_writes_nothing[employee-with_owner]` | C1, C2, C10 |
+| `test_meeting_action_items.py` › `test_an_edit_never_inserts_an_item_whose_row_has_gone` | C9 |
+| `test_meeting_action_items.py` › `test_an_edit_of_a_meeting_narrowed_out_of_the_callers_scope_before_the_lock_fails_closed[administrator]` | NONE |
+| `test_meeting_action_items.py` › `test_an_edit_of_a_meeting_narrowed_out_of_the_callers_scope_before_the_lock_fails_closed[employee]` | C1, C2, C5, C7, C18 |
+| `test_meeting_action_items.py` › `test_editing_an_item_deleted_before_the_lock_is_the_scoped_404_and_does_not_bring_it_back`, both roles | NONE |
+| `test_meeting_action_items.py` › `test_editing_an_item_of_a_meeting_deleted_before_its_lock_is_the_scoped_404_and_writes_nothing`, both roles | C1, C2, C8 |
+| `test_meeting_summary.py` › `test_post_for_a_meeting_deleted_after_its_run_is_requested_is_the_scoped_404`, both roles | C1, C2, C11 |
+| `test_meeting_summary.py` › `test_post_for_a_meeting_deleted_before_its_lock_is_the_scoped_404_and_starts_nothing`, both roles | C1, C2 |
+| `test_meeting_summary.py` › `test_post_for_a_meeting_narrowed_out_of_the_callers_scope_before_its_lock_fails_closed[administrator]` | NONE |
+| `test_meeting_summary.py` › `test_post_for_a_meeting_narrowed_out_of_the_callers_scope_before_its_lock_fails_closed[employee]` | C1, C2, C18 |
+| `test_meeting_summary.py` › `test_post_for_a_too_short_meeting_deleted_before_its_lock_is_the_scoped_404`, both roles | C1, C2, C12 |
+| `test_meeting_summary.py` › `test_request_summary_decides_too_short_under_its_lock` | C13 |
+| `test_reprocess_busy_row.py` › `test_a_reprocess_of_a_busy_document_takes_the_slot_then_waits_and_answers_what_it_finds`, both roles | C3, C4, C14, C16, C20, C21, C22 |
+| `test_reprocess_busy_row.py` › `test_a_second_reprocess_of_a_busy_document_is_the_429_at_once`, both roles | C14, C20, C21, C22 |
+
+The breaks, each applied alone, run, and reverted, with the touched file checked by SHA-256:
+
+- **C1** (`apps/api/views.py`): lock_meeting_or_404 locks with get(), so a meeting deleted before the lock raises DoesNotExist, unhandled. 15 failed, 138 passed.
+- **C2** (`apps/api/views.py`): lock_meeting_or_404's 404 carries DRF's generic body, not the scoped lookup's. 15 failed, 138 passed.
+- **C3** (`apps/api/views.py`): lock_document_or_404 locks with get(), so a document deleted before the lock raises DoesNotExist, unhandled. 11 failed, 142 passed.
+- **C4** (`apps/api/views.py`): lock_document_or_404's 404 carries DRF's generic body, not the scoped lookup's. 11 failed, 142 passed.
+- **C5** (`apps/api/views.py`): The PATCH as before D-145: no meeting lock and no item lock, the item read plainly. 5 failed, 148 passed.
+- **C6** (`apps/api/views.py`): The PATCH keeps the meeting lock but reads the item without locking its row. 2 failed, 151 passed.
+- **C7** (`apps/api/views.py`): The PATCH keeps the item lock but takes no meeting lock. 1 failed, 152 passed.
+- **C8** (`apps/api/views.py`): The PATCH validates the body, the owner's scope included, before the lock. 2 failed, 151 passed.
+- **C9** (`apps/meetings/summaries.py`): edit_action_item saves with a plain save(), which inserts when the row has gone. 1 failed, 152 passed.
+- **C10** (`apps/api/views.py`): The add validates the body, the owner's scope included, before the lock. 2 failed, 151 passed.
+- **C11** (`apps/api/views.py`): The summary POST reads its reply with no lock, as before D-145. 2 failed, 151 passed.
+- **C12** (`apps/api/views.py`): The summary POST decides the too-short 422 from the lookup's copy, before the lock. 2 failed, 151 passed.
+- **C13** (`apps/meetings/summaries.py`): request_summary checks the transcript's length before its lock, on the caller's copy. 1 failed, 152 passed.
+- **C14** (`apps/api/views.py`): Reprocess runs its 409 and 422 checks before the lock, on the lookup's copy, as before D-145. 9 failed, 144 passed.
+- **C15** (`apps/api/views.py`): Reprocess takes the lock but runs its checks on the lookup's copy, not the locked row. 2 failed, 151 passed.
+- **C16** (`apps/api/views.py`): Reprocess asks for the slot before the lock and the checks, whether or not the row is busy. 12 failed, 141 passed.
+- **C17** (`apps/api/views.py`): lock_document_or_404 returns the caller's copy instead of the row it locked. 2 failed, 151 passed.
+- **C18** (`apps/api/views.py`): lock_meeting_or_404 reads the row through the model's manager, not the caller's scope. 3 failed, 150 passed.
+- **C19** (`apps/api/views.py`): lock_document_or_404 reads the row through the model's manager, not the caller's scope. 1 failed, 152 passed.
+- **C20** (`apps/api/views.py`): Reprocess waits for the row lock first, as c812d5b did, whether or not the row is busy. 4 failed, 149 passed.
+- **C21** (`apps/api/views.py`): On a busy row, reprocess waits for the lock before it asks for the slot. 4 failed, 149 passed.
+- **C22** (`apps/api/views.py`): lock_document_now_or_none does not recognise PostgreSQL's lock-not-available error, so a busy row raises it, unhandled. 4 failed, 149 passed.
+
+Tests that are not new and that a break also failed:
+
+- None.
+
+**The suites, on `ac518ae`.**
+
+- `pytest`, the whole suite: 6220 passed in 1262.72s (0:21:02), exit 0. Dual-role coverage: 54/54 protected endpoints exercised from both Employee and Administrator sessions (100.0%).
+- `npm test` in `frontend/`, on `3f70fc7`: 1265 passed in 67 files, exit 0; `npm run lint` and `npm run build`, exit 0. No front-end file differs from `main`.
+- `makemigrations --check --dry-run` on `ac518ae`: "No changes detected", exit 0, by this session
+  (its log is kept with the runs) and by the re-audit. No model changes.
+- **Earlier full runs.** On `65bfa9b`: 1 failed, 6137 passed in 1435.00s (0:23:55); the one failure was D-53's structural test, which `c812d5b` answers. On `674dca5`: 6146 passed in 1342.90s (0:22:22). On `3f70fc7`, the branch's last commit before `main` was merged in: 6150 passed in 2325.57s (0:38:45).
+
+**The security review (30 November 2026).** `security-reviewer`, on Opus 5.5 at max effort,
+read-only, reviewed `65bfa9b` and, when it was asked mid-review, `c812d5b`; then it re-reviewed
+`674dca5`. Both reports are kept whole outside the repository, in the session group's notes folder,
+as `d145-security-review-65bfa9b-c812d5b-verbatim.md` and
+`d145-security-rereview-674dca5-verbatim.md`, saved by script straight from the agent's transcript.
+Their line numbers are those heads'.
+
+- The first report's verdict, quoted by script: 
+
+> **Verdict: FAIL**
+
+- The re-review's verdict, quoted by script: 
+
+> **Verdict: PASS WITH NOTES**
+
+
+| | Finding (first report) | What was done |
+|---|---|---|
+| 1 | Reprocess locked the row before the D-85 slot, so concurrent reprocesses of one document each held a server thread where `main` answered the second one 429 (measured on two connections, both roles) | Benjamin chose "Keep D-85's order"; `ff08375`. The re-review measured it closed from both roles: the same user's further reprocesses got the 429 in 0.03–0.06 s, and another user waits with one thread, `main`'s bound |
+| 2 | The D-53 scan failed at `65bfa9b` on the two lock helpers' manager reads (no exploitable leak: both were only called on a row the scoped lookup had admitted) | `c812d5b`, found by the full suite at the same time; the review verified the scoped SQL and the narrowed-before-lock 404s |
+| 3 | The contract and the docstrings promised the 404 for any deletion after the lookup; one after the lock waits | `674dca5`; the re-review found it resolved as worded |
+| 4 | Reprocess: a commit-time database error is now a 500 rather than the duplicate 409 | Recorded: "Named and not fixed", item 5 |
+| 5 | The PATCH waits behind a Regenerate's store | Recorded: item 6 |
+| 6 | The serializer's docstring overstated what the owner check reads | `674dca5`; resolved |
+
+- **What both reports found sound.** Every new 404, for a deletion or a narrowing before the lock,
+  matched an unknown and an out-of-scope id's in status, body, headers, throttle count and log
+  record, measured from both roles; the lock order has no cycle; the PATCH's
+  `FOR UPDATE OF "action_items"` works with its outer join; the removed catch clauses cannot be
+  reached. The re-review found the `NOWAIT` savepoint sound, a non-`55P03` error a plain 500 with
+  nothing written and no slot taken, the busy path's 404 identical to the lookup's, its 429 telling
+  a caller nothing beyond what latency already does, and the slot released on every path.
+- **Its notes, not defects.** The two busy-row paths with no branch test ("Not covered"). A
+  `lock_timeout`, were one ever configured, also raises `55P03`, which would send a timed-out
+  `NOWAIT` down the waiting path, harmlessly. The `55P03` is not logged.
+- **What it did not check.** The full suite at any head; Waitress itself (its probes ran Django's
+  test client in threads); real pipeline durations; the front end and the deployed configuration.
+  Its probes are in this session's scratch folder, not in the repository.
+- **One correction to both reports.** Each named the worktree's uncommitted `docs/decisions.md`
+  change as another session's. It was this session's dated note on D-143.
+
+**The requirements audit of `674dca5` (30 November 2026).** `requirements-auditor`, on Opus 5.5 at
+max effort, read-only, read the branch, this entry's draft and the contract as they then stood,
+while the security re-review ran. Its report is kept whole in the notes folder as
+`d145-requirements-audit-674dca5-verbatim.md`, saved by script from the agent's transcript; its
+line numbers for this entry are that draft's.
+
+- Its heading and verdict, quoted by script, the heading set in bold: 
+
+> **Audit: D-145**
+>
+> **Verdict: INCOMPLETE**
+
+- It found that the code does what each of Benjamin's four answers asked, and that every new 404 is
+  the scoped lookup's own status and body. The verdict rested on the record: the draft and four code
+  comments did not yet say what was true.
+
+| | Finding | What was done |
+|---|---|---|
+| 1 | The draft said the FR-11 branch had no pull request; PR #131 opened that day | "The number" names PR #131; the number was checked again before the push |
+| 2 | "Nothing in this change undoes" D-143's reprocess fix, though its catch clause is removed and its tests rewritten | Item 3 of "What prompted it" says what is kept: the behaviour |
+| 3 | The Supersedes line, the title and the D-143 note said item 1 is closed; the classify 422, the 403 and the busy-row 429 stay. The note's "their tests delete before the new lock" was not true of the summary reply's test | All three narrowed; "Named and not fixed", items 2 and 7 |
+| 4 | "Reprocess is FR-08's, in a commit of its own": several commits change it, some labelled FR-16 | "The branch" lists them. The audit named `674dca5` as one, but `674dca5` never touched reprocess; `3f70fc7`, which came after the audit, does, as the re-audit found |
+| 5 | C7's "all 141 pass" was a stale count | The break section takes every number from the final run |
+| 6 | "Not covered" credited the security probes with a waiting deletion on each route; they measured it for reprocess and the PATCH only | Reworded |
+| 7 | No branch test of a narrowing on the PATCH or the summary POST; C7 removes the PATCH's scope check and failed nothing | Two mirror tests (`364d5c6`); see the breaks |
+| 8 | "Their deletions had been placed inside the domain functions" was true of four of D-143's seven tests | "The tests" says what each was |
+| 9 | The PATCH's locks and the tests that fail without them are in separate commits, and two commits fail the D-53 scan | Recorded: item 8 |
+| 10 | Three code comments said every item write takes the meeting lock, or that the run's reply is read under the first lock | `3f70fc7` |
+| 11 | D-85's text and `test_ingestion_in_flight.py` still stated the slot order without its exception | A dated note on D-85, and the test's docstrings (`3f70fc7`) |
+| 12 | The meeting lock's third reason repeated wording the security review had withdrawn | Item 1 says what the lock does |
+| 13 | Benjamin's fourth answer was not quoted, one declined option was missing, and "everywhere" overstated | "What prompted it" quotes it and names all three options |
+| 14 | "Settled" left out what he still has to confirm | The Status names the three things |
+| 15 | Nits: the list of what holds a document's row read as the whole list; the renumbering also changed the commit messages; two rows of the window table are not proof | All three said |
+
+**The focused re-audit of `ac518ae` (30 November 2026).** The same agent, after the fixes above and
+the merge of `main`. Its report is kept whole in the notes folder as
+`d145-requirements-reaudit-ac518ae-verbatim.md`, saved by script from the agent's transcript; its
+line numbers for this entry are those of the uncommitted file it read.
+
+- Its heading and verdict, quoted by script, the heading set in bold:
+
+> **Re-audit: D-145**
+>
+> **Verdict: INCOMPLETE**
+
+- It found the code, the tests, every number in this entry against the run files, and the number
+  reservation sound, with 383 tests of its own passing on `ac518ae`; findings 1, 2, 3, 5, 6, 8 and
+  12 to 15 resolved. Its verdict rested on eight text points, all acted on before the commit.
+
+| | Point | What was done |
+|---|---|---|
+| 1 | "The branch" named `674dca5` as the FR-16 commit touching reprocess, copying the first audit's error; it was `3f70fc7` | Corrected there and in the audit table's row 4 |
+| 2 | Item 7 said the busy-row 429 says nothing of the document; the security re-review says what it tells | Item 7 now says it |
+| 3 | A narrowing at the summary POST's second lock has no branch test | Added to "Not covered" |
+| 4 | "Earlier runs of the same list" overstated (`65bfa9b` ran 17 breaks, `c812d5b` 19), and no correction of the descriptions was visible in the run records | Reworded; the clause about corrected descriptions is gone |
+| 5 | Item 2 put the permission before the lock "as invariant 4 orders it"; invariant 4 orders nothing against a lock | It is D-73's order against the lookup on the three FR-16 routes (reprocess checks it by class, before the lookup), and this change's choice against the lock |
+| 6 | Item 8 left out `364d5c6`, the first commit with a test that fails without the PATCH's meeting lock | Added |
+| 7 | `lock_meeting_or_404`'s docstring said every other writer of a meeting's summary takes the meeting's lock; some steps change only a run's row | The docstring names them: `run_summary`'s start, `retry_summary`'s claim, and `_fail` with its callers |
+| 8 | D-85's dated note ran into the next blockquote | Separated |
+
+- **Integration notes, not defects.** PR #133, open since the evening of 30 November, appends to
+  the end of D-144, where this entry is appended, so whichever merges second meets a conflict in
+  `docs/decisions.md`. "No file is changed by both branches" held at the merge only, and now says
+  so. The re-audit ran `makemigrations` on `ac518ae` ("No changes detected"), and saw that the
+  front end's logs record the counts but not the exit codes. The run's own output gives them
+  (`npm test`, `npm run lint` and `npm run build`, each exit 0), and is now kept with the runs.
+
+**Two final checks (30 November 2026).** The same agent, narrowly, on the fixes to the re-audit's
+points. Both reports are kept whole in the notes folder, as
+`d145-requirements-final-check-1-verbatim.md` and `d145-requirements-final-check-2-verbatim.md`.
+
+- The first, quoted by script, the heading set in bold:
+
+> **Final check: D-145**
+>
+> **Verdict: INCOMPLETE**
+
+  Six of the eight points were fixed as meant. Two sentences still misstated the code, both from
+  the re-audit's own wording: item 2 said the permission is checked after the scoped lookup on all
+  four routes, where reprocess checks it by its permission class, before the lookup, for every id;
+  and `lock_meeting_or_404`'s docstring left `run_summary`'s start out of the steps that lock only a
+  run's row, and named `retry_summary` as a whole, though it goes on to `_store`. Both were replaced
+  with the check's own proposed wording. It also found no record of a `makemigrations` run on
+  `65bfa9b` or of the front end's exit codes; the line now names `ac518ae`, whose log is kept with
+  the runs, and the front end's output is kept beside it.
+- The second, quoted by script, the heading set in bold:
+
+> **Final check 2: D-145**
+>
+> **Verdict: COMPLETE**
