@@ -24,7 +24,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 - [x] S1-8c `backend/scripts/snapshot_measurement_db.py` no longer defaults to the container `kmp_prototype-db-1`: it uses this checkout's own Compose database container, or refuses when it cannot tell which that is (C-10's known hazard), with tests and the runbook updated
 - [x] S1-9 Remove the capstone measurement corpus and gate-only documents from the working tree (history keeps them), listing what was removed in a decision note. Root README rewritten for CallReady with the team credit. Also fix the paths in `backend/docs/measurement-runbook.md` and `backend/docs/alpha-deployment.md` that name the capstone's own checkout and port 5432, so that following them cannot act on another checkout (C-10, "Still open")
 - [x] S1-10 Decision note on the phone's data: the Room schema becomes a read cache plus an outbox, and the server is the source of truth. List which entities change and which stay. No code yet
-- [ ] S1-11 `requirements-auditor`: confirm nothing the platform's invariants, scripts or tests rely on was removed or broken by the move
+- [x] S1-11 `requirements-auditor`: confirm nothing the platform's invariants, scripts or tests rely on was removed or broken by the move
 
 ## Stage 2 — Applications on the server
 
