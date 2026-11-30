@@ -17,7 +17,6 @@ Read `CLAUDE.md` before changing anything. The other documents you will reach fo
 - **`docs/alpha-deployment.md`** is the runbook for the deployed alpha.
 - **`docs/measurement-runbook.md`** gives the exact steps for one measured run (Objectives 02 and
   03).
-- **`docs/demonstration-script.md`** walks the twelve M6 requirements on the alpha.
 - **`M6-BUILD-PROMPT.md`** is Stage 5's brief for the M6 gate. Its closing audits are D-140 and
   D-141, and the briefs of earlier stages are in its git history.
 - **`frontend/README.md`** holds the front end's own notes.

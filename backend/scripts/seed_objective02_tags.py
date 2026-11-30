@@ -48,7 +48,7 @@ nothing (corpus not ingested) or more than one document stops the run before any
 
 Usage::
 
-    $env:DATABASE_URL = "postgres://kmp:kmp@127.0.0.1:5432/kmp_demo_20261101"
+    $env:DATABASE_URL = "postgres://kmp:kmp@127.0.0.1:<port>/kmp_demo_20261101"   # <port>: this checkout's own database port
     .venv/Scripts/python.exe scripts/seed_objective02_tags.py [--dry-run]
 """
 

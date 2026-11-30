@@ -12,9 +12,22 @@ provider (D-131). These are the exact steps to deploy it from `main`, in native 
 > of those would let anyone who can reach the laptop register an Employee account, and each is a
 > new decision with that question attached (D-64), not a change to this runbook.
 
+> **CallReady: this is the capstone alpha's runbook, kept as it was written apart from its folders
+> and its database port.** The folders are placeholders to set (`<this checkout>`), and `<port>` is
+> this checkout's own database port, so that following it cannot act on another checkout
+> (CallReady's C-10 note, `docs/decisions/2026-11-29-C-10-local-database-port-and-name.md` at the
+> repository root).
+>
+> **The names it still gives are that alpha's own:** the database `kmp_alpha_20261113`, the folder
+> `C:\kmp-demo\2026-11-13`, the record `KMP-alpha-deployments.txt`, and the scheduled tasks
+> "KMP knowledge-gap aggregation" and "KMP meeting summary retry". On a machine that still has that
+> alpha, choose different ones before following steps 4 to 10 or "Building the database"
+> (`-TaskName` for the two tasks). Otherwise the steps write into its media and logs, add to its
+> deployment record, and re-register its tasks to run from this checkout.
+
 **Where it runs from (D-88).**
 
-- **Its own worktree, `KMP_Prototype-alpha`,** checked out *detached* at `main`'s commit. The main
+- **Its own worktree, beside the main checkout,** checked out *detached* at `main`'s commit. The main
   checkout is left alone, and GitHub Desktop can still switch it to `main`.
 - **Its own `.venv`.** A `uv pip sync` from an older checkout into a shared venv would remove
   WhiteNoise, and a local `.venv` makes every `$root\.venv` path below work as written.
@@ -51,16 +64,16 @@ server first.
 The first time, from the main checkout, which this step does not change:
 
 ```powershell
-$main = 'C:\Users\mozza\Documents\IT_Captone_Project_KMP\KMP_Prototype\KMP_Prototype'
-$root = 'C:\Users\mozza\Documents\IT_Captone_Project_KMP\KMP_Prototype\KMP_Prototype-alpha'
+$main = '<this checkout>'          # set this first: the main checkout's repository root
+$tree = '<this checkout>-alpha'    # set this first: a new folder beside it
 git -C $main fetch origin
-git -C $main worktree add --detach $root origin/main
+git -C $main worktree add --detach $tree origin/main
 ```
 
 Every time, including the first:
 
 ```powershell
-$root = 'C:\Users\mozza\Documents\IT_Captone_Project_KMP\KMP_Prototype\KMP_Prototype-alpha'
+$root = '<this checkout>-alpha\backend'   # set this first: the folder holding manage.py in the alpha's worktree
 $py   = "$root\.venv\Scripts\python.exe"
 Set-Location $root
 git fetch origin
@@ -106,7 +119,7 @@ then does not start the server.
 SECRET_KEY=<the generated key>
 DEBUG=False
 ALLOWED_HOSTS=127.0.0.1,localhost
-DATABASE_URL=postgres://kmp:kmp@127.0.0.1:5432/kmp_alpha_20261113
+DATABASE_URL=postgres://kmp:kmp@127.0.0.1:<port>/kmp_alpha_20261113
 MEDIA_ROOT=C:\kmp-demo\2026-11-13\media
 AUDIT_LOG_PATH=C:\kmp-demo\2026-11-13\logs\audit.log
 ERROR_LOG_PATH=C:\kmp-demo\2026-11-13\logs\errors.log
@@ -119,6 +132,10 @@ VOYAGE_API_KEY=<the key>
 VOYAGE_MODEL=voyage-4
 VOYAGE_BASE_URL=https://api.voyageai.com/v1
 ```
+
+`<port>` is the host port this checkout's own database container publishes: `CALLREADY_DB_PORT` in
+the main checkout's `backend\.env`, or the Compose file's default when that is not set (CallReady's
+C-10). Never another checkout's.
 
 The width follows `AI_PROVIDER` (D-131), so the template names no `EMBEDDING_DIMENSION`. The
 alpha's `.env` of 13 November also has `EMBEDDING_DIMENSION=1024`, which agrees with the provider
@@ -249,16 +266,17 @@ The build writes `frontend\dist`: `index.html`, `favicon.svg`, and `assets\index
 **Open a new PowerShell window for the server.** Never use the measurement window, or any window
 that has set `DATABASE_URL` or `MEDIA_ROOT` for something else. In it, the database and its media
 are set together, as `.env` names them. Django is then asked which database it will connect to,
-and the server starts only if that is `kmp_alpha_20261113`. The same block, reading the database URL
-from `.env` instead of naming it, is `C:\kmp-demo\2026-11-13\serve-alpha.ps1`, outside the
-repository:
+and the server starts only if that is `kmp_alpha_20261113`. The capstone alpha kept this block,
+reading the database URL from `.env` instead of naming it, as
+`C:\kmp-demo\2026-11-13\serve-alpha.ps1`, outside the repository. That script names the capstone
+alpha's own worktree and starts that alpha: never run it for this checkout. The block:
 
 ```powershell
-$root = 'C:\Users\mozza\Documents\IT_Captone_Project_KMP\KMP_Prototype\KMP_Prototype-alpha'
+$root = '<this checkout>-alpha\backend'   # set this first: the folder holding manage.py in the alpha's worktree
 $py   = "$root\.venv\Scripts\python.exe"
 Set-Location $root
 $env:DEBUG                 = 'False'
-$env:DATABASE_URL          = 'postgres://kmp:kmp@127.0.0.1:5432/kmp_alpha_20261113'
+$env:DATABASE_URL          = 'postgres://kmp:kmp@127.0.0.1:<port>/kmp_alpha_20261113'   # <port>: as in step 4
 $env:MEDIA_ROOT            = 'C:\kmp-demo\2026-11-13\media'
 $env:ALLOWED_HOSTS         = '127.0.0.1,localhost'
 $env:CSRF_TRUSTED_ORIGINS  = 'http://127.0.0.1:8000,http://localhost:8000'
@@ -316,7 +334,7 @@ In a second window. The record is kept outside the repository, so it is never co
 checkout does not change it.
 
 ```powershell
-$root   = 'C:\Users\mozza\Documents\IT_Captone_Project_KMP\KMP_Prototype\KMP_Prototype-alpha'
+$root   = '<this checkout>-alpha\backend'   # set this first: the folder holding manage.py in the alpha's worktree
 $py     = "$root\.venv\Scripts\python.exe"
 $record = "$env:USERPROFILE\Documents\KMP-alpha-deployments.txt"
 Set-Location $root

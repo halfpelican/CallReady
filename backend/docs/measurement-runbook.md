@@ -81,11 +81,11 @@ Changing the order is a decision, not an edit to make on the day.
 1. Both sets are approved and committed, and so is every script change being measured. A SHA
    names a commit, not a working tree. Every record notes whether tracked files had uncommitted
    changes.
-2. **Waitress is installed in the venv** (D-85 §1). This must print a version, `3.0.2` when this
-   was written:
+2. **Waitress is installed in the venv** (D-85 §1). From the checkout's server folder (`backend\`
+   in CallReady), this must print a version, `3.0.2` when this was written:
 
    ```powershell
-   & 'C:\Users\mozza\Documents\IT_Captone_Project_KMP\KMP_Prototype\KMP_Prototype\.venv\Scripts\python.exe' -c "import importlib.metadata as m; print(m.version('waitress'))"
+   & .\.venv\Scripts\python.exe -c "import importlib.metadata as m; print(m.version('waitress'))"
    ```
 
    If it fails, sync the venv with `requirements.txt` first.
@@ -102,12 +102,11 @@ Changing the order is a decision, not an edit to make on the day.
    while a server is listening. It has also left a row whose `OwningProcess` is 0 after a server
    stopped, which is not a server. And with two servers on the port it prints one of them. When in
    doubt, ask the script the pre-flight uses. It reads netstat and the port's own rows as well, and
-   takes about a minute to give up. The two paths are spelled out because `$py` and `$repo` are set
-   in section 1, below:
+   takes about a minute to give up. Run it from the same folder, with relative paths, because `$py`
+   and `$repo` are set in section 1, below:
 
    ```powershell
-   & 'C:\Users\mozza\Documents\IT_Captone_Project_KMP\KMP_Prototype\KMP_Prototype\.venv\Scripts\python.exe' `
-     'C:\Users\mozza\Documents\IT_Captone_Project_KMP\KMP_Prototype\KMP_Prototype\scripts\server_record.py' http://127.0.0.1:8000
+   & .\.venv\Scripts\python.exe scripts\server_record.py http://127.0.0.1:8000
    ```
 
    The port is free only when its `notes` say that nothing is listening. A note that no single
@@ -116,18 +115,19 @@ Changing the order is a decision, not an edit to make on the day.
 
 ## 1. The names, in every PowerShell window used below
 
-> **CallReady: `$repo` and `$py` below name the platform's original checkout, not this one.**
-> Pasted as they are, every step runs that checkout's scripts against that checkout's `.env`. See
-> CallReady's C-10 note, `docs/decisions/2026-11-29-C-10-local-database-port-and-name.md` at the
-> repository root, under "Still open", before running anything here.
+> **CallReady: set `$repo` yourself.** It is the folder of this checkout that holds `manage.py`
+> (`backend\` in CallReady), and `$py` is that folder's own venv. The block names no machine's
+> folders, so pasting it cannot run another checkout's scripts against another checkout's `.env`
+> (CallReady's C-10 note, `docs/decisions/2026-11-29-C-10-local-database-port-and-name.md` at the
+> repository root).
 
 Each step runs in a PowerShell window that has this block pasted into it. Environment variables
 belong to one window, and a value set in the shell wins over `.env`. A window without this block
 writes to whatever `.env` names, which in the main checkout is `kmp`.
 
 ```powershell
-$repo = 'C:\Users\mozza\Documents\IT_Captone_Project_KMP\KMP_Prototype\KMP_Prototype'   # the checkout at the commit under test
-$py   = 'C:\Users\mozza\Documents\IT_Captone_Project_KMP\KMP_Prototype\KMP_Prototype\.venv\Scripts\python.exe'
+$repo = '<this checkout>\backend'   # set this first: the folder holding manage.py, in the checkout at the commit under test
+$py   = "$repo\.venv\Scripts\python.exe"
 $waitress = Join-Path (Split-Path $py) 'waitress-serve.exe'   # D-85's server, from the same venv
 Set-Location $repo
 

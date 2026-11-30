@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Decided by: Benjamin
 Status: Settled
-Affects: `backend/docker-compose.yml`, `backend/.env.example`, `backend/README.md`, every local run of the backend suite; since S1-8b also `backend/scripts/measurement_record.py`, `backend/scripts/snapshot_measurement_db.py` and the classify and summarise commands
+Affects: `backend/docker-compose.yml`, `backend/.env.example`, `backend/README.md`, every local run of the backend suite; since S1-8b also `backend/scripts/measurement_record.py`, `backend/scripts/snapshot_measurement_db.py` and the classify and summarise commands; since S1-9 also `backend/docs/measurement-runbook.md`, `backend/docs/alpha-deployment.md` and `backend/scripts/seed_objective02_tags.py`
 
 ## Problem
 
@@ -73,12 +73,22 @@ What follows from it:
 - The folder check compares the path as text (ignoring case and separator style on Windows). A database started through a junction or symlink to `backend/` is refused; pass `--container` in that case.
 - Two clones that both lack a `.env` share the project name `backend`. The folder check tells them apart.
 
+## Addition, S1-9: the capstone's runbooks no longer name the capstone's checkout
+
+Decided by Benjamin on 2026-11-30, who approved each changed line. Until S1-9 the capstone's own instructions named the capstone's machine layout, which on Benjamin's machine is the other checkout: followed as written, they ran that checkout's scripts against that checkout's database. The method chosen is **placeholders the reader must set**, so that a block pasted unchanged fails instead of running somewhere.
+
+- **`backend/docs/measurement-runbook.md`.** `$repo` is `'<this checkout>\backend'`, the folder holding `manage.py`, and `$py` is derived from it. The two commands in section 0 use paths relative to that folder. The warning S1-8c put above the block is replaced by a note telling the reader to set `$repo`.
+- **`backend/docs/alpha-deployment.md`.** The worktree folders are placeholders: `$main` is the main checkout's root, `$tree` the new worktree beside it, and `$root` the worktree's `backend` folder, so every later `$root\...` path still holds. Both `DATABASE_URL` lines give `<port>`, and one sentence says it is this checkout's own database port. A block at the top says the names the runbook still gives are the capstone alpha's own (its database `kmp_alpha_20261113`, its folder `C:\kmp-demo\2026-11-13`, its deployment record and its two scheduled-task names) and must be changed on a machine that still has that alpha. Step 6 says the script `serve-alpha.ps1` in that folder is the capstone alpha's and is never run for this checkout.
+- **`backend/scripts/seed_objective02_tags.py`.** The usage example gives `<port>`. Docstring only.
+
+Checked on 2026-11-30: neither runbook, nor that script, contains the other checkout's path, its container's name or `5432`. Both runbooks keep their Waitress serve command lines, which a platform test requires.
+
 ## Still open
 
-The capstone's own instructions still name the capstone's machine layout:
+Found by the S1-9 audit, outside that ticket's text, and not yet assigned to a ticket:
 
-- `backend/docs/measurement-runbook.md` sets `$repo` and `$py` to the other checkout's folder (`...\KMP_Prototype\KMP_Prototype`), and two commands in its section 0 give the same folder in full. Followed as written on Benjamin's machine, its steps run the other checkout's copy of the scripts, which this fix never reaches, against the other checkout's database. Since S1-8c a warning at the top of its section 1 says so and points here; the paths themselves are unchanged.
-- `backend/docs/alpha-deployment.md` names the old alpha worktree in the same way, and sets `DATABASE_URL` to `127.0.0.1:5432` in two places, which on this machine is the other checkout's server.
-- One usage example in `backend/scripts/seed_objective02_tags.py` gives a database address on port 5432.
+- **`backend/README.md`, "One database, one provider", step 2,** gives `postgres://kmp:kmp@127.0.0.1:5432/kmp_flm` as the address to put in `.env`. On a machine using the C-10 settings that port is the other checkout's server. It is the same kind of hazard as the three above.
+- **`backend/docs/measurement-runbook.md` keeps `$root = "C:\kmp-measurement\$run"`,** the capstone's own folder for a run's database dump, media and logs. It is outside every checkout and keyed by the day of the run, so two checkouts collide only if both measure on the same date. There is no warning beside it.
+- **`backend/docs/alpha-deployment.md`, "Before you start", says `docker compose up -d` without a folder.** Run from the alpha worktree's `backend\`, whose `.env` has no `COMPOSE_PROJECT_NAME` or `CALLREADY_DB_PORT`, it would start a second Compose project on the default port instead of using the main checkout's container. It would fail or leave a stray container; it does not touch the other checkout's.
 
-Until these are fixed, do not follow them on a machine that has both checkouts. Benjamin decided on 2026-11-30 that S1-9 handles the paths; the ticket text in `docs/BACKLOG.md` says so.
+Until the first is fixed, do not copy that address on a machine that has both checkouts.
