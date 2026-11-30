@@ -1,6 +1,6 @@
 # CLAUDE.md — Project 8, Organisational Knowledge Management Platform
 
-> **This platform is now the server for CallReady.** Everything in this file still applies to work in this directory. Scope and order come from `docs/SPEC.md` and `docs/BACKLOG.md` at the repository root, not from the M6 gate or `M6-BUILD-PROMPT.md`, which are kept as the capstone's history. Paths in this file are relative to `backend/`. Requirement IDs for new work are `CR-nn`; commits use the root convention `S<stage>-<n>:`. The agents live in the root `.claude/agents/`.
+> **This platform is now the server for CallReady.** Everything in this file still applies to work in this directory. Scope and order come from `docs/SPEC.md` and `docs/BACKLOG.md` at the repository root, not from the M6 gate or `M6-BUILD-PROMPT.md`, which are kept as the capstone's history. Paths in this file are relative to `backend/`. Requirement IDs for new work are `CR-nn`; commits use the root convention `S<stage>-<n>:` and go straight to `main`, with no branch per requirement and no pull request per stage (section 7's note). The eight agents live in the root `.claude/agents/`.
 
 Read this before touching anything. It is the single source of truth for how this
 repository is built. Where this file and a chat instruction disagree, say so rather
@@ -347,6 +347,13 @@ constants module.
 
 ## 7. Git discipline
 
+> **CallReady, 30 November 2026 (C-09).** New work is committed straight to `main`, one
+> commit per ticket, in the root's `S<stage>-<n>:` format. Three rules below are kept as
+> the capstone's record and do not apply to new work: the branch per requirement, the
+> conventional-commit subject with an FR ID, and the pull request per stage. The same
+> goes for "on its branch" in section 8, item 4. Every other rule in this section still
+> applies.
+
 **Commit at every stage increment.** Not at the end of a session, not when a feature
 is "finished" — at each numbered step in the build plan. A stage that ends without a
 commit did not happen.
@@ -399,14 +406,16 @@ A requirement is done when **all** of these hold — not four of five:
    > condition could not require one, so this file's definition of done left out a
    > whole layer. D-25 raised the gap and it stayed open.
 3. The happy path and at least one failure path are both tested.
-4. The work is committed on its branch with the FR ID in the message.
+4. The work is committed on its branch with the FR ID in the message. (CallReady: on
+   `main`, with the ticket ID; see section 7's note.)
 5. `requirements-auditor` has checked it against the FR text and reported no gaps.
 
 ---
 
 ## 9. How to work here
 
-- Six subagents live in `.claude/agents/`. Use them — each is scoped to a slice of
+- Eight subagents live in the repository root's `.claude/agents/`: the platform's six,
+  plus `android-builder` and `docs-researcher`. Use them — each is scoped to a slice of
   the system and carries the invariants for that slice. Rules that apply to more than
   one agent live in this file, not in an agent file, so that every agent sees them.
 - Follow `M6-BUILD-PROMPT.md` stage by stage. Do not skip ahead; the ordering is the

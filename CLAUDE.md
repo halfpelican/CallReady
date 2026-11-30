@@ -34,7 +34,7 @@ Update this section if a command changes. Do not leave stale commands here.
 1. One ticket per session. Take the next unchecked ticket in `docs/BACKLOG.md` unless told otherwise.
 2. Before coding, state the plan in a few lines and wait for approval on anything that changes the spec, the data model or a public API.
 3. Write or update tests with the code. Run the relevant test command and show the result before saying a ticket is done.
-4. When a ticket is done: tick it in the backlog, summarise what changed and what to review, and commit it. One commit per ticket, message format `S<stage>-<n>: <what changed>`. The orchestrator may make the commit; Benjamin pushes.
+4. When a ticket is done: tick it in the backlog, summarise what changed and what to review, and commit it. One commit per ticket, made straight on `main` with no branches or pull requests, message format `S<stage>-<n>: <what changed>`. The orchestrator may make the commit; Benjamin pushes.
 5. If something in the spec turns out to be wrong or impossible, stop and say so. Record the outcome in `docs/decisions/` as a short dated note.
 6. Benjamin reviews every stage. Explain non-obvious code in the summary so he can talk about it in an interview.
 
@@ -42,7 +42,7 @@ Update this section if a command changes. Do not leave stale commands here.
 
 The main session is the orchestrator. It plans, delegates, checks and reports. It does not write feature code itself except for small fixes to docs and config. Subagents live in `.claude/agents/`.
 
-Before any work inside `backend/`, read `backend/CLAUDE.md`. It governs everything in that directory: the provider rule, the tuned constants, the ten invariants, the migration rules and the definition of done. Paths in `backend/CLAUDE.md` and `backend/docs/` are relative to `backend/`. Two things in it are superseded here: scope and order come from `docs/SPEC.md` and `docs/BACKLOG.md`, not the M6 gate or `M6-BUILD-PROMPT.md`; and commits use this repository's `S<stage>-<n>:` convention. Inherited decisions are `D-nn` in `backend/docs/decisions.md`; CallReady's are `C-nn` in `docs/decisions/`.
+Before any work inside `backend/`, read `backend/CLAUDE.md`. It governs everything in that directory: the provider rule, the tuned constants, the ten invariants, the migration rules and the definition of done. Paths in `backend/CLAUDE.md` and `backend/docs/` are relative to `backend/`. Three things in it are superseded here: scope and order come from `docs/SPEC.md` and `docs/BACKLOG.md`, not the M6 gate or `M6-BUILD-PROMPT.md`; commits use this repository's `S<stage>-<n>:` convention; and work is committed straight to `main`, so its rules for a branch per requirement and a pull request per stage do not apply (C-09). Inherited decisions are `D-nn` in `backend/docs/decisions.md`; CallReady's are `C-nn` in `docs/decisions/`.
 
 | Agent | Use it for |
 |---|---|
