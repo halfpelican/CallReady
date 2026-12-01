@@ -55,9 +55,9 @@ from apps.api.tests.cr02_routes import (
 )
 from apps.applications.models import Application, ApplicationDocument, ApplicationMeeting
 from apps.applications.tests.builders import (
-    link_document,
+    link_document_without_narrowing,
     link_job_ad,
-    link_meeting,
+    link_meeting_without_narrowing,
     make_application,
     make_document,
     make_meeting,
@@ -114,9 +114,9 @@ def test_every_link_route_is_401_signed_out(api_client, employee, route):
     application = make_application(employee)
     target = make_document(employee) if TARGET_OF[route] == "document" else make_meeting()
     if route.startswith("DELETE /api/applications/{id}/documents"):
-        link_document(application, target, APPLICATION_DOCUMENT_OTHER)
+        link_document_without_narrowing(application, target, APPLICATION_DOCUMENT_OTHER)
     elif route.startswith("DELETE /api/applications/{id}/meetings"):
-        link_meeting(application, target)
+        link_meeting_without_narrowing(application, target)
     before = snapshot()
     response = send_link(api_client, route, application.pk, target.pk, body=body_for(route, target.pk))
     assert response.status_code == 401
@@ -283,8 +283,9 @@ def test_a_second_document_of_a_snapshot_kind_is_409_with_its_own_code(session_c
     user = session_client.user
     application = make_application(user)
     assert link(session_client.client, application, make_document(user, title="Synthetic one"), kind).status_code == 201
-    before = snapshot()
-    response = link(session_client.client, application, make_document(user, title="Synthetic two"), kind)
+    second = make_document(user, title="Synthetic two")
+    before = snapshot()  # since S2-3b it holds the refused document's visibility too: not narrowed
+    response = link(session_client.client, application, second, kind)
     assert response.status_code == 409
     assert response.json() == {"detail": KIND_ALREADY_LINKED_MESSAGE.format(kind=kind), "code": f"{kind}_already_linked"}
     assert snapshot() == before
@@ -315,11 +316,12 @@ def test_the_fiftieth_document_is_accepted_and_the_next_refused_before_the_body_
     user = session_client.user
     application = make_application(user)
     for number in range(MAXIMUM_DOCUMENTS_PER_APPLICATION - 1):
-        link_document(application, make_document(user, title=f"Synthetic {number}"), APPLICATION_DOCUMENT_OTHER)
+        link_document_without_narrowing(application, make_document(user, title=f"Synthetic {number}"), APPLICATION_DOCUMENT_OTHER)
     assert link(session_client.client, application, make_document(user, title="Synthetic last")).status_code == 201
 
-    before = snapshot()
-    refused = link(session_client.client, application, make_document(user, title="Synthetic over"))
+    over = make_document(user, title="Synthetic over")
+    before = snapshot()  # since S2-3b it holds the refused document's visibility too: not narrowed
+    refused = link(session_client.client, application, over)
     assert refused.status_code == 409
     assert refused.json() == {"detail": TOO_MANY_DOCUMENTS_MESSAGE, "code": TOO_MANY_DOCUMENTS_CODE}
     for invalid in ({}, {"document": "x", "kind": "y"}, ["x"]):
@@ -336,7 +338,7 @@ def test_someone_elses_full_application_is_404_not_409(session_client, employee,
     someone_else = administrator if session_client.user == employee else employee
     theirs = make_application(someone_else)
     for number in range(MAXIMUM_DOCUMENTS_PER_APPLICATION):
-        link_document(theirs, make_document(someone_else, title=f"Synthetic {number}"), APPLICATION_DOCUMENT_OTHER)
+        link_document_without_narrowing(theirs, make_document(someone_else, title=f"Synthetic {number}"), APPLICATION_DOCUMENT_OTHER)
     response = link(session_client.client, theirs, make_document(session_client.user, title="Synthetic mine"))
     assert response.status_code == 404
     assert response.json() == NOT_FOUND
@@ -350,7 +352,7 @@ def test_in_draft_any_link_is_removed_and_the_document_stays(session_client, kin
     user = session_client.user
     application = make_application(user)
     document = make_document(user)
-    link_document(application, document, kind)
+    link_document_without_narrowing(application, document, kind)
 
     response = session_client.client.delete(document_url(application.pk, document.pk))
 
@@ -367,7 +369,7 @@ def test_outside_draft_a_snapshot_link_is_locked(session_client, status, kind):
     user = session_client.user
     application = make_application(user)
     document = make_document(user)
-    link_document(application, document, kind)
+    link_document_without_narrowing(application, document, kind)
     if status == APPLICATION_APPLIED and kind != APPLICATION_DOCUMENT_JOB_AD:
         link_job_ad(application, title="Synthetic ad")  # Applied needs one; a job_ad link is its own
     application.change_status(status, changed_by=user)
@@ -383,7 +385,7 @@ def test_outside_draft_a_snapshot_link_is_locked(session_client, status, kind):
 def test_outside_draft_an_other_link_is_removed(session_client):
     application, _ad = applied(session_client.user)
     document = make_document(session_client.user, title="Synthetic portfolio")
-    link_document(application, document, APPLICATION_DOCUMENT_OTHER)
+    link_document_without_narrowing(application, document, APPLICATION_DOCUMENT_OTHER)
     assert session_client.client.delete(document_url(application.pk, document.pk)).status_code == 204
     assert application.document_links.count() == 1  # the job ad, still there
 
@@ -405,7 +407,7 @@ def test_a_document_not_linked_to_this_application_is_404(session_client):
     application = make_application(user)
     elsewhere = make_application(user, employer="Sample Freight Co")
     document = make_document(user)
-    link_document(elsewhere, document, APPLICATION_DOCUMENT_OTHER)
+    link_document_without_narrowing(elsewhere, document, APPLICATION_DOCUMENT_OTHER)
     before = snapshot()
     for document_id in (document.pk, uuid.uuid4()):
         response = session_client.client.delete(document_url(application.pk, document_id))
@@ -486,12 +488,20 @@ def test_a_meeting_linked_already_is_409(session_client):
 
 
 def test_one_meeting_may_be_linked_to_applications_of_two_owners(session_client, employee, administrator):
+    """No uniqueness across applications (C-14): the second owner's link is accepted and the first
+    owner's stays. Since S2-3b (C-15) the second link narrows the meeting to its owner's role. From
+    an Employee session that changes nothing anyone reads: the meeting was the Employee role's, and
+    Administrators read Employee material. From an Administrator session it narrows the meeting to
+    Administrators, and the Employee owner's link becomes one they can no longer read
+    (test_c15_owner_only.py has the consequences)."""
     someone_else = administrator if session_client.user == employee else employee
     meeting = make_meeting()
-    link_meeting(make_application(someone_else), meeting)
+    link_meeting_without_narrowing(make_application(someone_else), meeting)
     response = link_by_route(session_client.client, make_application(session_client.user), meeting)
     assert response.status_code == 201
     assert ApplicationMeeting.objects.filter(meeting=meeting).count() == 2
+    meeting.refresh_from_db()
+    assert meeting.visible_to_roles == [session_client.role_name]
 
 
 @pytest.mark.parametrize(
@@ -522,8 +532,9 @@ def test_the_meeting_cap_comes_before_the_body(session_client):
     ])
     ApplicationMeeting.objects.bulk_create([ApplicationMeeting(application=application, meeting=m) for m in meetings])
     assert link_by_route(session_client.client, application, make_meeting(title="Synthetic last")).status_code == 201
-    before = snapshot()
-    for body in ({"meeting": str(make_meeting(title="Synthetic over").pk)}, {}):
+    over = make_meeting(title="Synthetic over")
+    before = snapshot()  # since S2-3b it holds the refused meeting's visibility too: not narrowed
+    for body in ({"meeting": str(over.pk)}, {}):
         response = session_client.client.post(meetings_url(application.pk), body, format="json")
         assert response.status_code == 409
         assert response.json() == {"detail": TOO_MANY_MEETINGS_MESSAGE, "code": TOO_MANY_MEETINGS_CODE}
@@ -536,7 +547,7 @@ def test_a_meeting_link_is_removed_at_any_status_and_the_meeting_stays(session_c
     application = make_application(user)
     link_job_ad(application)
     meeting = make_meeting()
-    link_meeting(application, meeting)
+    link_meeting_without_narrowing(application, meeting)
     application.change_status(status, changed_by=user)
 
     response = session_client.client.delete(meeting_url(application.pk, meeting.pk))
@@ -549,7 +560,7 @@ def test_a_meeting_link_is_removed_at_any_status_and_the_meeting_stays(session_c
 def test_a_meeting_not_linked_to_this_application_is_404(session_client):
     application = make_application(session_client.user)
     meeting = make_meeting()
-    link_meeting(make_application(session_client.user, employer="Sample Freight Co"), meeting)
+    link_meeting_without_narrowing(make_application(session_client.user, employer="Sample Freight Co"), meeting)
     before = snapshot()
     for meeting_id in (meeting.pk, uuid.uuid4()):
         response = session_client.client.delete(meeting_url(application.pk, meeting_id))
@@ -567,7 +578,7 @@ def test_deleting_a_linked_document_through_its_route_removes_the_link_and_keeps
     status changes, and the delete's reply is the platform's own 204."""
     own, ad = applied(administrator)
     employees = make_application(employee)
-    link_document(employees, ad.document, APPLICATION_DOCUMENT_OTHER)
+    link_document_without_narrowing(employees, ad.document, APPLICATION_DOCUMENT_OTHER)
 
     response = administrator_client.delete(f"/api/documents/{ad.document_id}")
 
@@ -581,8 +592,8 @@ def test_deleting_a_linked_document_through_its_route_removes_the_link_and_keeps
 def test_deleting_a_linked_meeting_through_its_route_removes_the_link(administrator_client, administrator, employee):
     meeting = make_meeting()
     own = make_application(administrator)
-    link_meeting(own, meeting)
-    link_meeting(make_application(employee), meeting)
+    link_meeting_without_narrowing(own, meeting)
+    link_meeting_without_narrowing(make_application(employee), meeting)
 
     response = administrator_client.delete(f"/api/meetings/{meeting.pk}")
 
@@ -605,7 +616,7 @@ def test_deleting_an_application_through_its_route_removes_its_links_and_nothing
     user = session_client.user
     application, ad = applied(user)
     meeting = make_meeting()
-    link_meeting(application, meeting)
+    link_meeting_without_narrowing(application, meeting)
 
     response = session_client.client.delete(detail_url(application.pk))
 
@@ -623,8 +634,8 @@ def test_the_platforms_document_and_meeting_replies_gain_no_application_field(se
     application = make_application(user)
     linked_document, bare_document = make_document(user), make_document(user, title="Synthetic bare")
     linked_meeting, bare_meeting = make_meeting(), make_meeting(title="Synthetic bare call")
-    link_document(application, linked_document, APPLICATION_DOCUMENT_JOB_AD)
-    link_meeting(application, linked_meeting)
+    link_document_without_narrowing(application, linked_document, APPLICATION_DOCUMENT_JOB_AD)
+    link_meeting_without_narrowing(application, linked_meeting)
     client = session_client.client
     for linked_url, bare_url in (
         (f"/api/documents/{linked_document.pk}", f"/api/documents/{bare_document.pk}"),
@@ -649,8 +660,8 @@ def test_the_link_routes_share_the_budget_cr01s_writes_spend(session_client):
     application = make_application(user)
     document, meeting = make_document(user), make_meeting()
     linked_document, linked_meeting = make_document(user, title="Synthetic linked"), make_meeting(title="Synthetic linked call")
-    link_document(application, linked_document, APPLICATION_DOCUMENT_OTHER)
-    link_meeting(application, linked_meeting)
+    link_document_without_narrowing(application, linked_document, APPLICATION_DOCUMENT_OTHER)
+    link_meeting_without_narrowing(application, linked_meeting)
     client = session_client.client
     for number in range(APPLICATION_LIMIT):
         assert client.patch(detail_url(uuid.uuid4()), {"notes": "x"}, format="json").status_code == 404, number
@@ -686,9 +697,9 @@ def test_a_link_write_from_a_session_needs_the_csrf_token(session_client, route)
     application = make_application(user)
     target = make_document(user) if TARGET_OF[route] == "document" else make_meeting()
     if route.startswith("DELETE /api/applications/{id}/documents"):
-        link_document(application, target, APPLICATION_DOCUMENT_OTHER)
+        link_document_without_narrowing(application, target, APPLICATION_DOCUMENT_OTHER)
     elif route.startswith("DELETE /api/applications/{id}/meetings"):
-        link_meeting(application, target)
+        link_meeting_without_narrowing(application, target)
     before = snapshot()
 
     refused = send_link(client, route, application.pk, target.pk, body=body_for(route, target.pk))
@@ -707,7 +718,7 @@ def test_a_link_write_from_a_session_needs_the_csrf_token(session_client, route)
 def test_the_list_route_is_unchanged(session_client):
     application = make_application(session_client.user)
     link_job_ad(application)
-    link_meeting(application, make_meeting())
+    link_meeting_without_narrowing(application, make_meeting())
     (item,) = session_client.client.get(LIST_URL).json()
     assert set(item) == set(APPLICATION_FIELDS)
 

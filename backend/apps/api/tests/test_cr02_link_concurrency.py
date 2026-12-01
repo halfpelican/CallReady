@@ -10,6 +10,10 @@ whichever takes the row first goes first:
 - **The link first.** The delete waits for the row, the link commits, and the delete then removes
   the new link with the document or meeting (Benjamin's ruling 3).
 
+Each order runs twice since S2-3b (C-15): linked by an Employee owner, which leaves the source as
+it is, and by an Administrator owner, whose link narrows it to Administrators and re-stamps its
+chunk under the same row lock. Either way the race ends with no source, no chunk and no link.
+
 **What it catches.** Without the row lock, in the first order the link POST reads the row the
 delete has not yet committed away, inserts its link and commits; the link's foreign key, which
 Django declares ``DEFERRABLE INITIALLY DEFERRED``, is checked at that commit, waits for the delete,
@@ -36,6 +40,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from django.conf import settings
 from django.db import connection, connections
 from rest_framework.test import APIClient
 
@@ -45,7 +50,7 @@ import apps.meetings.deletion as meeting_deletion
 from apps.api.tests.cr02_routes import documents_url, meetings_url
 from apps.applications.models import ApplicationDocument, ApplicationMeeting
 from apps.applications.tests.builders import make_application, make_document, make_meeting
-from apps.documents.models import Document
+from apps.documents.models import ContentChunk, Document
 from apps.meetings.models import Meeting
 
 pytestmark = pytest.mark.django_db(transaction=True, serialized_rollback=True)
@@ -139,12 +144,26 @@ SOURCES = {
 }
 
 
-def run_race(monkeypatch, kind, first, employee, administrator):
-    """The Employee owner links; the Administrator, who holds manage_documents and
-    manage_meetings, deletes. ``first`` names which of the two takes the row first."""
+def add_a_chunk(kind, source):
+    """One chunk of the source, stamped as ingestion stamps it, so a narrowing link has a chunk to
+    re-stamp under the row lock while the delete waits, or finds deleted."""
+    ContentChunk.objects.create(
+        source_type=kind, source_id=source.pk, chunk_index=0, chunk_text="SYNTHETIC PASSAGE.",
+        embedding=[0.0] * settings.EMBEDDING_DIMENSION, embedding_model="stub-embed",
+        embedding_dimension=settings.EMBEDDING_DIMENSION, visible_to_roles=list(source.visible_to_roles),
+    )
+
+
+def run_race(monkeypatch, kind, first, linker, employee, administrator):
+    """``linker`` owns the application and links; the Administrator, who holds manage_documents and
+    manage_meetings, deletes. ``first`` names which of the two takes the row first. The source is
+    visible to the Employee role, so an Employee's link leaves it as it is, and an Administrator's
+    narrows it to Administrators and re-stamps its chunk (C-15), both under the row lock."""
     source_rules = SOURCES[kind]
-    application = make_application(employee)
+    owner = employee if linker == "employee" else administrator
+    application = make_application(owner)
     source = source_rules["make"](employee)
+    add_a_chunk(kind, source)
     first_holds, go_on = threading.Event(), threading.Event()
 
     if first == "delete":
@@ -161,7 +180,7 @@ def run_race(monkeypatch, kind, first, employee, administrator):
         name = source_rules["serializer"]
         monkeypatch.setattr(application_views, name, held(getattr(application_views, name), first_holds, go_on))
 
-    link = (signed_in(employee), "post", source_rules["link_url"](application.pk), source_rules["body"](source))
+    link = (signed_in(owner), "post", source_rules["link_url"](application.pk), source_rules["body"](source))
     delete = (signed_in(administrator), "delete", source_rules["delete_url"](source), None)
     first_request, second_request = (delete, link) if first == "delete" else (link, delete)
 
@@ -184,24 +203,31 @@ def run_race(monkeypatch, kind, first, employee, administrator):
     return source_rules, source, link_reply, delete_reply
 
 
+LINKERS = ["employee", "administrator"]
+
+
+@pytest.mark.parametrize("linker", LINKERS)
 @pytest.mark.parametrize("kind", list(SOURCES))
 def test_a_link_racing_a_delete_that_took_the_row_first_is_the_404_not_a_500(monkeypatch, employee, administrator,
-                                                                               kind):
-    rules, source, link_reply, delete_reply = run_race(monkeypatch, kind, "delete", employee, administrator)
+                                                                               kind, linker):
+    rules, source, link_reply, delete_reply = run_race(monkeypatch, kind, "delete", linker, employee, administrator)
 
     assert delete_reply.status_code == 204
     assert link_reply.status_code == 404, link_reply.content
     assert link_reply.json() == {"detail": "No Application matches the given query."}
     assert not rules["model"].objects.filter(pk=source.pk).exists()
     assert not rules["links"].objects.exists()
+    assert not ContentChunk.objects.filter(source_id=source.pk).exists()
 
 
+@pytest.mark.parametrize("linker", LINKERS)
 @pytest.mark.parametrize("kind", list(SOURCES))
 def test_a_delete_racing_a_link_that_took_the_row_first_removes_the_new_link(monkeypatch, employee, administrator,
-                                                                               kind):
-    rules, source, link_reply, delete_reply = run_race(monkeypatch, kind, "link", employee, administrator)
+                                                                               kind, linker):
+    rules, source, link_reply, delete_reply = run_race(monkeypatch, kind, "link", linker, employee, administrator)
 
     assert link_reply.status_code == 201, link_reply.content
     assert delete_reply.status_code == 204
     assert not rules["model"].objects.filter(pk=source.pk).exists()
     assert not rules["links"].objects.exists()
+    assert not ContentChunk.objects.filter(source_id=source.pk).exists()

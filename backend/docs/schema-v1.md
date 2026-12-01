@@ -751,9 +751,19 @@ refuses it (NOT NULL), and with a number the application already has, the constr
 `applications 0002_snapshot_links` (S2-3, 1 December 2026). Their requirement is CR-02 in the
 repository root's `docs/SPEC.md`: "Documents and Meetings can be linked to an Application. Marking an
 application Applied requires the job ad text and records which resume and cover letter were sent."
-The rulings behind them are in `docs/api-contract.md`, "CallReady — CR-02 snapshot". A link is a
-relation and never an access rule: the document or meeting stays scoped by its own
-`visible_to_roles`, and the application by its owner.
+The rulings behind them are in `docs/api-contract.md`, "CallReady — CR-02 snapshot". The document
+or meeting stays scoped by its own `visible_to_roles`, and the application by its owner.
+
+> **1 December 2026 (S2-3b, C-15).** S2-3 built a link that changed no one's access. Since S2-3b a
+> link made through the routes, or through `apps/applications/links.py` (which S2-6's loader can
+> call), also sets the linked document's or meeting's `visible_to_roles` to the owner's role alone,
+> through the model, so its `ContentChunks` are re-stamped in the same transaction (invariant 2);
+> an item already at the owner's role is not rewritten, but its chunks are re-stamped to match it.
+> A link never widens: a narrowed list some role would read where it does not read the stored one
+> is refused under the item's row lock, with nothing written. No column changes and no migration is
+> added: the narrowing writes the platform's existing `visible_to_roles`. Nothing widens it back
+> when the link or the application is deleted. A row inserted into either link table any other way
+> (`objects.create()`, `bulk_create()`, `loaddata`, raw SQL) links without narrowing.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -788,7 +798,9 @@ routes' rule, checked before they delete, not a refusal in the model or the data
 
 Unique on `(application_id, meeting_id)` (`application_meetings_unique_meeting`). A meeting may link
 any number of applications: a uniqueness across applications would refuse the second owner's link
-and so tell them of the first's. A call stored as a meeting (C-05) is linked through this table.
+and so tell them of the first's. Since S2-3b that second link narrows the meeting to the second
+owner's role, which can hide it from the first. A call stored as a meeting (C-05) is linked through
+this table.
 
 > **The routes hold the tables to limits the tables do not have:** 50 documents and 100 meetings an
 > application (`MAXIMUM_DOCUMENTS_PER_APPLICATION`, `MAXIMUM_MEETINGS_PER_APPLICATION`), counted

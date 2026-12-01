@@ -107,9 +107,16 @@ built.
 
 **The snapshot: documents and meetings linked to an application** (CR-02, S2-3; C-05, C-13).
 ``ApplicationDocument`` links a platform ``Document`` with a kind, ``ApplicationMeeting`` a
-``Meeting``. A link is a relation, never a second access rule: it neither widens nor narrows who
-can read the document or meeting, which stay scoped by role through ``visible_to_roles``
-(invariants 1 and 3), while the application stays owner only. The routes and
+``Meeting``. The document or meeting stays scoped by role through ``visible_to_roles``
+(invariants 1 and 3), and the application stays owner only. **Linking narrows the target to the
+owner's role and never widens it** (C-15, S2-3b): ``apps/applications/links.py``'s
+``link_document`` and ``link_meeting`` write the narrowing through the model, so the chunks follow,
+in the same transaction as the link, refuse under the item's row lock a narrowed list that would
+widen, and the routes link only through them. **These models do not
+narrow.** ``ApplicationDocument.objects.create()``, ``ApplicationMeeting.objects.create()``, their
+``bulk_create()``, ``loaddata`` and raw SQL link without narrowing, leaving the target as visible as
+it was; the tests' builders use ``create()`` for that reason, to set up a link apart from the
+narrowing. Removing a link, or deleting the application, widens nothing back. The routes and
 ``Application.has_job_ad_text()`` read a link's target only through the platform's
 ``scoped_documents`` or ``scoped_meetings`` (D-53), and to the routes a link whose target the
 caller's role cannot read is not there (``apps/api/application_views.py``). Code outside them, a
@@ -122,8 +129,10 @@ shell or a test, can read a link's target unscoped; nothing here prevents it.
   application.
 - **At most one link of each snapshot kind** (``job_ad``, ``resume``, ``cover_letter``) per
   application, by a conditional unique constraint; any number of ``other``. One document links an
-  application once, whatever its kind. A meeting may link several applications: a uniqueness
-  across applications would refuse the second owner's link, and so tell them of the first's.
+  application once, whatever its kind. A document or meeting may link several applications: a
+  uniqueness across applications would refuse the second owner's link, and so tell them of the
+  first's. Since C-15 the second owner's link narrows it to their role, which hides it from a first
+  owner whose role then reads it no longer; that owner's link becomes a hidden one.
 - **The snapshot lock** (Benjamin's ruling 2): the routes do not remove a link of a snapshot kind
   unless the application is a Draft (``ApplicationDocument.locked_at()``). This is the routes' rule,
   not a refusal in the model: the routes check it before they delete. ``link.delete()``,

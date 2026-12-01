@@ -11,8 +11,12 @@ source rows, asserting each carries the predicate". This is that test, in three 
 
 1. **The predicate is spelled in one module.** A scan of every production module: a
    ``visible_to_roles__<lookup>`` appears only in ``apps/retrieval/scoping.py``, and the
-   request-serving packages (``apps/api``, ``apps/retrieval``) read ``Document``, ``Meeting``
-   and ``ContentChunk`` rows only through it, with named exceptions carrying their reasons.
+   request-serving packages (``apps/api``, ``apps/retrieval``, and since S2-3b CallReady's
+   ``apps/applications``) read ``Document``, ``Meeting`` and ``ContentChunk`` rows only through
+   it, with named exceptions carrying their reasons. The scan sees a manager read written as the
+   model's name followed by ``.objects``; ``apps/applications/links.py`` names its two models for
+   that reason, rather than reaching the manager through ``source._meta.model``, which it would
+   not see.
    This is what stops a tenth copy being written beside the helpers.
 
 2. **Every route is classified.** Each (route, method) in the URL conf is either in
@@ -83,8 +87,10 @@ SCOPING_MODULE = "apps/retrieval/scoping.py"
 
 # The packages that serve requests. Ingestion is excluded: it writes the stamp and reads
 # sources by the primary key of a row a scoped view already resolved, and ``manage.py
-# reindex`` is an operator's command, not a route.
-REQUEST_SERVING_PACKAGES = ("apps/api", "apps/retrieval")
+# reindex`` is an operator's command, not a route. CallReady's ``apps/applications`` joined on
+# 1 December 2026 (S2-3b, C-15): its links module narrows a document or meeting for the link
+# routes, so it reads source rows on a request's behalf.
+REQUEST_SERVING_PACKAGES = ("apps/api", "apps/retrieval", "apps/applications")
 
 # The models whose rows are the material, or the source of it.
 SOURCE_MODELS = frozenset({"Document", "Meeting", "ContentChunk"})
@@ -96,6 +102,13 @@ UNSCOPED_READS = {
         "FR-08's 409 duplicate check compares content hashes across every scope. That is "
         "the existence oracle D-33 records and accepts, and a scoped check would let a "
         "duplicate of a restricted document be uploaded."
+    ),
+    ("apps/applications/links.py", "narrow_to_owner"): (
+        "CallReady's link narrowing (S2-3b, C-15) locks and re-reads one Document or Meeting row "
+        "by primary key, the row the link route has already resolved, and locked, through the "
+        "caller's scope, so that it compares the narrowed list with what is stored and refuses one "
+        "that would widen. It returns nothing to the caller, as apps/documents/deletion.py's read "
+        "of the row it deletes returns nothing."
     ),
 }
 

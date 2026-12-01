@@ -82,7 +82,11 @@ def send(client, route: str, application_id=None, contact_id=None, body=None):
 
 def snapshot():
     """Every applications row, as plain values, to compare before and after a request. Since S2-3
-    the document and meeting links too."""
+    the document and meeting links too, and since S2-3b (C-15) every document's, meeting's and
+    chunk's ``visible_to_roles``, so that a refused link is shown to have narrowed nothing."""
+    from apps.documents.models import ContentChunk, Document
+    from apps.meetings.models import Meeting
+
     return (
         sorted(Application.objects.values_list(
             "id", "owner_id", "role_title", "employer", "status", "notes", "updated_at"
@@ -92,4 +96,7 @@ def snapshot():
         sorted(StatusEvent.objects.values_list("id", "application_id", "sequence", "to_status")),
         sorted(ApplicationDocument.objects.values_list("id", "application_id", "document_id", "kind")),
         sorted(ApplicationMeeting.objects.values_list("id", "application_id", "meeting_id")),
+        sorted(Document.objects.values_list("id", "visible_to_roles")),
+        sorted(Meeting.objects.values_list("id", "visible_to_roles")),
+        sorted(ContentChunk.objects.values_list("id", "visible_to_roles")),
     )

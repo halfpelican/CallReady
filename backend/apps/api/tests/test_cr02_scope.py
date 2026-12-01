@@ -1,8 +1,10 @@
 """CallReady CR-02 (S2-3): the owner rule meets the role rule (C-05, C-13; invariants 1 and 3).
 
 An application is its owner's alone; a document or meeting stays scoped by role, read only through
-the platform's ``scoped_documents`` and ``scoped_meetings`` (D-53). A link is a relation and never a
-second access rule:
+the platform's ``scoped_documents`` and ``scoped_meetings`` (D-53). S2-3 built a link as a relation
+that never changed who reads its target (C-14); since S2-3b a link made through the routes narrows
+its target to the owner's role (C-15), which test_c15_owner_only.py tests. Most tests here set
+links down with the builders, which do not narrow, so that a hidden link can be built on purpose:
 
 - **Linking needs both**: the caller's own application, and a document or meeting in the caller's
   role scope. Either failure is one 404 with one body, the body an application id that names
@@ -41,9 +43,9 @@ from apps.api.tests.cr02_routes import (
 )
 from apps.applications.models import ApplicationDocument, ApplicationMeeting
 from apps.applications.tests.builders import (
-    link_document,
+    link_document_without_narrowing,
     link_job_ad,
-    link_meeting,
+    link_meeting_without_narrowing,
     make_application,
     make_document,
     make_meeting,
@@ -96,8 +98,8 @@ def owned_with_links(owner):
     anyone else is the owner rule and never the role rule."""
     application = make_application(owner)
     document, meeting = make_document(owner), make_meeting()
-    link_document(application, document, APPLICATION_DOCUMENT_OTHER)
-    link_meeting(application, meeting)
+    link_document_without_narrowing(application, document, APPLICATION_DOCUMENT_OTHER)
+    link_meeting_without_narrowing(application, meeting)
     unlinked_document = make_document(owner, title="Synthetic unlinked")
     unlinked_meeting = make_meeting(title="Synthetic unlinked call")
     return application, {"linked": {"document": document, "meeting": meeting},
@@ -150,7 +152,12 @@ def test_an_intruder_may_link_the_same_document_to_their_own_application_and_the
     owner_and_intruder,
 ):
     """A document is not owned: anyone whose role reads it may link it. Their link is theirs, and
-    neither application's detail shows the other."""
+    neither application's detail shows the other's link.
+
+    Since S2-3b (C-15) the intruder's link also narrows the document to the intruder's role. Where
+    that role is the Administrator's and the owner's the Employee's, the owner loses the document
+    itself and their link becomes a hidden one (test_c15_owner_only.py has that case in full);
+    where the intruder is an Employee, nobody loses it."""
     owner, intruder = owner_and_intruder
     application, targets = owned_with_links(owner)
     document = targets["linked"]["document"]
@@ -164,6 +171,9 @@ def test_an_intruder_may_link_the_same_document_to_their_own_application_and_the
     assert ApplicationDocument.objects.filter(document=document).count() == 2
     assert ApplicationDocument.objects.filter(application=application).count() == 1
     assert ApplicationDocument.objects.filter(application_id=own_id).count() == 1
+    intruder_user = get_user_model().objects.select_related("role").get(pk=intruder.session["_auth_user_id"])
+    document.refresh_from_db()
+    assert document.visible_to_roles == [intruder_user.role.role_name]
 
 
 # --- The role rule: linking -----------------------------------------------------------------------
@@ -235,9 +245,9 @@ def test_a_linked_document_and_meeting_narrowed_out_of_scope_leave_the_detail(em
     kept = make_document(employee, title="Synthetic kept resume")
     narrowed = make_document(employee, title="Synthetic narrowed ad")
     narrowed_meeting = make_meeting(title="Synthetic narrowed call")
-    link_document(application, kept, APPLICATION_DOCUMENT_RESUME)
-    link_document(application, narrowed, APPLICATION_DOCUMENT_JOB_AD)
-    link_meeting(application, narrowed_meeting)
+    link_document_without_narrowing(application, kept, APPLICATION_DOCUMENT_RESUME)
+    link_document_without_narrowing(application, narrowed, APPLICATION_DOCUMENT_JOB_AD)
+    link_meeting_without_narrowing(application, narrowed_meeting)
     assert len(employee_client.get(detail_url(application.pk)).json()["documents"]) == 2
 
     narrow(narrowed)
@@ -260,7 +270,7 @@ def test_a_linked_document_and_meeting_narrowed_out_of_scope_leave_the_detail(em
 def test_the_scope_is_reread_on_every_request(employee_client, employee, administrator_role, employee_role):
     application = make_application(employee)
     document = make_document(employee, visible_to_roles=ADMINISTRATOR_ONLY)
-    link_document(application, document, APPLICATION_DOCUMENT_OTHER)
+    link_document_without_narrowing(application, document, APPLICATION_DOCUMENT_OTHER)
     assert employee_client.get(detail_url(application.pk)).json()["documents"] == []
 
     employee.role = administrator_role
@@ -277,7 +287,7 @@ def test_the_scope_is_reread_on_every_request(employee_client, employee, adminis
 def test_the_status_and_edit_replies_are_scoped_as_the_detail_is(employee_client, employee):
     application = make_application(employee)
     hidden = make_document(employee, visible_to_roles=ADMINISTRATOR_ONLY)
-    link_document(application, hidden, APPLICATION_DOCUMENT_OTHER)
+    link_document_without_narrowing(application, hidden, APPLICATION_DOCUMENT_OTHER)
     for response in (
         employee_client.patch(detail_url(application.pk), {"notes": "Edited."}, format="json"),
         employee_client.post(status_url(application.pk), {"status": "Interview"}, format="json"),
@@ -295,8 +305,8 @@ def test_unlinking_a_document_or_meeting_the_caller_cannot_read_is_404_and_the_l
     reply is the one for a link that does not exist, byte for byte."""
     application = make_application(employee)
     document, meeting = make_document(employee), make_meeting()
-    link_document(application, document, APPLICATION_DOCUMENT_OTHER)
-    link_meeting(application, meeting)
+    link_document_without_narrowing(application, document, APPLICATION_DOCUMENT_OTHER)
+    link_meeting_without_narrowing(application, meeting)
     narrow(document)
     narrow(meeting)
     before = snapshot()
@@ -314,8 +324,8 @@ def test_the_administrator_unlinks_the_same_links(administrator_client, administ
     application = make_application(administrator)
     document = make_document(administrator, visible_to_roles=ADMINISTRATOR_ONLY)
     meeting = make_meeting(visible_to_roles=ADMINISTRATOR_ONLY)
-    link_document(application, document, APPLICATION_DOCUMENT_OTHER)
-    link_meeting(application, meeting)
+    link_document_without_narrowing(application, document, APPLICATION_DOCUMENT_OTHER)
+    link_meeting_without_narrowing(application, meeting)
     assert administrator_client.delete(document_url(application.pk, document.pk)).status_code == 204
     assert administrator_client.delete(meeting_url(application.pk, meeting.pk)).status_code == 204
 
@@ -323,7 +333,7 @@ def test_the_administrator_unlinks_the_same_links(administrator_client, administ
 def test_a_hidden_meeting_link_is_not_counted_against_the_meeting_cap(employee_client, employee):
     application = make_application(employee)
     hidden = make_meeting(title="Synthetic hidden call")
-    link_meeting(application, hidden)
+    link_meeting_without_narrowing(application, hidden)
     narrow(hidden)
     meetings = Meeting.objects.bulk_create([
         Meeting(title=f"Synthetic call {number}", meeting_date=datetime.date(2026, 11, 20),
@@ -344,10 +354,10 @@ def test_a_hidden_meeting_link_is_not_counted_against_the_meeting_cap(employee_c
 def test_a_hidden_link_is_not_counted_against_the_cap(employee_client, employee):
     application = make_application(employee)
     hidden = make_document(employee, title="Synthetic hidden")
-    link_document(application, hidden, APPLICATION_DOCUMENT_OTHER)
+    link_document_without_narrowing(application, hidden, APPLICATION_DOCUMENT_OTHER)
     narrow(hidden)
     for number in range(MAXIMUM_DOCUMENTS_PER_APPLICATION - 1):
-        link_document(application, make_document(employee, title=f"Synthetic {number}"), APPLICATION_DOCUMENT_OTHER)
+        link_document_without_narrowing(application, make_document(employee, title=f"Synthetic {number}"), APPLICATION_DOCUMENT_OTHER)
     # 50 rows, 49 the caller reads: one more is accepted, the 51st row.
     last = make_document(employee, title="Synthetic last")
     assert employee_client.post(documents_url(application.pk), {"document": str(last.pk), "kind": "other"},

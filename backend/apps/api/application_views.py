@@ -4,9 +4,13 @@ their contacts, and the documents and meetings linked to them. The contract is
 serializers are ``apps/api/application_serializers.py``, which says why both live apart from the
 platform's ``views.py`` and ``serializers.py``.
 
-**A session and nothing more, from either role** (Benjamin's ruling for S2-2). Every view names
-``IsAuthenticated`` as its permission (invariant 4: 401 without a valid session); no permission
-code is added, because writing one's own applications is not a privileged action.
+**A session, from either role** (Benjamin's ruling for S2-2). Every view names ``IsAuthenticated``
+as its permission (invariant 4: 401 without a valid session), and none adds a permission code to
+its ``permission_classes``, because writing one's own applications is not a privileged action.
+**One exception, since S2-3b (C-15):** the two link POSTs, ``POST /api/applications/{id}/documents``
+and ``.../meetings``, check ``manage_documents`` or ``manage_meetings`` inside the method, after
+the scoped lookup, when the narrowing a link makes would take read access from some role
+(``require_permission_to_narrow``, below).
 
 **Owner only, and someone else's application is 404, never 403** (C-13). Every lookup starts
 from ``own_applications``, the caller's own rows, so the owner rule is written once. An
@@ -55,11 +59,51 @@ paginated.
 ---
 
 **CR-02, S2-3: the owner rule meets the role rule.** An application is its owner's alone; a
-document or a meeting is scoped by role (``visible_to_roles``; invariants 1 and 3). A link between
-them is a relation and never a second access rule: it neither widens nor narrows who can read the
-document or meeting. Every read of a linked document or meeting here goes through the platform's
-own ``scoped_documents`` and ``scoped_meetings`` for the caller's role, re-read on every request
-(``permission_scope``), the one place that predicate is written (D-53). So:
+document or a meeting is scoped by role (``visible_to_roles``; invariants 1 and 3). Every read of a
+linked document or meeting here goes through the platform's own ``scoped_documents`` and
+``scoped_meetings`` for the caller's role, re-read on every request (``permission_scope``, or on the
+link POSTs ``caller_role``), the one place that predicate is written (D-53). **Since S2-3b (C-15) linking narrows**: it sets the
+document's or meeting's ``visible_to_roles`` to the owner's role alone, and it never widens
+anything. That replaces S2-3's rule that a link neither widens nor narrows (C-14). So:
+
+- **Linking narrows the target to the owner's role, in the link's own transaction**
+  (``apps/applications/links.py``, ``link_document`` and ``link_meeting``), written through the
+  model so the platform's cascade re-stamps every chunk of it, summary passages included
+  (invariant 2). A target already at exactly the owner's role is not saved, but its chunks are
+  re-stamped to match it. Removing the link, or deleting the application, leaves it narrowed:
+  nothing here widens. The narrowing happens after every refusal, so a refused link narrows
+  nothing.
+- **A link never widens, and that is checked.** Under the target's row lock, ``narrow_to_owner``
+  refuses, writing nothing, a narrowed list that some role in the ``roles`` table would read where
+  it does not read the stored list. The route answers that refusal with the scope's own 404, never
+  a 500, inside its transaction, so nothing else the request did stays either.
+- **One role read per link request.** The link POSTs read the caller's role once, id and name
+  together, from the users row (``caller_role``), right after the application's lock, and use that
+  one value for the scoped lookup, the narrowed list and the permission decision. So a role changed
+  by someone else during the request cannot give those three different answers: the request is
+  decided wholly on the role as it was read, and a narrowing decided on it cannot widen (the guard
+  above is the backstop, and the only way a loader's mismatched call is refused).
+- **Narrowing that takes read access from a role needs the delete's permission.** Which roles lose
+  access is worked out from the platform's effective-roles mapping, for every role in the
+  ``roles`` table; when one does, the caller's role must hold ``manage_documents`` for a document
+  or ``manage_meetings`` for a meeting, read from ``role_permissions`` for the role read once, and
+  refused with the platform's deletes' 403 and message (``require_permission_to_narrow``). An
+  Employee owner narrowing a document visible to both roles takes access from no role, since
+  Administrators read Employee material (D-66), and needs nothing more. The code uses no role name
+  as a value.
+- **The 403's place in the order:** after the target's 404 (scope first, permission second: D-73's
+  order, so the 403 is asked only about a target the caller reads, whose ``visible_to_roles`` the
+  platform's own replies already show them) and before the link's own 409s, as the platform's FR-16
+  writes put their permission before their 409 cap. A caller who may not narrow the target learns
+  nothing further about the application's links.
+- **Consequences, named rather than designed away.** A second owner whose role differs can hide a
+  document or meeting from the first: an Administrator owner who links what an Employee owner has
+  linked narrows it out of the Employee's scope, and the Employee's link then behaves as any hidden
+  link does, below, ruling 5's disclosure included. Whoever uploaded a document, and every reader
+  of a meeting, loses it the same way if their role loses access. A target linked to several of
+  one owner's applications is narrowed by the first link and left alone by the rest. A reader who
+  still reads a narrowed target sees its new ``visible_to_roles`` in the platform's replies, and so
+  that it was narrowed, though not by what.
 
 - **Linking needs both rules.** The caller must own the application (``own_application_or_404``)
   and the document or meeting must be in the caller's role scope now. Either failure is the one
@@ -86,8 +130,10 @@ own ``scoped_documents`` and ``scoped_meetings`` for the caller's role, re-read 
   owner, about a document they linked themselves, and closing it would mean removing a locked
   record of what was sent. Benjamin accepted it as built (his ruling 5, in the repository root's
   ``docs/decisions/2026-12-01-C-14-snapshot-links.md``), and ``test_cr02_scope.py`` pins it.
-- **Nothing reaches a platform reply.** The links' reverse relations have no name, no platform
-  serializer reads them, and the platform's delete of a document or meeting answers as before.
+- **No platform reply gains an application field.** The links' reverse relations have no name, no
+  platform serializer reads them, and the platform's delete of a document or meeting answers as
+  before. What the platform's replies do show after a link is the narrowing itself: the target's
+  ``visible_to_roles``, and its absence from every surface of a role that lost it.
 
 **Locks, and the order they are taken in.** Every write here takes the application's row lock
 first, as S2-2's do. The link POSTs then lock the document's or meeting's row, through the scoped
@@ -100,6 +146,15 @@ finds it gone and answers the 404. Without the lock the insert would be
 written against a row deleted under it, and its foreign key, which Django declares ``DEFERRABLE
 INITIALLY DEFERRED``, would fail at commit: a 500. The unlink routes lock the link row and not the
 document or meeting.
+
+**The narrowing is written under that same row lock** (S2-3b): ``narrow_to_owner`` locks the row
+again (a no-op in the same transaction), reads the stored list, refuses a widening, updates the row
+unless it is narrowed already, and re-stamps the source's chunks with one UPDATE of
+``content_chunks`` either way, so a chunk row is locked only by a transaction that already holds
+its source's row. Every platform writer of chunks takes the source's row first as well:
+``delete_document`` and ``delete_meeting``, ``reprocess_document``, ``manage.py reindex``, FR-16's
+``_store`` and ``index_summary`` for the summary passages, and the visibility cascade itself, whose
+UPDATE of the source row waits for this lock before it touches a chunk.
 
 Why that order cannot deadlock, checked against the delete paths and FR-16's meeting writers:
 
@@ -118,12 +173,19 @@ Why that order cannot deadlock, checked against the delete paths and FR-16's mee
 3. **Two writes to one application take turns on its row**, and DELETE /api/applications/{id}
    cascades into the link tables under that row's lock: against a document's delete the two share
    at most one link row, the pair's own, and one shared row cannot make a cycle.
+4. **Chunk rows are taken only after their source's row**, by the narrowing as by every platform
+   writer above, so two transactions that both reach a source's chunks have already queued on its
+   row, and the first holds both until it commits. Two link POSTs for one target on two
+   applications take turns on the target's row, the second finding it narrowed already.
 
 The waits that remain are bounded: a link POST for a document a reprocess is re-embedding waits for
 the reprocess while it holds the application's lock, and the deferred foreign key would make the
 commit wait for it in any case.
 """
 
+from typing import NamedTuple
+
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import Http404
@@ -146,6 +208,14 @@ from apps.api.application_serializers import (
     MeetingLinkWriteSerializer,
     StatusChangeSerializer,
 )
+from apps.api.permissions import role_holds
+from apps.api.views import CanManageDocuments, CanManageMeetings
+from apps.applications.links import (
+    NarrowingRefusedError,
+    link_document,
+    link_meeting,
+    roles_losing_read_access,
+)
 from apps.applications.models import (
     JOB_AD_REQUIRED_CODE,
     Application,
@@ -163,7 +233,12 @@ from apps.core.constants import (
     MAXIMUM_STATUS_EVENTS_PER_APPLICATION,
     SNAPSHOT_DOCUMENT_KINDS,
 )
-from apps.retrieval.scoping import permission_scope, scoped_documents, scoped_meetings
+from apps.retrieval.scoping import (
+    UnscopedRequestError,
+    permission_scope,
+    scoped_documents,
+    scoped_meetings,
+)
 
 # Every 404 on these routes: get_object_or_404's own wording, restated as the platform restates it
 # for documents and meetings (``DOCUMENT_NOT_FOUND_MESSAGE``), so that an application that is not
@@ -340,6 +415,55 @@ def contact_reply(contact):
     return ContactSerializer(Contact.objects.prefetch_related("phone_numbers").get(pk=contact.pk)).data
 
 
+class CallerRole(NamedTuple):
+    role_id: object
+    role_name: str
+
+
+def caller_role(request) -> CallerRole:
+    """The caller's role, id and name together, read once from the users row (S2-3b).
+
+    The two link POSTs read it here, once, right after the application's lock, and use that one
+    value for everything that depends on the role: the scoped lookup of the document or meeting,
+    the narrowed list, and the permission decision. Neither ``permission_scope`` nor the permission
+    classes are asked again on those routes: each reads the role at its own moment, and the
+    permission classes read ``request.user.role_id`` as it was loaded at authentication, so a role
+    changed during the request could give the scope, the narrowing and the permission three
+    different answers. A row with no role raises ``UnscopedRequestError``, as ``permission_scope``
+    does: there is no fallback that would be right.
+    """
+    row = (
+        get_user_model().objects.filter(pk=request.user.pk)
+        .values_list("role_id", "role__role_name")
+        .first()
+    )
+    if row is None or not row[1]:
+        raise UnscopedRequestError("The requesting user no longer has a role.")
+    return CallerRole(*row)
+
+
+def require_permission_to_narrow(request, view, role, source, narrowed, permission_class):
+    """403 unless narrowing ``source`` to ``narrowed`` takes read access from no role, or ``role``
+    holds ``permission_class``'s code (C-15, S2-3b).
+
+    ``role`` is the caller's single role read (``caller_role``), and ``narrowed`` the list built
+    from it. ``permission_class`` is the platform's own ``CanManageDocuments`` or
+    ``CanManageMeetings``, the permission deleting the source needs. Whether the role holds it is
+    read from ``role_permissions`` for that role's id, with ``role_holds``, the function the
+    permission classes themselves call, and a refusal is the platform's deletes' own:
+    ``view.permission_denied`` with the class's message (D-73). Called after the source has been
+    resolved, and locked, through the same role's scope, so a source the caller cannot read is the
+    404 before this is asked. Which roles lose access is worked out from the platform's
+    effective-roles mapping for every role in the ``roles`` table (``apps/applications/links.py``),
+    from the source's ``visible_to_roles``, which the platform's document and meeting replies
+    already show the same caller: the 403 tells them nothing the 404 rule hides.
+    """
+    if not roles_losing_read_access(source.visible_to_roles, narrowed):
+        return
+    if not role_holds(role.role_id, permission_class.permission_name):
+        view.permission_denied(request, message=permission_class.message)
+
+
 def refused(message, code, http_status=status.HTTP_409_CONFLICT):
     """A refusal with a ``detail`` and a ``code``, nothing written."""
     return Response({"detail": message, "code": code}, status=http_status)
@@ -388,7 +512,7 @@ class ApplicationDetailView(ApplicationWriteView):
     saved. The edit is saved with ``update_fields`` that leave ``status`` out
     (``ApplicationEditSerializer``). DELETE removes the application with its contacts, their
     numbers, its status events and, since S2-3, its document and meeting links, a locked snapshot
-    included; the documents and meetings themselves stay.
+    included; the documents and meetings themselves stay, narrowed as linking left them (C-15).
     """
 
     def get(self, request, pk):
@@ -504,9 +628,10 @@ class ApplicationContactView(ApplicationWriteView):
 
 
 # --- CR-02, S2-3: the snapshot's links ----------------------------------------------------------
-# The module docstring has the owner rule against the role rule, the hidden link, and the lock
-# order. Each route answers in S2-2's order: 401, the CSRF 403, 429, the application's 404, the
-# cap's 409 (POST), then the body's 400, the document's or meeting's 404, and the link's own 409s.
+# The module docstring has the owner rule against the role rule, the narrowing, the hidden link, and
+# the lock order. Each route answers in S2-2's order: 401, the CSRF 403, 429, the application's 404,
+# the cap's 409 (POST), then the body's 400, the document's or meeting's 404, since S2-3b the
+# narrowing's 403 (POST), and the link's own 409s. Only a link that passes all of them narrows.
 
 
 class ApplicationDocumentsView(ApplicationWriteView):
@@ -514,31 +639,41 @@ class ApplicationDocumentsView(ApplicationWriteView):
 
     In one transaction, under the application's lock: the cap, counted over the links whose
     document the caller's role reads; the body; the document, read and locked through the caller's
-    scope, so an unknown id and one outside the scope are the one 404; a document linked already;
-    a snapshot kind already held. A hidden holder of that kind in a Draft is replaced (the module
-    docstring). 201 with the link as the detail lists it. Any status may link a document, so a
-    resume or cover letter left out can still be added after Applied (Benjamin's ruling 2).
+    scope, so an unknown id and one outside the scope are the one 404; the permission to narrow it,
+    when narrowing takes read access from any role (C-15); a document linked already; a snapshot
+    kind already held. A hidden holder of that kind in a Draft is replaced (the module docstring).
+    Then ``link_document`` narrows the document to the owner's role and writes the link. 201 with
+    the link as the detail lists it. Any status may link a document, so a resume or cover letter
+    left out can still be added after Applied (Benjamin's ruling 2).
     """
 
     def post(self, request, pk):
         with transaction.atomic():
             application = own_application_or_404(request, pk, lock=True)
-            documents = readable_documents(request)
+            # The caller's role, read once (caller_role): the scope, the narrowed list and the
+            # permission decision below all use this one value.
+            role = caller_role(request)
+            narrowed = [role.role_name]
+            documents = scoped_documents(role_name=role.role_name)
             if readable_document_links(application, documents).count() >= MAXIMUM_DOCUMENTS_PER_APPLICATION:
                 return limit_reached(TOO_MANY_DOCUMENTS_MESSAGE, TOO_MANY_DOCUMENTS_CODE)
             serializer = DocumentLinkWriteSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             # Locked through the scope, as lock_document_or_404 locks it (D-145): a delete that
             # holds the row is waited for, and the row is then read again, so a document deleted or
-            # narrowed meanwhile is the 404. Only the columns the reply shows.
+            # narrowed meanwhile is the 404. Only the columns the reply shows, and the list the
+            # narrowing is judged from.
             document = (
                 documents.select_for_update()
-                .only("id", "title", "file_type", "status")
+                .only("id", "title", "file_type", "status", "visible_to_roles")
                 .filter(pk=serializer.validated_data["document"])
                 .first()
             )
             if document is None:
                 raise Http404(APPLICATION_NOT_FOUND_MESSAGE)
+            # C-15: the permission deleting the document needs, if narrowing it takes read access
+            # from any role. After the scope's 404, as the platform's delete orders them (D-73).
+            require_permission_to_narrow(request, self, role, document, narrowed, CanManageDocuments)
             links = ApplicationDocument.objects.filter(application=application)
             if links.filter(document=document).exists():
                 return refused(DOCUMENT_ALREADY_LINKED_MESSAGE, DOCUMENT_ALREADY_LINKED_CODE)
@@ -554,13 +689,20 @@ class ApplicationDocumentsView(ApplicationWriteView):
                     # A holder the caller cannot read, in a Draft, where ruling 2 lets the owner
                     # remove it: replaced, so the reply is the one for an application that held none.
                     holder.delete()
-            link = ApplicationDocument.objects.create(application=application, document=document, kind=kind)
+            # Every refusal is behind us, so nothing refused has narrowed anything. Narrow and link
+            # in one transaction (apps/applications/links.py), under the row lock taken above. A
+            # narrowing links.py refuses (one that would widen) is the scope's own 404, raised
+            # inside this transaction, so it rolls back a hidden holder's removal above as well.
+            try:
+                link = link_document(application, document, kind, narrowed)
+            except NarrowingRefusedError:
+                raise Http404(APPLICATION_NOT_FOUND_MESSAGE) from None
             return Response(LinkedDocumentSerializer(link).data, status=status.HTTP_201_CREATED)
 
 
 class ApplicationDocumentView(ApplicationWriteView):
     """``DELETE /api/applications/{id}/documents/{document_id}``: unlink a document. The document
-    itself is not touched.
+    itself is not touched: it stays narrowed to the owner's role, as linking left it (C-15).
 
     The link is read, and locked, only if its document is in the caller's scope: a link to a
     document the caller cannot read is the same 404 as one that does not exist, and stays (the
@@ -589,15 +731,19 @@ class ApplicationMeetingsView(ApplicationWriteView):
     """``POST /api/applications/{id}/meetings``: link a meeting, ``{"meeting": id}``.
 
     ``ApplicationDocumentsView`` without kinds: the cap over the readable links, the body, the
-    meeting read and locked through the caller's scope (one 404 for unknown and out of scope), a
-    meeting linked already. 201 with the link as the detail lists it. Creating a meeting on an
-    application is S6-4's; this links one that exists.
+    meeting read and locked through the caller's scope (one 404 for unknown and out of scope), the
+    permission to narrow it (``manage_meetings``, when narrowing takes access from a role), a
+    meeting linked already; then ``link_meeting`` narrows it to the owner's role, its summary
+    passages with it, and writes the link. 201 with the link as the detail lists it. Creating a
+    meeting on an application is S6-4's; this links one that exists.
     """
 
     def post(self, request, pk):
         with transaction.atomic():
             application = own_application_or_404(request, pk, lock=True)
-            meetings = readable_meetings(request)
+            role = caller_role(request)  # read once, as the document link reads it
+            narrowed = [role.role_name]
+            meetings = scoped_meetings(role_name=role.role_name)
             if readable_meeting_links(application, meetings).count() >= MAXIMUM_MEETINGS_PER_APPLICATION:
                 return limit_reached(TOO_MANY_MEETINGS_MESSAGE, TOO_MANY_MEETINGS_CODE)
             serializer = MeetingLinkWriteSerializer(data=request.data)
@@ -606,22 +752,26 @@ class ApplicationMeetingsView(ApplicationWriteView):
             # transcript, which the reply does not carry.
             meeting = (
                 meetings.select_for_update()
-                .only("id", "title", "meeting_date")
+                .only("id", "title", "meeting_date", "visible_to_roles")
                 .filter(pk=serializer.validated_data["meeting"])
                 .first()
             )
             if meeting is None:
                 raise Http404(APPLICATION_NOT_FOUND_MESSAGE)
+            require_permission_to_narrow(request, self, role, meeting, narrowed, CanManageMeetings)
             if ApplicationMeeting.objects.filter(application=application, meeting=meeting).exists():
                 return refused(MEETING_ALREADY_LINKED_MESSAGE, MEETING_ALREADY_LINKED_CODE)
-            link = ApplicationMeeting.objects.create(application=application, meeting=meeting)
+            try:
+                link = link_meeting(application, meeting, narrowed)
+            except NarrowingRefusedError:
+                raise Http404(APPLICATION_NOT_FOUND_MESSAGE) from None
             return Response(LinkedMeetingSerializer(link).data, status=status.HTTP_201_CREATED)
 
 
 class ApplicationMeetingView(ApplicationWriteView):
     """``DELETE /api/applications/{id}/meetings/{meeting_id}``: unlink a meeting, at any status.
-    The meeting itself is not touched. A link to a meeting the caller cannot read is the 404, as
-    for a document. 204."""
+    The meeting itself is not touched, and stays narrowed as linking left it. A link to a meeting
+    the caller cannot read is the 404, as for a document. 204."""
 
     def delete(self, request, pk, meeting_id):
         with transaction.atomic():

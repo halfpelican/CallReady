@@ -99,16 +99,21 @@ def make_meeting(*, title="Synthetic phone screen with Example Logistics", visib
     )
 
 
-def link_document(application, document, kind) -> ApplicationDocument:
+def link_document_without_narrowing(application, document, kind) -> ApplicationDocument:
+    """A link set down directly, **without** the narrowing a route's link does (C-15,
+    ``apps/applications/links.py``): the document keeps its visibility. For setting up a state; a
+    test of the narrowing links through the route or ``links.link_document``."""
     return ApplicationDocument.objects.create(application=application, document=document, kind=kind)
 
 
-def link_meeting(application, meeting) -> ApplicationMeeting:
+def link_meeting_without_narrowing(application, meeting) -> ApplicationMeeting:
+    """``link_document_without_narrowing``'s twin for a meeting, likewise without the narrowing."""
     return ApplicationMeeting.objects.create(application=application, meeting=meeting)
 
 
 def link_job_ad(application, **fields) -> ApplicationDocument:
     """Give ``application`` what CR-02 requires before it may be marked Applied: a job ad its owner
     reads, with text, linked as kind ``job_ad`` (Benjamin's ruling 1 for S2-3). The legitimate way
-    for a test to reach Applied: link this, then change the status."""
-    return link_document(application, make_document(application.owner, **fields), APPLICATION_DOCUMENT_JOB_AD)
+    for a test to reach Applied: link this, then change the status. Set down directly, so the ad
+    keeps the visibility it was made with (``link_document_without_narrowing``)."""
+    return link_document_without_narrowing(application, make_document(application.owner, **fields), APPLICATION_DOCUMENT_JOB_AD)

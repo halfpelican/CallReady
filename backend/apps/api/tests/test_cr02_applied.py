@@ -21,7 +21,7 @@ from apps.applications.models import Application, StatusEvent
 from apps.applications.tests.builders import (
     EMPLOYER,
     ROLE_TITLE,
-    link_document,
+    link_document_without_narrowing,
     link_job_ad,
     make_application,
     make_document,
@@ -76,7 +76,7 @@ def test_applied_without_the_job_ad_text_is_409_and_nothing_is_written(session_c
     elif setup == "the ad's text is blank":
         link_job_ad(application, text="   \n  ")
     elif setup == "the document is linked as another kind":
-        link_document(application, make_document(user), APPLICATION_DOCUMENT_OTHER)
+        link_document_without_narrowing(application, make_document(user), APPLICATION_DOCUMENT_OTHER)
     before = snapshot()
 
     response = mark_applied(session_client.client, application)

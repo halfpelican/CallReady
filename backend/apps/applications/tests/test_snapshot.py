@@ -22,9 +22,9 @@ from apps.applications.models import (
 )
 from apps.applications.tests.builders import (
     JOB_AD_TEXT,
-    link_document,
+    link_document_without_narrowing,
     link_job_ad,
-    link_meeting,
+    link_meeting_without_narrowing,
     make_application,
     make_document,
     make_meeting,
@@ -110,35 +110,35 @@ def test_neither_document_nor_meeting_gains_a_relation_to_applications():
 def test_a_document_links_one_application_once_whatever_the_kind(employee):
     application = make_application(employee)
     document = make_document(employee)
-    link_document(application, document, APPLICATION_DOCUMENT_OTHER)
+    link_document_without_narrowing(application, document, APPLICATION_DOCUMENT_OTHER)
     with pytest.raises(IntegrityError), transaction.atomic():
-        link_document(application, document, APPLICATION_DOCUMENT_RESUME)
+        link_document_without_narrowing(application, document, APPLICATION_DOCUMENT_RESUME)
     assert application.document_links.count() == 1
 
 
 @pytest.mark.parametrize("kind", constants.SNAPSHOT_DOCUMENT_KINDS)
 def test_one_link_of_each_snapshot_kind_per_application(employee, kind):
     application = make_application(employee)
-    link_document(application, make_document(employee, title="Synthetic first"), kind)
+    link_document_without_narrowing(application, make_document(employee, title="Synthetic first"), kind)
     with pytest.raises(IntegrityError), transaction.atomic():
-        link_document(application, make_document(employee, title="Synthetic second"), kind)
+        link_document_without_narrowing(application, make_document(employee, title="Synthetic second"), kind)
     assert application.document_links.filter(kind=kind).count() == 1
 
 
 def test_any_number_of_other_and_one_of_each_snapshot_kind_together(employee):
     application = make_application(employee)
     for kind in constants.SNAPSHOT_DOCUMENT_KINDS:
-        link_document(application, make_document(employee, title=f"Synthetic {kind}"), kind)
+        link_document_without_narrowing(application, make_document(employee, title=f"Synthetic {kind}"), kind)
     for number in range(3):
-        link_document(application, make_document(employee, title=f"Synthetic other {number}"),
+        link_document_without_narrowing(application, make_document(employee, title=f"Synthetic other {number}"),
                       APPLICATION_DOCUMENT_OTHER)
     assert application.document_links.count() == 6
 
 
 def test_another_application_may_link_the_same_document_with_the_same_kind(employee, administrator):
     document = make_document(employee)
-    link_document(make_application(employee), document, APPLICATION_DOCUMENT_JOB_AD)
-    link_document(make_application(administrator), document, APPLICATION_DOCUMENT_JOB_AD)
+    link_document_without_narrowing(make_application(employee), document, APPLICATION_DOCUMENT_JOB_AD)
+    link_document_without_narrowing(make_application(administrator), document, APPLICATION_DOCUMENT_JOB_AD)
     assert ApplicationDocument.objects.filter(document=document).count() == 2
 
 
@@ -147,10 +147,10 @@ def test_a_meeting_may_link_several_applications_but_one_application_once(employ
     them of the first's."""
     meeting = make_meeting()
     first = make_application(employee)
-    link_meeting(first, meeting)
-    link_meeting(make_application(administrator), meeting)
+    link_meeting_without_narrowing(first, meeting)
+    link_meeting_without_narrowing(make_application(administrator), meeting)
     with pytest.raises(IntegrityError), transaction.atomic():
-        link_meeting(first, meeting)
+        link_meeting_without_narrowing(first, meeting)
     assert ApplicationMeeting.objects.filter(meeting=meeting).count() == 2
 
 
@@ -167,8 +167,8 @@ def applied_with(employee):
 def test_the_platforms_document_deletion_removes_its_links_and_the_status_stays(employee):
     application, ad = applied_with(employee)
     other_application = make_application(employee, employer="Sample Freight Co")
-    link_document(other_application, ad, APPLICATION_DOCUMENT_OTHER)
-    kept = link_document(application, make_document(employee, title="Synthetic resume"),
+    link_document_without_narrowing(other_application, ad, APPLICATION_DOCUMENT_OTHER)
+    kept = link_document_without_narrowing(application, make_document(employee, title="Synthetic resume"),
                          APPLICATION_DOCUMENT_RESUME)
 
     delete_document(ad)
@@ -182,7 +182,7 @@ def test_the_platforms_document_deletion_removes_its_links_and_the_status_stays(
 def test_a_plain_document_delete_removes_its_links_too(employee):
     application = make_application(employee)
     document = make_document(employee)
-    link_document(application, document, APPLICATION_DOCUMENT_OTHER)
+    link_document_without_narrowing(application, document, APPLICATION_DOCUMENT_OTHER)
     document.delete()
     assert not application.document_links.exists()
 
@@ -190,8 +190,8 @@ def test_a_plain_document_delete_removes_its_links_too(employee):
 def test_the_platforms_meeting_deletion_removes_its_links_and_the_status_stays(employee, administrator):
     application, _ad = applied_with(employee)
     meeting = make_meeting()
-    link_meeting(application, meeting)
-    link_meeting(make_application(administrator), meeting)
+    link_meeting_without_narrowing(application, meeting)
+    link_meeting_without_narrowing(make_application(administrator), meeting)
 
     delete_meeting(meeting)
 
@@ -203,8 +203,8 @@ def test_deleting_an_application_removes_its_links_and_leaves_the_documents_and_
     application = make_application(employee)
     document = make_document(employee)
     meeting = make_meeting()
-    link_document(application, document, APPLICATION_DOCUMENT_JOB_AD)
-    link_meeting(application, meeting)
+    link_document_without_narrowing(application, document, APPLICATION_DOCUMENT_JOB_AD)
+    link_meeting_without_narrowing(application, meeting)
 
     application.delete()
 
@@ -257,7 +257,7 @@ def test_a_job_ad_without_text_does_not_count(employee, ad):
                                   APPLICATION_DOCUMENT_OTHER])
 def test_a_document_with_text_linked_as_another_kind_is_not_the_job_ad(employee, kind):
     application = make_application(employee)
-    link_document(application, make_document(employee), kind)
+    link_document_without_narrowing(application, make_document(employee), kind)
     assert application.has_job_ad_text() is False
 
 
