@@ -6,6 +6,11 @@ the contact routes test_cr01_contacts.py's, and the owner rule on every route
 test_cr01_owner_isolation.py's. Every test that sends a request runs from an Employee session and
 from an Administrator session (``session_client``), so the dual-role matrix sees each route and
 method from both (CLAUDE.md section 8).
+
+Since CR-02 (S2-3) the detail also carries ``documents`` and ``meetings`` (test_cr02_links.py), an
+application cannot be created as Applied, and reaching Applied needs a linked job ad with text, so
+the tests here that reach Applied link one first (``link_job_ad``), and the create that names a
+status names Contacted (test_cr02_applied.py has the refusals).
 """
 
 import datetime
@@ -43,12 +48,14 @@ from apps.applications.models import Application, Contact, PhoneNumber, StatusEv
 from apps.applications.tests.builders import (
     EMPLOYER,
     ROLE_TITLE,
+    link_job_ad,
     make_application,
     make_contact,
     make_phone_number,
 )
 from apps.core.constants import (
     APPLICATION_APPLIED,
+    APPLICATION_CONTACTED,
     APPLICATION_DRAFT,
     APPLICATION_INTERVIEW,
     APPLICATION_NEXT_STEP_MAX_LENGTH,
@@ -59,7 +66,7 @@ from apps.core.constants import (
 
 pytestmark = pytest.mark.django_db
 
-DETAIL_FIELDS = set(APPLICATION_FIELDS) | {"contacts", "status_events"}
+DETAIL_FIELDS = set(APPLICATION_FIELDS) | {"contacts", "status_events", "documents", "meetings"}
 
 
 # --- Signed out ------------------------------------------------------------------------------
@@ -128,6 +135,7 @@ def test_creating_an_application_makes_the_caller_its_owner_and_writes_its_first
     assert set(body) == DETAIL_FIELDS
     assert (body["role_title"], body["employer"], body["status"]) == (ROLE_TITLE, EMPLOYER, APPLICATION_DRAFT)
     assert body["contacts"] == []
+    assert (body["documents"], body["meetings"]) == ([], [])
     assert [(event["sequence"], event["from_status"], event["to_status"]) for event in body["status_events"]] == [
         (1, "", APPLICATION_DRAFT)
     ]
@@ -143,7 +151,8 @@ def test_an_application_may_be_created_with_a_status_and_every_field(session_cli
         "role_type": "Graduate",
         "source": "LinkedIn",
         "source_url": "https://jobs.example.com/listing/12345?ref=demo",
-        "status": APPLICATION_APPLIED,
+        # Not Applied, which a new application cannot be since S2-3 (test_cr02_applied.py).
+        "status": APPLICATION_CONTACTED,
         "applied_on": "2026-11-20",
         "closes_on": "2026-12-15",
         "next_step": "Wait for the phone screen.",
@@ -156,7 +165,7 @@ def test_an_application_may_be_created_with_a_status_and_every_field(session_cli
     body = response.json()
     for name, value in fields.items():
         assert body[name] == value, name
-    assert body["status_events"][0]["to_status"] == APPLICATION_APPLIED
+    assert body["status_events"][0]["to_status"] == APPLICATION_CONTACTED
 
 
 def test_an_owner_in_the_body_is_never_read(session_client, employee, administrator):
@@ -364,6 +373,7 @@ def test_the_detail_carries_contacts_numbers_and_the_history_by_sequence(session
     recruiter = make_contact(application, name="Pat Placeholder")
     make_phone_number(recruiter, "0491 570 156", label="mobile")
     make_phone_number(recruiter, "(02) 5550 3170", label="switchboard")
+    link_job_ad(application)
     application.change_status(APPLICATION_APPLIED, changed_by=user)
     application.change_status(APPLICATION_INTERVIEW, changed_by=user)
     # One instant for every event: the history must still read in the order it was made.
@@ -403,6 +413,7 @@ def test_an_unknown_id_is_404(session_client):
 def test_an_edit_changes_the_fields_sent_and_writes_no_event(session_client):
     user = session_client.user
     application = make_application(user, notes="First note.", role_type="Internship")
+    link_job_ad(application)
     application.change_status(APPLICATION_APPLIED, changed_by=user)
 
     response = session_client.client.patch(
@@ -483,6 +494,7 @@ def test_an_edit_saved_from_a_stale_copy_does_not_write_its_old_status_back(sess
     Applied (the models module docstring's first bypass), and the test shows that too."""
     user = session_client.user
     application = make_application(user)
+    link_job_ad(application)
     stale = Application.objects.get(pk=application.pk)
     application.change_status(APPLICATION_APPLIED, changed_by=user)
     assert stale.status == APPLICATION_DRAFT
@@ -500,6 +512,7 @@ def test_an_edit_saved_from_a_stale_copy_does_not_write_its_old_status_back(sess
 def test_an_edit_through_the_route_leaves_a_changed_status_alone(session_client):
     user = session_client.user
     application = make_application(user)
+    link_job_ad(application)
     assert session_client.client.post(status_url(application.pk), {"status": APPLICATION_APPLIED},
                                       format="json").status_code == 200
     response = session_client.client.patch(detail_url(application.pk), {"notes": "Edited."}, format="json")
@@ -515,6 +528,7 @@ def test_deleting_an_application_removes_its_contacts_numbers_and_events(session
     application = make_application(user)
     contact = make_contact(application)
     make_phone_number(contact)
+    link_job_ad(application)
     application.change_status(APPLICATION_APPLIED, changed_by=user)
     kept = make_application(user, employer="Sample Freight Co")
 
@@ -578,6 +592,7 @@ def test_a_valid_write_past_the_limit_writes_nothing(session_client):
     client = session_client.client
     application = make_application(session_client.user)
     contact = make_contact(application)
+    link_job_ad(application)  # so that the status change below is a valid write (S2-3)
     spend_the_budget(client, application)
     before = snapshot()
 

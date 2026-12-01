@@ -2473,11 +2473,11 @@ application take turns. `POST /api/applications` names no application, so it has
 | Method | Path | Auth | Success | Failures |
 |---|---|---|---|---|
 | GET | `/api/applications` | session, both roles, owner only | `200 [application object, ...]`, the caller's own, newest first by `created_at`, then by `application_id` for two created in one instant. No contacts or history. Not paginated: `MAXIMUM_APPLICATIONS_PER_OWNER` bounds it | `401` |
-| POST | `/api/applications` | session, both roles | `201` the application detail. Body: any of the editable fields (below); `role_title` and `employer` are required, and `status` may be given, `"Draft"` when it is not. The caller is the owner: an `owner` or `owner_id` in the body is ignored, as is any other key that is not a field. Writes the first status event, `sequence` 1, from `""` to the status created with, by the caller | `409 {"detail": "You already have 2000 applications, the most one account can hold. Delete one to add another.", "code": "too_many_applications"}` when the caller already holds `MAXIMUM_APPLICATIONS_PER_OWNER` (2,000), before the body is read; `400` in DRF's shape, keyed on the field: a missing or blank `role_title` or `employer`, a text field over its length (255 characters; `notes` 10,000; `next_step` 1,000), `null` for a text field, a `status` or `source` outside its list (exact spelling; the message is `"Not one of the allowed values."`, which repeats nothing), a `source_url` that is not an `http`, `https`, `ftp` or `ftps` address or is over 2,048 characters, a date not written `YYYY-MM-DD`, a NUL or a lone surrogate in any text; `400 {"non_field_errors": ["Invalid data. Expected a dictionary, but got list."]}` for a body that is not an object; `401`; `429` past the `applications` rate. Nothing is written for any of them |
-| GET | `/api/applications/{id}` | session, owner only | `200` the application detail: the application with its `contacts`, each with its `phone_numbers`, and its `status_events` in `sequence` order | `401`; `404` |
+| POST | `/api/applications` | session, both roles | `201` the application detail, its `documents` and `meetings` empty. Body: any of the editable fields (below); `role_title` and `employer` are required, and `status` may be given, `"Draft"` when it is not, and never `"Applied"` (S2-3, below). The caller is the owner: an `owner` or `owner_id` in the body is ignored, as is any other key that is not a field. Writes the first status event, `sequence` 1, from `""` to the status created with, by the caller | `409 {"detail": "You already have 2000 applications, the most one account can hold. Delete one to add another.", "code": "too_many_applications"}` when the caller already holds `MAXIMUM_APPLICATIONS_PER_OWNER` (2,000), before the body is read; `400` in DRF's shape, keyed on the field: a missing or blank `role_title` or `employer`, a text field over its length (255 characters; `notes` 10,000; `next_step` 1,000), `null` for a text field, a `status` or `source` outside its list (exact spelling; the message is `"Not one of the allowed values."`, which repeats nothing), a `source_url` that is not an `http`, `https`, `ftp` or `ftps` address or is over 2,048 characters, a date not written `YYYY-MM-DD`, a NUL or a lone surrogate in any text; `400 {"non_field_errors": ["Invalid data. Expected a dictionary, but got list."]}` for a body that is not an object; then, since S2-3, `400 {"detail": "An application cannot be created as Applied, because it links no job ad yet. Create it with another status, link the job ad, then mark it Applied. Nothing was saved.", "code": "job_ad_required"}` for a valid body whose `status` is `"Applied"`; `401`; `429` past the `applications` rate. Nothing is written for any of them |
+| GET | `/api/applications/{id}` | session, owner only | `200` the application detail: the application with its `contacts`, each with its `phone_numbers`, its `status_events` in `sequence` order and, since S2-3, the `documents` and `meetings` linked to it that the caller's role reads (below) | `401`; `404` |
 | PATCH | `/api/applications/{id}` | session, owner only | `200` the application detail. Body: any of the editable fields; one left out is unchanged. `""` clears an optional text field and `null` an optional date; `null` for a text field is a `400`. Writes no status event; the status is never written by an edit | `400 {"detail": "The status is not changed by an edit. Send it to POST /api/applications/{id}/status, which records the change. Nothing was saved.", "code": "use_status_route"}` for a body holding a `status` key, whatever its value, the stored status included; `400 {"non_field_errors": ["Send at least one field to change."]}` for a body naming no editable field; `400` keyed on the field, as `POST`; `401`; `404`; `429`. Nothing is saved for any of them |
-| DELETE | `/api/applications/{id}` | session, owner only | `204`, no body. The application goes with its contacts, their numbers and its status events | `401`; `404`; `429` |
-| POST | `/api/applications/{id}/status` | session, owner only | `200` the application detail. Body `{"status": "Applied"}`. Through `Application.change_status()` only: the status and one status event are written in one transaction, the event from the stored status to the new one, by the caller, numbered one past the application's last. The status already stored is the same `200` and writes nothing, neither an event nor `updated_at` | `409 {"detail": "This application's status history already has 200 entries, the most one application can hold, so its status cannot be changed again. Nothing was changed.", "code": "too_many_status_changes"}` when the application already holds `MAXIMUM_STATUS_EVENTS_PER_APPLICATION` (200) status events, the first one written on create included, counted under its row lock after the `404` and before the body is read, so a full application answers it for every body, the status already stored included, and an invalid one; `400 {"status": [...]}` missing, null, blank or not one of the eight, exact spelling, `"Not one of the allowed values."` for a value outside the list; `401`; `404`; `429`. Nothing is written for any of them |
+| DELETE | `/api/applications/{id}` | session, owner only | `204`, no body. The application goes with its contacts, their numbers, its status events and, since S2-3, its links to documents and meetings; the documents and meetings themselves stay | `401`; `404`; `429` |
+| POST | `/api/applications/{id}/status` | session, owner only | `200` the application detail. Body `{"status": "Applied"}`. Through `Application.change_status()` only: the status and one status event are written in one transaction, the event from the stored status to the new one, by the caller, numbered one past the application's last. The status already stored is the same `200` and writes nothing, neither an event nor `updated_at`, `"Applied"` included | `409 {"detail": "This application's status history already has 200 entries, the most one application can hold, so its status cannot be changed again. Nothing was changed.", "code": "too_many_status_changes"}` when the application already holds `MAXIMUM_STATUS_EVENTS_PER_APPLICATION` (200) status events, the first one written on create included, counted under its row lock after the `404` and before the body is read, so a full application answers it for every body, the status already stored included, and an invalid one; `400 {"status": [...]}` missing, null, blank or not one of the eight, exact spelling, `"Not one of the allowed values."` for a value outside the list; then, since S2-3, `409 {"detail": "Applied needs the job ad's text. Link the job ad as a document of kind job_ad, once its text has been extracted, then mark the application Applied. Nothing was changed.", "code": "job_ad_required"}` for `"Applied"` from any other status unless the application links a job ad with text that the caller's role reads (below); `401`; `404`; `429`. Nothing is written for any of them |
 | POST | `/api/applications/{id}/contacts` | session, owner only | `201` the contact object. Body: any of `name`, `organisation`, `role`, `email` and `phone_numbers`, a list of `{"number": "...", "label": "..."}` with `number` required. The contact and its numbers are written in one transaction, on the application in the path: an `application` or `application_id` in the body is ignored, and so are an entry's `e164` and `contact`. A missing, blank, whitespace-only or `null` `name` is stored as `"Hiring Panel"` | `409 {"detail": "This application already has 50 contacts, the most one application can hold. Delete one to add another.", "code": "too_many_contacts"}` when the application already holds `MAXIMUM_CONTACTS_PER_APPLICATION` (50), counted under its row lock; `400` keyed on the field: `name`, `organisation`, `role` or a `label` over 255 characters, an `email` that is not an address or is over 254, a NUL or a lone surrogate in any text; `phone_numbers` in one of three shapes: `400 {"phone_numbers": ["This field may not be null."]}` for `null`, `400 {"phone_numbers": {"non_field_errors": ["Expected a list of items but got type \"str\"."]}}` for a value that is not a list (the type named is the one sent) and `400 {"phone_numbers": {"non_field_errors": ["Ensure this field has no more than 10 elements."]}}` for more than 10 entries (`MAXIMUM_PHONE_NUMBERS_PER_CONTACT`), and `400 {"phone_numbers": {"1": {"number": [message]}}}` for an entry refused: without a `number` (`"This field is required."`), or a number refused, below, keyed on its place in the list, counted from 0, and holding only the entries refused, as DRF 3.18 keys a list's item errors; `401`; `404`; `429`. Nothing is written for any of them |
 | PATCH | `/api/applications/{id}/contacts/{contact_id}` | session, owner only | `200` the contact object. Body: any of the same fields. **`phone_numbers` replaces the contact's numbers** with the list sent, `[]` removing them all, in the same transaction as the rest of the edit; leaving the key out leaves the numbers alone. Every entry needs its `number`, in a `PATCH` as in a `POST`. A blank or `null` `name` is stored as `"Hiring Panel"` | `400` as `POST`, with the same three shapes for `phone_numbers`, including `{"phone_numbers": {"0": {"number": ["This field is required."]}}}` for an entry without a `number`; `400 {"non_field_errors": ["Send at least one field to change."]}` for a body naming no field; `401`; `404` the application, or a `contact_id` not on it; `429`. Nothing is saved for any of them: the whole body is validated before anything is written, so a refused number leaves the old numbers and every other field as they were |
 | DELETE | `/api/applications/{id}/contacts/{contact_id}` | session, owner only | `204`, no body. The contact goes with its numbers; the application and its other contacts stay | `401`; `404` as `PATCH`; `429` |
@@ -2531,7 +2531,8 @@ short, is a possible Australian number and is stored as `"+61491570"`, as the ph
 number on the phone's fiction-number allow-list is valid.
 
 **The application object** (the list's items), and **the application detail** (every other route
-that returns an application), which adds the last two keys:
+that returns an application), which adds the last four keys; `documents` and `meetings` are
+S2-3's, and the next section describes them:
 
 ```json
 {"application_id": "uuid",
@@ -2553,7 +2554,9 @@ that returns an application), which adds the last two keys:
  "status_events": [{"status_event_id": "uuid", "sequence": 1, "from_status": "",
                     "to_status": "Draft", "changed_at": "2026-11-20T09:15:00+11:00"},
                    {"status_event_id": "uuid", "sequence": 2, "from_status": "Draft",
-                    "to_status": "Applied", "changed_at": "2026-11-20T09:20:41+11:00"}]}
+                    "to_status": "Applied", "changed_at": "2026-11-20T09:20:41+11:00"}],
+ "documents": [linked document object, ...],
+ "meetings": [linked meeting object, ...]}
 ```
 
 - **The editable fields** are every key from `role_title` to `notes` except `status`. `status` is
@@ -2606,6 +2609,118 @@ nothing written, as on every JSON route of this contract.
 **Nothing is logged** by these routes: no phone number, name or note reaches a log. Django's request
 log records a `4xx` or `5xx` with its method and path, which carry only ids.
 
-**Out of scope here:** the rule that `"Applied"` needs the job ad's text, setting `applied_on`
-automatically, and linking documents or meetings to an application (S2-3); device tokens (S2-4);
-the phone's sync (S2-5).
+**Out of scope here:** setting `applied_on` automatically; device tokens (S2-4); the phone's sync
+(S2-5). The rule that `"Applied"` needs the job ad's text, and linking documents and meetings to an
+application, are S2-3's, in the next section.
+
+## CallReady — CR-02 snapshot (S2-3, C-05, C-13)
+
+CR-02 in the repository root's `docs/SPEC.md`: "Documents and Meetings can be linked to an
+Application. Marking an application Applied requires the job ad text and records which resume and
+cover letter were sent." Benjamin's four rulings of 1 December 2026 settle it, with a fifth on the one exception named
+below: **(1)** the job ad is
+a linked document of kind `job_ad`, not a field on the application, and "has the job ad text" means
+that document has stored extracted text that is not blank; **(2)** a link of kind `job_ad`, `resume`
+or `cover_letter` is removed only while the application is a Draft, a missing one can be added at
+any status, and an `other` link or a meeting link is removed at any status; **(3)** deleting a
+document or meeting through the platform's routes removes its links, the application keeps its
+status, and that reply says nothing about applications; **(4)** only `"Applied"` needs the ad. The
+tables are `docs/schema-v1.md` §1's `ApplicationDocuments` and `ApplicationMeetings`. The views and
+serializers are the CR-01 section's modules.
+
+**Two access rules, and a link is neither.** The application is owner only, as in the CR-01
+section. A document or a meeting stays scoped by role (invariants 1 and 3), read here only through
+the platform's `scoped_documents` and `scoped_meetings` for the caller's role, re-read on every
+request (D-53). A link neither widens nor narrows who can read a document or meeting:
+
+- **Linking needs both.** The caller owns the application, and the document or meeting is in the
+  caller's role scope now. **Either failure is one `404` with one body**,
+  `{"detail": "No Application matches the given query."}`, the body an application id naming
+  nothing gets: an unknown document or meeting id, one outside the caller's scope, someone else's
+  application and an unknown application are the same reply, byte for byte.
+- **A link whose document or meeting the caller's role cannot read is, to that caller, not there.**
+  It is left out of the detail, with no stub and no count; it is not counted against the caps; it
+  does not satisfy the rule for `"Applied"`; and removing it is the same `404` as removing a link
+  that does not exist, and leaves it in place. A `204` there would say the document or meeting
+  still exists, since deleting one deletes its links.
+- **One exception, named.** A hidden link of `job_ad`, `resume` or `cover_letter` still holds its
+  kind's one place. In a Draft, linking another document of that kind replaces the hidden link, and
+  the reply is the one an application that held none gets. Outside Draft the hidden link is
+  locked (ruling 2), and the second link is the same `409 <kind>_already_linked` a visible holder
+  gets, while the detail shows none: the owner learns that a link of that kind they can no longer
+  read is still there. Benjamin accepted this as built (his ruling 5, in
+  `docs/decisions/2026-12-01-C-14-snapshot-links.md` at the repository root).
+- **No platform reply changes.** `GET /api/documents/{id}`, `GET /api/meetings/{id}` and every other
+  document or meeting reply carry no application field and say nothing about links, and no other
+  user's request can learn that an application links a document.
+
+**The order on every write** is the CR-01 section's: the `401`, the CSRF `403`, the `applications`
+rate's `429`, the application's `404`, a cap's `409` (the two `POST`s, counted under the
+application's row lock before the body is read), the body's `400`s, then the document's or meeting's
+`404`, then the link's own `409`s.
+
+| Method | Path | Auth | Success | Failures |
+|---|---|---|---|---|
+| POST | `/api/applications/{id}/documents` | session, both roles, owner only; the document in the caller's role scope | `201` the linked document object (below), as the detail lists it. Body `{"document": "uuid", "kind": "job_ad"}`, both required; `kind` is one of `"job_ad"`, `"resume"`, `"cover_letter"` and `"other"`, exact spelling. Any other key is ignored. Any status may link a document, so a resume or cover letter left out can be added after `"Applied"`. In a Draft, when `kind` is `job_ad`, `resume` or `cover_letter` and the application already holds a link of that same kind whose document the caller cannot read, that one link is replaced by this one; no link of another kind is touched | `409 {"detail": "This application already links 50 documents, the most one application can hold. Remove one to link another.", "code": "too_many_documents"}` when the application already links `MAXIMUM_DOCUMENTS_PER_APPLICATION` (50) documents the caller reads, before the body is read; `400` keyed on the field: `document` missing, `null`, not text, or not an id (`"Not a valid id."`, which repeats nothing; a JSON number or `true` is refused, though DRF's own field would read either as an id), `kind` missing or not one of the four (`"Not one of the allowed values."`); `400 {"non_field_errors": [...]}` for a body that is not an object; `404` the document unknown or outside the caller's scope; `409 {"detail": "This document is already linked to this application. Nothing was changed.", "code": "document_already_linked"}`, whatever `kind` is sent; `409 {"detail": "This application already links a document of kind job_ad, and holds one at most. Remove that link first; outside Draft it cannot be removed. Nothing was changed.", "code": "job_ad_already_linked"}`, and the same with `resume_already_linked` or `cover_letter_already_linked`, the message naming the kind, for a second link of a snapshot kind; `401`; `404` the application; `429`. Nothing is written for any of them |
+| DELETE | `/api/applications/{id}/documents/{document_id}` | session, owner only | `204`, no body. The link goes; the document stays | `404` no link to that document on this application, or one to a document the caller cannot read, which stays; `409 {"detail": "This link records what was sent with the application, and is removed only while the application is a Draft. Nothing was changed.", "code": "snapshot_locked"}` for a `job_ad`, `resume` or `cover_letter` link while the status is anything but `"Draft"`; `401`; `404` the application; `429`. Nothing is written for any of them |
+| POST | `/api/applications/{id}/meetings` | session, both roles, owner only; the meeting in the caller's role scope | `201` the linked meeting object (below). Body `{"meeting": "uuid"}`, required. Any status. A meeting may be linked to any number of applications, each owner's own | `409 {"detail": "This application already links 100 meetings, the most one application can hold. Remove one to link another.", "code": "too_many_meetings"}` at `MAXIMUM_MEETINGS_PER_APPLICATION` (100) meetings the caller reads, before the body is read; `400 {"meeting": [...]}` missing, `null`, not text or not an id; `400 {"non_field_errors": [...]}` for a body that is not an object; `404` the meeting unknown or outside the caller's scope; `409 {"detail": "This meeting is already linked to this application. Nothing was changed.", "code": "meeting_already_linked"}`; `401`; `404` the application; `429`. Nothing is written for any of them |
+| DELETE | `/api/applications/{id}/meetings/{meeting_id}` | session, owner only | `204`, no body, at any status. The link goes; the meeting stays | `404` no link to that meeting on this application, or one to a meeting the caller cannot read, which stays; `401`; `404` the application; `429`. Nothing is written for any of them |
+
+**The linked document object**, in the detail's `documents` and the document link's `201`:
+
+```json
+{"document_id": "uuid",
+ "title": "Synthetic job ad: Graduate Data Analyst",
+ "file_type": "pdf",
+ "status": "Indexed",
+ "kind": "job_ad",
+ "linked_at": "2026-11-20T09:18:02+11:00"}
+```
+
+- `title`, `file_type` and `status` are the document's own, as `GET /api/documents/{id}` gives them;
+  `status` is one of `DOCUMENT_STATUS_VALUES`. Only `"Indexed"`, `"Partially indexed"` and
+  `"Indexing failed"` documents have stored text, so a job ad in any other status does not satisfy
+  the rule for `"Applied"`. Never `file_path` or `content_hash`, for the reasons the document object
+  gives, and never the extracted text.
+- **Order:** by kind, `job_ad`, `resume`, `cover_letter`, then `other`; then by `linked_at`, then by
+  `document_id`, since two links can share an instant.
+
+**The linked meeting object**, in the detail's `meetings` and the meeting link's `201`:
+
+```json
+{"meeting_id": "uuid",
+ "title": "Synthetic phone screen",
+ "meeting_date": "2026-11-25",
+ "linked_at": "2026-11-25T16:40:00+11:00"}
+```
+
+- Never the transcript, the attendees or the summary, which `GET /api/meetings/{id}` gives a reader
+  of the meeting. **Order:** oldest `meeting_date` first, as the status history reads, then
+  `linked_at`, then `meeting_id`.
+
+**The rule for `"Applied"`** (rulings 1 and 4). `POST /api/applications/{id}/status` with
+`"Applied"`, from any other status, is the `409 job_ad_required` above unless the application links
+a document of kind `job_ad` that the caller's role reads and whose stored extracted text, the newest
+row as the document detail shows it, is not blank once whitespace is stripped. The reply is the same
+whatever the reason: no job ad, one without text, or one the caller can no longer read. Applied
+already stored is the `200` that writes nothing, never refused. `POST /api/applications` with
+`"Applied"` is the `400 job_ad_required` above: a new application links nothing. Every other status
+is reached and created without an ad. The rule is checked when the status is written: a job ad
+deleted afterwards takes its link with it and the application stays `"Applied"`.
+`Application.change_status()` holds the same rule, so a loader that goes through the model meets it
+too (`apps/applications/models.py`).
+
+**The caps** bound the detail's two lists, which are not paginated: 50 documents and 100 meetings an
+application, counting only the links whose document or meeting the caller reads. Links the caller
+cannot read are not counted, so a role narrowed and widened again can show more than the cap.
+
+**Deleting a linked document or meeting** through `DELETE /api/documents/{id}` or
+`DELETE /api/meetings/{id}` removes its links with it, on every application, and answers exactly as
+it did before S2-3. A link being written at the same moment either waits for the delete and is then
+the `404`, or goes first and is removed by the delete (the views' docstring, "Locks").
+
+**Throttled and CSRF-checked** as the CR-01 section's writes are: the four routes spend from the one
+`applications` budget per user, and a write from a session needs `X-CSRFToken`. Nothing is logged.
+
+**Out of scope here:** pasting an ad's text into an application, creating a meeting from an
+application (S6-4), and the prep card (CR-04).

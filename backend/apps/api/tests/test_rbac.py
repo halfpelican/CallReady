@@ -114,7 +114,12 @@ PROTECTED_ROUTES = {"api-root", "auth-logout", "auth-me", "role-list", "user-lis
                     # contacts. A session and no permission code, for both roles, owner only;
                     # someone else's application is 404 (apps/api/tests/test_cr01_owner_isolation.py)
                     "application-list", "application-detail", "application-status",
-                    "application-contacts", "application-contact"}
+                    "application-contacts", "application-contact",
+                    # CallReady, CR-02 (S2-3): documents and meetings linked to an application. A
+                    # session and no permission code, owner only, and the document or meeting in
+                    # the caller's role scope (apps/api/tests/test_cr02_*.py)
+                    "application-documents", "application-document", "application-meetings",
+                    "application-meeting"}
 # Routes that need more than a session, with the permission code they check.
 # document-list is absent on purpose: its GET needs only a session, and the
 # contribute permission its POST needs is returned by get_permissions() per method

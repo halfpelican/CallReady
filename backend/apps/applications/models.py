@@ -1,6 +1,7 @@
-"""CallReady's applications: Application, Contact, PhoneNumber and StatusEvent (CR-01, S2-1).
+"""CallReady's applications: Application, Contact, PhoneNumber and StatusEvent (CR-01, S2-1), and
+the snapshot's links, ApplicationDocument and ApplicationMeeting (CR-02, S2-3).
 
-docs/schema-v1.md section 1 has the four tables, marked CallReady's. The phone keeps a read cache
+docs/schema-v1.md section 1 has the six tables, marked CallReady's. The phone keeps a read cache
 of the first three (C-12), so their fields follow the phone's ``ApplicationEntity``,
 ``ContactEntity`` and ``PhoneNumberEntity``, with the platform's UUID keys (``uuid_primary_key``)
 and an application's creation time, which C-12 needs for "most recent". A text field the phone
@@ -12,7 +13,7 @@ It is not scoped by role and carries no ``visible_to_roles``: the routes that en
 rule are S2-2's. ``owner`` is protected on delete, as ``Document.uploaded_by`` is, so a user who
 owns applications cannot be deleted. Deleting them first is a deliberate act, never a side effect.
 
-**An application's status, and the write paths that go around its rules.** Two rules, both on the
+**An application's status, and the write paths that go around its rules.** Three rules, all on the
 model:
 
 1. **Creating an application writes its first StatusEvent**, number 1, in the same transaction as
@@ -21,12 +22,26 @@ model:
 2. **A change of status goes through ``Application.change_status()``**, which locks the row,
    writes the new status and its StatusEvent, numbered one past the last, in one transaction,
    and writes nothing, and takes no number, when the status asked for is the one already stored.
+3. **Applied needs the job ad's text** (CR-02, S2-3; Benjamin's rulings 1 and 4): an application
+   reaches Applied only while it links a document of kind ``job_ad`` whose stored extracted text is
+   not blank, and its owner's role can read that document (``Application.has_job_ad_text()``).
+   ``change_status()`` checks it under the row lock it already takes, and raises
+   ``ValidationError`` with the code ``job_ad_required``, writing nothing; a "change" to Applied
+   when Applied is already stored still writes nothing and is not refused. An insert with the
+   status Applied is refused the same way by ``save()``, since a row not yet written can link
+   nothing. No other status needs the ad.
 
 These write paths go around them. Nothing in the repository uses any of them on an application
-today, apart from the tests that pin them, and S2-2's routes must not. None of them writes an
-event, so none takes a sequence number: the numbers stay without gaps, and what goes missing is
-the change itself, which the next event shows only as a ``from_status`` unlike the last
-``to_status``.
+today, apart from the tests that pin them, and S2-2's and S2-3's routes must not. None of them
+writes an event, so none takes a sequence number: the numbers stay without gaps, and what goes
+missing is the change itself, which the next event shows only as a ``from_status`` unlike the last
+``to_status``. **They also go around rule 3**: each can store Applied on an application with no
+job ad, or with one whose text is blank (``save()`` of an edited status pinned by
+``test_save_of_an_edited_status_to_applied_goes_around_the_job_ad_rule``, ``update()`` by
+``test_queryset_update_to_applied_goes_around_the_job_ad_rule``). So does a ``bulk_create()`` of
+rows already Applied, which skips the refusal in ``save()``. The one exception is an
+``update_or_create()`` that creates its row: that is an insert through ``save()``, refused as any
+insert as Applied is; one that updates goes around.
 
 - ``save()`` on an existing row writes whatever ``status`` the instance holds, with no event:
   a status edited in memory (pinned by
@@ -56,9 +71,16 @@ the database does with it. A StatusEvent deleted directly (its own ``delete()``,
 with their application: deleting an event other than the last leaves a gap, and deleting the last
 frees its number for reuse by the next change.
 
+Rule 3 has gaps of its own that are not write paths. It holds when the status is written, not
+afterwards: deleting the job ad through the platform's routes removes its link (CASCADE, Benjamin's
+ruling 3), and a reprocess that leaves the ad without text removes that text, its link kept; either
+way the application keeps Applied. A job ad later narrowed out of its owner's scope leaves an
+application already Applied at Applied; it stops counting for the next change to Applied.
+
 **Why these are named rather than closed.** The status history is a record for the user, not a
 security control, and no permission depends on it, so a route that skipped it would lose a line of
-the timeline and expose nothing. Some could be closed: ``update()``, ``bulk_update()`` (which
+the timeline and expose nothing. Rule 3 is not a security control either: it keeps the user's
+record honest, and a bypass of it shows no one anything they could not already read. Some could be closed: ``update()``, ``bulk_update()`` (which
 Django implements through ``update()``) and the upsert, by a custom QuerySet that writes the
 events, as ``apps/core/visibility.py``'s ``VisibilityCascadeQuerySet`` re-stamps chunks for the
 same three routes. The first, an ordinary ``save()``, could be closed two ways: by the model
@@ -82,22 +104,60 @@ nothing does. Every writer of numbers goes through ``PhoneNumber.save()`` or
 QuerySet could close ``update()``, ``bulk_update()``, ``bulk_create()`` and the upsert as above,
 and a check constraint on the column's shape would catch most of them in the database. Neither is
 built.
+
+**The snapshot: documents and meetings linked to an application** (CR-02, S2-3; C-05, C-13).
+``ApplicationDocument`` links a platform ``Document`` with a kind, ``ApplicationMeeting`` a
+``Meeting``. A link is a relation, never a second access rule: it neither widens nor narrows who
+can read the document or meeting, which stay scoped by role through ``visible_to_roles``
+(invariants 1 and 3), while the application stays owner only. The routes and
+``Application.has_job_ad_text()`` read a link's target only through the platform's
+``scoped_documents`` or ``scoped_meetings`` (D-53), and to the routes a link whose target the
+caller's role cannot read is not there (``apps/api/application_views.py``). Code outside them, a
+shell or a test, can read a link's target unscoped; nothing here prevents it.
+
+- **Deleting the document or meeting removes its links** (CASCADE on the link's foreign key;
+  Benjamin's ruling 3). The platform's delete code is unchanged, its reply says nothing about
+  applications, and the application keeps its status. Neither reverse relation has a name
+  (``related_name="+"``), so nothing reached from a ``Document`` or a ``Meeting`` leads to an
+  application.
+- **At most one link of each snapshot kind** (``job_ad``, ``resume``, ``cover_letter``) per
+  application, by a conditional unique constraint; any number of ``other``. One document links an
+  application once, whatever its kind. A meeting may link several applications: a uniqueness
+  across applications would refuse the second owner's link, and so tell them of the first's.
+- **The snapshot lock** (Benjamin's ruling 2): the routes do not remove a link of a snapshot kind
+  unless the application is a Draft (``ApplicationDocument.locked_at()``). This is the routes' rule,
+  not a refusal in the model: the routes check it before they delete. ``link.delete()``,
+  ``QuerySet.delete()``, an ``update()`` of ``kind`` to ``other`` followed by a delete,
+  ``loaddata``, raw SQL and a historical model in a ``RunPython`` migration all go around it; so
+  do the cascades from deleting the document or the application, by design. A refusal inside
+  ``delete()`` would catch only the first of those and none of the cascades, and the cascades must
+  go through. The lock is also only as firm as the status: any status may change to Draft (C-13),
+  and the history records that change.
+- **The caps** (``MAXIMUM_DOCUMENTS_PER_APPLICATION``, ``MAXIMUM_MEETINGS_PER_APPLICATION``) are the
+  routes', as the contact cap is. The tables have no such limit, and nor do these models.
 """
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils import timezone
 
 from apps.applications.phone_numbers import E164_MAX_LENGTH, normalise_phone_number
 from apps.core.constants import (
+    APPLICATION_APPLIED,
+    APPLICATION_DOCUMENT_JOB_AD,
+    APPLICATION_DOCUMENT_KINDS,
+    APPLICATION_DRAFT,
     APPLICATION_SOURCE_VALUES,
     APPLICATION_STATUS_VALUES,
     DEFAULT_APPLICATION_STATUS,
     DEFAULT_CONTACT_NAME,
+    SNAPSHOT_DOCUMENT_KINDS,
 )
 from apps.core.models import NAME_MAX_LENGTH, uuid_primary_key, vocabulary_field
+from apps.documents.models import ExtractedContent
+from apps.retrieval.scoping import permission_scope, scoped_documents
 
 # A job ad's address. 2,048 is the most Django's URLValidator accepts, so a URL it accepts always
 # fits; job boards' addresses carry tracking parameters and outgrow URLField's default of 200.
@@ -105,6 +165,15 @@ SOURCE_URL_MAX_LENGTH = 2048
 
 # The sequence number of an application's first StatusEvent; each later one takes the next.
 FIRST_STATUS_EVENT_SEQUENCE = 1
+
+# CR-02's rule for Applied (S2-3): the code and message of the ValidationError that change_status()
+# and an insert as Applied raise. The message is the same whatever the reason, no job ad linked, one
+# whose text is blank or one the owner can no longer read, so it tells nobody which.
+JOB_AD_REQUIRED_CODE = "job_ad_required"
+JOB_AD_REQUIRED_MESSAGE = (
+    "An application is marked Applied only once it links a job ad, a document of kind job_ad whose "
+    "text has been extracted."
+)
 
 
 class Application(models.Model):
@@ -147,11 +216,15 @@ class Application(models.Model):
     def save(self, *args, **kwargs):
         """Save; on insert, also write the first StatusEvent, in the same transaction.
 
-        An update is Django's own save, and writes whatever ``status`` the instance holds with no
-        event: the module docstring's first bypass.
+        An insert with the status Applied raises ``ValidationError`` (``job_ad_required``) and
+        writes nothing: a row not yet written links no job ad (the module docstring's rule 3). An
+        update is Django's own save, and writes whatever ``status`` the instance holds with no
+        event and no check: the module docstring's first bypass.
         """
         if not self._state.adding:
             return super().save(*args, **kwargs)
+        if self.status == APPLICATION_APPLIED:
+            raise ValidationError(JOB_AD_REQUIRED_MESSAGE, code=JOB_AD_REQUIRED_CODE)
         with transaction.atomic():
             super().save(*args, **kwargs)
             StatusEvent.objects.create(
@@ -178,6 +251,13 @@ class Application(models.Model):
         the other, each event's ``from_status`` is the status its change replaced, and no two take
         the same number. ``new_status`` outside ``APPLICATION_STATUS_VALUES`` raises
         ``ValidationError`` and writes nothing.
+
+        **A change to Applied needs the job ad's text** (CR-02; the module docstring's rule 3):
+        unless ``has_job_ad_text()`` holds, read under the same lock, it raises ``ValidationError``
+        with the code ``job_ad_required`` and writes nothing. Applied already stored is the
+        ``None`` above, checked first, so it is never refused. A caller that answers a client
+        checks the rule itself before calling, as ``POST /api/applications/{id}/status`` does, so
+        that this refusal never reaches the client as a 500.
         """
         if new_status not in APPLICATION_STATUS_VALUES:
             raise ValidationError(
@@ -192,6 +272,8 @@ class Application(models.Model):
             if stored == new_status:
                 self.status = stored
                 return None
+            if new_status == APPLICATION_APPLIED and not self.has_job_ad_text():
+                raise ValidationError(JOB_AD_REQUIRED_MESSAGE, code=JOB_AD_REQUIRED_CODE)
             # Read under the lock taken above, so a concurrent change waits for this one to commit
             # and then reads the number this one wrote: under READ COMMITTED, Postgres's default
             # and the one config/settings.py leaves in place, each statement sees what had
@@ -213,6 +295,114 @@ class Application(models.Model):
         self.status = new_status
         self.updated_at = now
         return event
+
+    def has_job_ad_text(self) -> bool:
+        """Whether this application may be marked Applied (CR-02; Benjamin's ruling 1 for S2-3).
+
+        True when it links a document of kind ``job_ad`` that its owner's role can read now, and
+        that document's stored extracted text is not blank. The text is the newest
+        ``ExtractedContent`` row, newest by ``extracted_at`` with the primary key breaking a tie,
+        as the document's detail view and FR-10's classify read it (``apps/api/repository.py``,
+        ``extracted_text_of``), and "blank" is FR-10's test for it, nothing left once whitespace is
+        stripped. Ingestion writes that row only for a document Indexed, Partially indexed or
+        Indexing failed; any other status has none.
+
+        **Read as the owner reads it.** The job ad is read through ``scoped_documents`` for the
+        owner's role, re-read from the database (``permission_scope``), so an ad the owner can no
+        longer read does not count, and the refusal is the same as for an application with no ad
+        at all: a change to Applied tells its caller nothing about a document outside their scope
+        (invariant 1). The owner is the only user who reaches an application through the routes,
+        so the owner is every route's caller and every ``changed_by`` they pass. The owner is used
+        rather than ``changed_by`` because it is always set, where ``changed_by`` may be ``None``
+        for a loader (S2-6).
+        """
+        readable = scoped_documents(role_name=permission_scope(self.owner))
+        job_ad = (
+            ApplicationDocument.objects.filter(
+                application_id=self.pk, kind=APPLICATION_DOCUMENT_JOB_AD, document__in=readable
+            )
+            .values_list("document_id", flat=True)
+            .first()
+        )
+        if job_ad is None:
+            return False
+        text = (
+            ExtractedContent.objects.filter(document_id=job_ad)
+            .order_by("-extracted_at", "pk")
+            .values_list("extracted_text", flat=True)
+            .first()
+        )
+        return bool(text and text.strip())
+
+
+class ApplicationDocument(models.Model):
+    """A document linked to an application, and what it is to it (CR-02, S2-3): the job ad, the
+    resume or the cover letter sent with it, or another document. The module docstring has the
+    rules; ``docs/schema-v1.md`` section 1 the table.
+
+    Deleted with its application, and with its document (Benjamin's ruling 3): a document deleted
+    through the platform's routes takes its links with it, and the application keeps its status.
+    """
+
+    id = uuid_primary_key("application_document_id")
+    application = models.ForeignKey(
+        Application, on_delete=models.CASCADE, related_name="document_links"
+    )
+    # No reverse accessor on Document: nothing reached from a document leads to an application.
+    # ``doc_id``, as every other reference to Documents is named (ExtractedContent, DocumentAnalysis).
+    document = models.ForeignKey(
+        "documents.Document", on_delete=models.CASCADE, db_column="doc_id", related_name="+"
+    )
+    kind = vocabulary_field(APPLICATION_DOCUMENT_KINDS)
+    linked_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "application_documents"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["application", "document"], name="application_documents_unique_document"
+            ),
+            # One job ad, one resume and one cover letter at most; any number of "other".
+            models.UniqueConstraint(
+                fields=["application", "kind"],
+                condition=Q(kind__in=SNAPSHOT_DOCUMENT_KINDS),
+                name="application_documents_one_per_snapshot_kind",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.kind} of {self.application_id}"
+
+    def locked_at(self, application_status: str) -> bool:
+        """Whether the routes refuse to remove this link while the application has
+        ``application_status``: a link of a snapshot kind, outside Draft (Benjamin's ruling 2). The
+        module docstring names what goes around it."""
+        return self.kind in SNAPSHOT_DOCUMENT_KINDS and application_status != APPLICATION_DRAFT
+
+
+class ApplicationMeeting(models.Model):
+    """A meeting linked to an application (CR-02, S2-3): a call or an interview (C-05), or any
+    meeting the user files with it. Removable at any status. Deleted with its application, and
+    with its meeting (Benjamin's ruling 3). A meeting may link any number of applications."""
+
+    id = uuid_primary_key("application_meeting_id")
+    application = models.ForeignKey(
+        Application, on_delete=models.CASCADE, related_name="meeting_links"
+    )
+    # No reverse accessor on Meeting, for the reason ApplicationDocument.document has none.
+    meeting = models.ForeignKey("meetings.Meeting", on_delete=models.CASCADE, related_name="+")
+    linked_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "application_meetings"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["application", "meeting"], name="application_meetings_unique_meeting"
+            ),
+        ]
+
+    def __str__(self):
+        return f"meeting of {self.application_id}"
 
 
 class Contact(models.Model):

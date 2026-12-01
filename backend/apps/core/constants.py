@@ -1294,3 +1294,24 @@ APPLICATION_NEXT_STEP_MAX_LENGTH = 1_000
 # set by the build, not by a ruling: a person entering an application and its contacts sends a few
 # requests a minute.
 APPLICATION_THROTTLE_RATE = "30/min"
+
+# --- CallReady: an application's snapshot (CR-02, S2-3) ---------------------------------------
+# What a document linked to an application is to it (CR-02: "records which resume and cover letter
+# were sent"). A fixed list, listed in docs/schema-v1.md section 3. The job ad is a linked document
+# of kind "job_ad", not a field on the application (Benjamin's ruling 1 for S2-3).
+APPLICATION_DOCUMENT_KINDS = ("job_ad", "resume", "cover_letter", "other")
+(APPLICATION_DOCUMENT_JOB_AD, APPLICATION_DOCUMENT_RESUME, APPLICATION_DOCUMENT_COVER_LETTER,
+ APPLICATION_DOCUMENT_OTHER) = APPLICATION_DOCUMENT_KINDS
+# The snapshot's kinds: at most one link of each per application (a conditional unique constraint),
+# and a link of one of them cannot be removed through the routes unless the application is a Draft
+# (Benjamin's ruling 2 for S2-3). "other" is neither: any number, removable at any status.
+SNAPSHOT_DOCUMENT_KINDS = (APPLICATION_DOCUMENT_JOB_AD, APPLICATION_DOCUMENT_RESUME,
+                           APPLICATION_DOCUMENT_COVER_LETTER)
+# The most documents and meetings one application links, counted under the application's row lock
+# by the link routes, as MAXIMUM_CONTACTS_PER_APPLICATION is. Every link comes back in
+# GET /api/applications/{id}, which is not paginated, so these bound that reply. Set by the S2-3
+# brief, not tuned: an application has an ad, a resume, a cover letter and a few others, and a call
+# or interview a week for a long process stays well under 100. Only the links whose document or
+# meeting the caller's role can read are counted (apps/api/application_views.py says why).
+MAXIMUM_DOCUMENTS_PER_APPLICATION = 50
+MAXIMUM_MEETINGS_PER_APPLICATION = 100

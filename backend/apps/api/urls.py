@@ -145,6 +145,17 @@ urlpatterns = [
          name="application-contacts"),
     path("applications/<uuid:pk>/contacts/<uuid:contact_id>",
          application_views.ApplicationContactView.as_view(), name="application-contact"),
+    # CallReady, CR-02 (S2-3; C-05, C-13): the documents and meetings linked to an application.
+    # Owner only, and the document or meeting in the caller's role scope; either failure is the
+    # one 404.
+    path("applications/<uuid:pk>/documents", application_views.ApplicationDocumentsView.as_view(),
+         name="application-documents"),
+    path("applications/<uuid:pk>/documents/<uuid:document_id>",
+         application_views.ApplicationDocumentView.as_view(), name="application-document"),
+    path("applications/<uuid:pk>/meetings", application_views.ApplicationMeetingsView.as_view(),
+         name="application-meetings"),
+    path("applications/<uuid:pk>/meetings/<uuid:meeting_id>",
+         application_views.ApplicationMeetingView.as_view(), name="application-meeting"),
     path("applications/<uuid:pk>", application_views.ApplicationDetailView.as_view(),
          name="application-detail"),
 ] + router.urls

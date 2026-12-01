@@ -24,8 +24,9 @@ The per-user scopes, each a DRF ``ScopedRateThrottle`` rate from ``apps/core/con
 - ``picture`` on ``POST /api/users/me/picture`` (D-137), refused uploads included, and not on the
   ``DELETE`` beside it. ``apps/api/tests/test_fr01_profile_pictures.py`` tests the rest of the route;
 - ``applications`` on every POST, PATCH and DELETE of CallReady's applications routes, one budget
-  (CR-01, S2-2). Only its rate is pinned here; ``apps/api/tests/test_cr01_applications.py`` counts
-  to it.
+  (CR-01, S2-2), the link routes' included since CR-02 (S2-3). Only its rate is pinned here;
+  ``apps/api/tests/test_cr01_applications.py`` counts to it, and
+  ``apps/api/tests/test_cr02_links.py`` shows the link routes spend from it.
 
 Each test sends real requests at the real rates and counts to the limit, so a rate changed in
 ``constants.py`` moves the tests with it and a rate dropped from the wiring fails them. The

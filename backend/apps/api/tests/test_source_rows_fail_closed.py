@@ -65,7 +65,7 @@ from apps.core.constants import (
     RELEVANCE_THRESHOLD,
     SOURCE_TYPES,
 )
-from apps.documents.models import ContentChunk, ContentTag, Document, DocumentAnalysis, Tag
+from apps.documents.models import ContentChunk, ContentTag, Document, DocumentAnalysis, ExtractedContent, Tag
 from apps.meetings.models import ActionItem, Meeting, MeetingAttendee
 from apps.retrieval.models import AnswerCitation, QueryLog
 from apps.retrieval.scoping import scoped_chunks, scoped_documents, scoped_meetings
@@ -553,6 +553,85 @@ def _acts_on_meeting(method, path, body=None):
     return probe
 
 
+# CallReady, CR-02 (S2-3; C-13). An application is its owner's alone, and since S2-3 it links
+# documents and meetings, which stay scoped by role: the application detail lists each linked one
+# by title and identifier, and so do the edit and the status change, which return the detail. Each
+# probe gives the caller an application of their own, and for the reads and the unlinks sets down
+# its links to the disagreeing sources directly, as a link made before the sources were narrowed
+# would be: the Employee could not make them through the route, which is what the link probes test.
+def _own_application(client):
+    from apps.applications.models import Application
+
+    return Application.objects.create(
+        owner_id=client.session["_auth_user_id"], role_title="Board secretary", employer="Example Holdings"
+    )
+
+
+def _own_application_linking(client, case, kind="other"):
+    from apps.applications.models import ApplicationDocument, ApplicationMeeting
+
+    application = _own_application(client)
+    ApplicationDocument.objects.create(application=application, document=case.document, kind=kind)
+    ApplicationMeeting.objects.create(application=application, meeting=case.meeting)
+    return application
+
+
+def _changes_status(client, case, monkeypatch):
+    """The status route returns the detail, and since S2-3 it also decides Applied by reading the
+    job ad (Application.has_job_ad_text). Two disclosures, probed in one route, which must agree.
+
+    The disagreeing document is linked as the job ad, with stored text, so the Applied rule's only
+    question is whether the caller reads it. Interview first: its reply lists the linked sources,
+    or does not. Then Applied: accepted only if the job ad counts, which it must only for a caller
+    the document's own row admits, since the rule reads through scoped_documents and never the
+    chunk stamp. Neither alone is enough: an "or" would pass an Administrator for whom the rule
+    never counts the ad, and an "and" would pass an Employee for whom it always does."""
+    application = _own_application_linking(client, case, kind="job_ad")
+    ExtractedContent.objects.create(document=case.document, extracted_text=DOCUMENT_TEXT)
+    url = f"/api/applications/{application.pk}/status"
+    listed = client.post(url, {"status": "Interview"}, format="json")
+    assert listed.status_code == 200
+    applied = client.post(url, {"status": "Applied"}, format="json")
+    assert applied.status_code in (200, 409), applied.content
+    shown = case.disclosed_in(listed)
+    counted = applied.status_code == 200 or case.disclosed_in(applied)
+    assert shown == counted, "the detail and the Applied rule disagree about whether this caller reads the job ad"
+    return shown
+
+
+def _application_detail(method, path="", body=None):
+    """A route that returns the application detail: a list probe, on the detail's two lists."""
+
+    def probe(client, case, monkeypatch):
+        url = f"/api/applications/{_own_application_linking(client, case).pk}{path}"
+        response = client.get(url) if method == "get" else getattr(client, method)(url, body, format="json")
+        assert response.status_code == 200
+        return case.disclosed_in(response)
+
+    return probe
+
+
+def _links_to_application(path, body):
+    """A link POST: a status-code probe. 404 says nothing; the 201 confirms the id is real."""
+
+    def probe(client, case, monkeypatch):
+        url = f"/api/applications/{_own_application(client).pk}/{path}"
+        return client.post(url, body(case), format="json").status_code != 404
+
+    return probe
+
+
+def _unlinks_from_application(path):
+    """An unlink: a status-code probe, as the document delete is. 404 says nothing; the 204
+    confirms that the source behind the link still exists."""
+
+    def probe(client, case, monkeypatch):
+        url = f"/api/applications/{_own_application_linking(client, case).pk}/{path(case)}"
+        return client.delete(url).status_code != 404
+
+    return probe
+
+
 ROUTES_RETURNING_SOURCE_ROWS = {
     ("api/documents", "GET"): _lists("/api/documents"),
     ("api/documents/<uuid:pk>", "GET"): _is_found(lambda case: f"/api/documents/{case.document.id}"),
@@ -626,6 +705,27 @@ ROUTES_RETURNING_SOURCE_ROWS = {
     ("api/meetings/<uuid:pk>/action-items/<uuid:item_id>", "DELETE"): _acts_on_meeting(
         "delete", lambda case: f"action-items/{_action_item(case.meeting).id}"
     ),
+    # CallReady, CR-02 (S2-3): the application detail's linked documents and meetings, by title and
+    # id, on the three routes that return it.
+    ("api/applications/<uuid:pk>", "GET"): _application_detail("get"),
+    ("api/applications/<uuid:pk>", "PATCH"): _application_detail("patch", body={"notes": "Minuted."}),
+    # The status change: the detail it returns, and the Applied rule's read of the job ad.
+    ("api/applications/<uuid:pk>/status", "POST"): _changes_status,
+    # Linking returns the linked document or meeting; the Employee's answer is the scope's 404.
+    ("api/applications/<uuid:pk>/documents", "POST"): _links_to_application(
+        "documents", lambda case: {"document": str(case.document.id), "kind": "other"}
+    ),
+    ("api/applications/<uuid:pk>/meetings", "POST"): _links_to_application(
+        "meetings", lambda case: {"meeting": str(case.meeting.id)}
+    ),
+    # Unlinking returns nothing, but a 204 would say the source still exists (the link goes with a
+    # deleted source), so a link to a source outside the caller's scope is the 404 and stays.
+    ("api/applications/<uuid:pk>/documents/<uuid:document_id>", "DELETE"): _unlinks_from_application(
+        lambda case: f"documents/{case.document.id}"
+    ),
+    ("api/applications/<uuid:pk>/meetings/<uuid:meeting_id>", "DELETE"): _unlinks_from_application(
+        lambda case: f"meetings/{case.meeting.id}"
+    ),
 }
 
 ROUTES_RETURNING_NO_SOURCE_ROWS = {
@@ -693,14 +793,12 @@ ROUTES_RETURNING_NO_SOURCE_ROWS = {
     ),
     # CallReady, CR-01 (S2-2; C-13). The applications routes read and write only the caller's own
     # applications, contacts, phone numbers and status events (apps/api/application_views.py,
-    # own_applications), scoped by owner rather than by role. None reads a Document, a Meeting or
-    # a chunk; linking documents and meetings to an application is S2-3's.
-    ("api/applications", "GET"): "The caller's own applications.",
-    ("api/applications", "POST"): "The application the caller has just created.",
-    ("api/applications/<uuid:pk>", "GET"): "One of the caller's own applications, its contacts and history.",
-    ("api/applications/<uuid:pk>", "PATCH"): "The caller's own application, edited.",
+    # own_applications), scoped by owner rather than by role. Since CR-02 (S2-3) the detail lists
+    # linked documents and meetings, so the three routes that return it, and the four link routes,
+    # are in ROUTES_RETURNING_SOURCE_ROWS above. These return no Document or Meeting row.
+    ("api/applications", "GET"): "The caller's own applications, without their links.",
+    ("api/applications", "POST"): "The application the caller has just created, which links nothing yet.",
     ("api/applications/<uuid:pk>", "DELETE"): "Nothing.",
-    ("api/applications/<uuid:pk>/status", "POST"): "The caller's own application, its status changed.",
     ("api/applications/<uuid:pk>/contacts", "POST"): "The contact the caller has just added.",
     ("api/applications/<uuid:pk>/contacts/<uuid:contact_id>", "PATCH"): "The caller's own contact, edited.",
     ("api/applications/<uuid:pk>/contacts/<uuid:contact_id>", "DELETE"): "Nothing.",

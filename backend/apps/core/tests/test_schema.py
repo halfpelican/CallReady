@@ -174,6 +174,16 @@ SCHEMA_V1 = {
         {"status_event_id", "application_id", "sequence", "from_status", "to_status",
          "changed_at", "changed_by"},
     ),
+    # 1 December 2026 (CallReady, CR-02, S2-3): the snapshot's two link tables, added by
+    # applications 0002. The columns are docs/schema-v1.md section 1's.
+    "application_documents": (
+        ("application_document_id",),
+        {"application_document_id", "application_id", "doc_id", "kind", "linked_at"},
+    ),
+    "application_meetings": (
+        ("application_meeting_id",),
+        {"application_meeting_id", "application_id", "meeting_id", "linked_at"},
+    ),
 }
 
 # schema-v1.md section 2: deferred to NIT3004, must not exist in v1. document_analysis left this

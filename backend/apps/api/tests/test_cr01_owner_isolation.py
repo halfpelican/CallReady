@@ -17,7 +17,12 @@ from django.contrib.auth import get_user_model
 
 from apps.api.tests.cr01_routes import LIST_URL, ROUTES_ON_ONE_APPLICATION, send, snapshot
 from apps.applications.models import Application
-from apps.applications.tests.builders import make_application, make_contact, make_phone_number
+from apps.applications.tests.builders import (
+    link_job_ad,
+    make_application,
+    make_contact,
+    make_phone_number,
+)
 from apps.core.constants import APPLICATION_APPLIED
 from conftest import PASSWORD
 
@@ -46,6 +51,7 @@ def owned_application(owner):
     application = make_application(owner, notes="The owner's note.")
     contact = make_contact(application, name="Pat Placeholder")
     make_phone_number(contact, "0491 570 156", label="mobile")
+    link_job_ad(application)  # CR-02 (S2-3): Applied needs the job ad's text
     application.change_status(APPLICATION_APPLIED, changed_by=owner)
     return application, contact
 

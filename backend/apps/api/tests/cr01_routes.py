@@ -7,7 +7,14 @@ from the phone's allow-list (the root CLAUDE.md allows no real personal data any
 
 import uuid
 
-from apps.applications.models import Application, Contact, PhoneNumber, StatusEvent
+from apps.applications.models import (
+    Application,
+    ApplicationDocument,
+    ApplicationMeeting,
+    Contact,
+    PhoneNumber,
+    StatusEvent,
+)
 
 LIST_URL = "/api/applications"
 
@@ -74,7 +81,8 @@ def send(client, route: str, application_id=None, contact_id=None, body=None):
 
 
 def snapshot():
-    """Every applications row, as plain values, to compare before and after a request."""
+    """Every applications row, as plain values, to compare before and after a request. Since S2-3
+    the document and meeting links too."""
     return (
         sorted(Application.objects.values_list(
             "id", "owner_id", "role_title", "employer", "status", "notes", "updated_at"
@@ -82,4 +90,6 @@ def snapshot():
         sorted(Contact.objects.values_list("id", "application_id", "name", "organisation", "email")),
         sorted(PhoneNumber.objects.values_list("id", "contact_id", "e164", "label")),
         sorted(StatusEvent.objects.values_list("id", "application_id", "sequence", "to_status")),
+        sorted(ApplicationDocument.objects.values_list("id", "application_id", "document_id", "kind")),
+        sorted(ApplicationMeeting.objects.values_list("id", "application_id", "meeting_id")),
     )

@@ -40,6 +40,10 @@ file column. Every "integer" and "bigint" column is non-negative, by a check con
 > `varchar(2048)`, the most Django's URL validator accepts, `Contacts.email` `varchar(254)`, and
 > `PhoneNumbers.e164` `varchar(21)`, the longest E.164 string libphonenumber can produce.
 > `StatusEvents.sequence` is an integer, non-negative by its check constraint like the rest.
+>
+> **1 December 2026 (CallReady, CR-02, S2-3).** The two link tables follow them: `ApplicationDocuments.kind`
+> is `varchar(32)`, holding §3's `APPLICATION_DOCUMENT_KINDS`, and neither table has another text
+> column.
 
 **Foreign keys.** Each foreign key's row says what deleting the row it points to does:
 **protect** refuses the delete while this row points to it, cascade delete removes this row with
@@ -732,6 +736,65 @@ clocks tick at about 15.6 ms (the reason `MeetingSummaries.run_number` exists). 
 other than through those two writers gets no number from the model: without one the database
 refuses it (NOT NULL), and with a number the application already has, the constraint does.
 
+> **1 December 2026 (CR-02, S2-3).** A change to `Applied` needs the job ad's text: since S2-3
+> `Application.change_status()` refuses it, writing nothing, unless the application links a document
+> of kind `job_ad` (`ApplicationDocuments` below) that its owner's role reads and whose newest
+> `ExtractedContent` row is not blank, and `Application.save()` refuses an insert with the status
+> `Applied`. Applied already stored is not refused. The write paths that go around
+> `change_status()` go around this rule too, except an insert through `save()`, which is refused
+> (an `update_or_create()` that creates its row among them); `bulk_create()` of rows already
+> `Applied` skips that refusal. `apps/applications/models.py` names each one.
+
+### ApplicationDocuments — CR-02 (CallReady)
+
+**CallReady's two link tables**, `ApplicationDocuments` and `ApplicationMeetings`, are added by
+`applications 0002_snapshot_links` (S2-3, 1 December 2026). Their requirement is CR-02 in the
+repository root's `docs/SPEC.md`: "Documents and Meetings can be linked to an Application. Marking an
+application Applied requires the job ad text and records which resume and cover letter were sent."
+The rulings behind them are in `docs/api-contract.md`, "CallReady — CR-02 snapshot". A link is a
+relation and never an access rule: the document or meeting stays scoped by its own
+`visible_to_roles`, and the application by its owner.
+
+| Field | Type | Notes |
+|---|---|---|
+| `application_document_id` | UUID PK | |
+| `application_id` | UUID FK → Applications | cascade delete |
+| `doc_id` | UUID FK → Documents | cascade delete: a document deleted through the platform's routes takes its links with it, and the application keeps its status (Benjamin's ruling 3). Named `doc_id`, as `ExtractedContent`'s and `DocumentAnalysis`' references to Documents are. No reverse relation is named on `Document`, so nothing reached from a document leads to an application |
+| `kind` | text | fixed vocabulary — see §3 (`APPLICATION_DOCUMENT_KINDS`): `job_ad`, `resume`, `cover_letter` or `other` |
+| `linked_at` | timestamp | when the link was made |
+
+Unique on `(application_id, doc_id)` (`application_documents_unique_document`): a document links an
+application once, whatever its kind; another application may link the same document. Unique on
+`(application_id, kind)` where `kind` is `job_ad`, `resume` or `cover_letter`
+(`application_documents_one_per_snapshot_kind`, a conditional constraint): at most one job ad, one
+resume and one cover letter per application, and any number of `other`.
+
+**The job ad is a link, not a column** (Benjamin's ruling 1): `Applications` gained no field. "The
+job ad text" is the stored extracted text of the document linked as `job_ad`.
+
+**The snapshot lock** (Benjamin's ruling 2): the routes remove a `job_ad`, `resume` or
+`cover_letter` link only while the application is a Draft; `other` links at any status. It is the
+routes' rule, checked before they delete, not a refusal in the model or the database, and
+`apps/applications/models.py` names what goes around it.
+
+### ApplicationMeetings — CR-02 (CallReady)
+
+| Field | Type | Notes |
+|---|---|---|
+| `application_meeting_id` | UUID PK | |
+| `application_id` | UUID FK → Applications | cascade delete |
+| `meeting_id` | UUID FK → Meetings | cascade delete, as `doc_id` above. No reverse relation is named on `Meeting` |
+| `linked_at` | timestamp | |
+
+Unique on `(application_id, meeting_id)` (`application_meetings_unique_meeting`). A meeting may link
+any number of applications: a uniqueness across applications would refuse the second owner's link
+and so tell them of the first's. A call stored as a meeting (C-05) is linked through this table.
+
+> **The routes hold the tables to limits the tables do not have:** 50 documents and 100 meetings an
+> application (`MAXIMUM_DOCUMENTS_PER_APPLICATION`, `MAXIMUM_MEETINGS_PER_APPLICATION`), counted
+> under the application's row lock over the links whose document or meeting the caller's role reads.
+> The columns and constraints are as above: no limit in the database.
+
 ---
 
 ## 2. Deferred to NIT3004 — not in migration v1
@@ -814,6 +877,9 @@ APPLICATION_STATUS_VALUES = ("Draft", "Applied", "Contacted", "Interview", "Offe
                              "Withdrawn", "Closed")
 LIVE_APPLICATION_STATUSES = ("Applied", "Contacted", "Interview")   # a subset, no column's
 APPLICATION_SOURCE_VALUES = ("Seek", "LinkedIn", "direct", "uni", "other")
+# CallReady, CR-02 (S2-3), 1 December 2026:
+APPLICATION_DOCUMENT_KINDS = ("job_ad", "resume", "cover_letter", "other")
+SNAPSHOT_DOCUMENT_KINDS = ("job_ad", "resume", "cover_letter")   # a subset, no column's
 ```
 
 These live in `apps/core/constants.py`. Status values are fixed rather than free text
@@ -883,6 +949,12 @@ application is a `Draft` (`DEFAULT_APPLICATION_STATUS`), and any status may foll
 no column. `APPLICATION_SOURCE_VALUES` is `Applications.source`'s: the phone's four values, then
 `other`, which the phone does not hold yet (what it does with a value it does not know is open for
 S4-1, C-12).
+
+`APPLICATION_DOCUMENT_KINDS` is `ApplicationDocuments.kind`'s (CR-02, S2-3): what a linked document
+is to its application, the job ad, the resume or the cover letter sent with it, or another document.
+The phone holds no copy. `SNAPSHOT_DOCUMENT_KINDS`, the first three, backs no column: each is linked
+at most once per application, by a conditional unique constraint, and the routes remove a link of
+one of them only in Draft (Benjamin's ruling 2).
 
 `DOCUMENT_STATUS_VALUES` is the proposal's own §7.0 set. It **supersedes** the five
 values this section carried until 2026-09-21 — `Uploaded`, `Extracting`, `Indexed`,
@@ -1035,6 +1107,13 @@ CallReady's `applications 0001_initial` (CR-01, S2-1, 1 December 2026) depends o
 through Django's swappable dependency on `AUTH_USER_MODEL`, which names `accounts 0001`. It creates
 its four tables and touches none of the platform's, and the plan check in
 `apps/core/tests/test_schema.py` does not pin where the executor places it.
+`applications 0002_snapshot_links` (CR-02, S2-3, 1 December 2026) depends on `applications 0001`
+and on the two migrations that create the tables its foreign keys point to, `documents 0001` and
+`meetings 0001`. Django generated it depending on the latest documents and meetings migrations,
+`documents 0016` and `meetings 0003`, and that moved the platform's own migrations within the plan
+above, which the plan check pins; its dependencies were narrowed before it was committed or applied
+anywhere but a test database, and the plan above is unchanged. It creates two tables and adds no
+migration to documents or meetings.
 
 Enable the `vector` extension in its own migration before any table carrying a vector
 column.

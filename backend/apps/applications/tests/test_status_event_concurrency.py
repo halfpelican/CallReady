@@ -33,7 +33,7 @@ import pytest
 from django.db import connection, connections
 
 from apps.applications.models import Application, StatusEvent
-from apps.applications.tests.builders import make_application
+from apps.applications.tests.builders import link_job_ad, make_application
 from apps.core.constants import APPLICATION_APPLIED, APPLICATION_DRAFT, APPLICATION_INTERVIEW
 
 pytestmark = pytest.mark.django_db(transaction=True, serialized_rollback=True)
@@ -89,6 +89,7 @@ def waited_on_a_lock(thread: ChangeThread) -> bool:
 
 def test_two_changes_at_once_take_consecutive_numbers(monkeypatch, employee):
     application = make_application(employee)  # committed, with its first event, number 1
+    link_job_ad(application)  # CR-02 (S2-3): the first change is to Applied, which needs one
 
     real_create = StatusEvent.objects.create
     first_holds_the_lock = threading.Event()

@@ -5,6 +5,10 @@ change, from the stored status to the new one, by the caller, numbered one past 
 already stored is a success that writes nothing. Signed out it is 401
 (test_cr01_applications.py), and on someone else's application 404
 (test_cr01_owner_isolation.py).
+
+Since CR-02 (S2-3) a change to Applied needs a linked job ad with text, so each test here that
+changes to Applied links one first (``link_job_ad``). The refusal without one is
+test_cr02_applied.py's.
 """
 
 import pytest
@@ -13,7 +17,7 @@ from apps.api.application_serializers import NOT_A_CHOICE_MESSAGE
 from apps.api.application_views import TOO_MANY_STATUS_CHANGES_CODE, TOO_MANY_STATUS_CHANGES_MESSAGE
 from apps.api.tests.cr01_routes import detail_url, snapshot, status_url
 from apps.applications.models import Application, StatusEvent
-from apps.applications.tests.builders import make_application
+from apps.applications.tests.builders import link_job_ad, make_application
 from apps.core.constants import (
     APPLICATION_APPLIED,
     APPLICATION_CLOSED,
@@ -34,6 +38,7 @@ def history(application):
 def test_a_change_writes_the_status_and_exactly_one_event_by_the_caller(session_client):
     user = session_client.user
     application = make_application(user)
+    link_job_ad(application)
 
     response = session_client.client.post(status_url(application.pk), {"status": APPLICATION_APPLIED},
                                           format="json")
@@ -57,6 +62,7 @@ def test_a_change_writes_the_status_and_exactly_one_event_by_the_caller(session_
 def test_successive_changes_take_the_next_number_each(session_client):
     user = session_client.user
     application = make_application(user)
+    link_job_ad(application)
     path = [APPLICATION_APPLIED, APPLICATION_CONTACTED, APPLICATION_INTERVIEW, APPLICATION_REJECTED,
             APPLICATION_APPLIED, APPLICATION_CLOSED]
     for status in path:
@@ -161,6 +167,7 @@ def test_a_full_history_refuses_every_body_with_the_409(session_client, body):
 def test_another_application_is_not_counted_against_a_full_one(session_client):
     with_history_of(session_client.user, MAXIMUM_STATUS_EVENTS_PER_APPLICATION)
     other = make_application(session_client.user, employer="Sample Freight Co")
+    link_job_ad(other)
     response = session_client.client.post(status_url(other.pk), {"status": APPLICATION_APPLIED}, format="json")
     assert response.status_code == 200
     assert history(other)[-1][:3] == (2, APPLICATION_DRAFT, APPLICATION_APPLIED)
@@ -180,6 +187,7 @@ def test_someone_elses_full_application_is_404_not_409(session_client, employee,
 
 def test_the_reply_is_the_application_as_the_detail_route_returns_it(session_client):
     application = make_application(session_client.user)
+    link_job_ad(application)
     reply = session_client.client.post(status_url(application.pk), {"status": APPLICATION_APPLIED},
                                        format="json").json()
     assert reply == session_client.client.get(detail_url(application.pk)).json()

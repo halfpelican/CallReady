@@ -233,6 +233,12 @@ THROTTLED_ROUTES = {
     ("application-contacts", "POST"): "applications",
     ("application-contact", "PATCH"): "applications",
     ("application-contact", "DELETE"): "applications",
+    # CallReady, CR-02 (S2-3): linking and unlinking documents and meetings, in the same budget.
+    # docs/api-contract.md, "CallReady — CR-02 snapshot".
+    ("application-documents", "POST"): "applications",
+    ("application-document", "DELETE"): "applications",
+    ("application-meetings", "POST"): "applications",
+    ("application-meeting", "DELETE"): "applications",
 }
 
 

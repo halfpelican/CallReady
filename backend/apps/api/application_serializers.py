@@ -1,7 +1,8 @@
-"""Serializers for CallReady's applications routes (CR-01, S2-2; C-13).
+"""Serializers for CallReady's applications routes (CR-01, S2-2; CR-02, S2-3; C-13).
 
 The routes are in ``apps/api/application_views.py`` and the contract is
-``docs/api-contract.md``, "CallReady — CR-01 applications". They live apart from the platform's
+``docs/api-contract.md``, "CallReady — CR-01 applications" and "CallReady — CR-02 snapshot". They
+live apart from the platform's
 ``serializers.py`` and ``views.py``, as the platform's newer features live in modules of their own
 here, so that a later merge of the platform's code into ``backend/`` does not meet CallReady's in
 the same files.
@@ -17,6 +18,13 @@ and every length. A NUL byte or a lone surrogate in any text field is refused by
 would only echo the requester, and an object that carried an owner would invite a client to send
 one (the reasoning of ``ConversationSerializer``). A status event carries no ``changed_by`` for the
 same reason: through these routes it is always the owner.
+
+**A linked document or meeting carries what the web page needs and nothing else** (S2-3): its id,
+title and, for a document, its format and status, for a meeting its date, and the link's own kind
+and time. Never ``file_path`` or ``content_hash``, for the reasons ``DocumentSerializer`` gives,
+and never a transcript or extracted text. Every link these serializers are given was read through
+the caller's role scope by the view (``application_views.readable_document_links``), so a link
+whose target the caller cannot read never reaches them.
 """
 
 import re
@@ -24,9 +32,17 @@ import re
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from apps.applications.models import Application, Contact, PhoneNumber, StatusEvent
+from apps.applications.models import (
+    Application,
+    ApplicationDocument,
+    ApplicationMeeting,
+    Contact,
+    PhoneNumber,
+    StatusEvent,
+)
 from apps.applications.phone_numbers import is_valid_e164, normalise_phone_number
 from apps.core.constants import (
+    APPLICATION_DOCUMENT_KINDS,
     APPLICATION_NEXT_STEP_MAX_LENGTH,
     APPLICATION_NOTES_MAX_LENGTH,
     APPLICATION_STATUS_VALUES,
@@ -116,21 +132,83 @@ class ApplicationSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class LinkedDocumentSerializer(serializers.ModelSerializer):
+    """A document linked to an application, as the detail lists it and the link route returns it
+    (S2-3): the document's id, title, format and status, then the link's kind and time. Built
+    from a link whose ``document`` the view read through the caller's role scope."""
+
+    document_id = serializers.UUIDField(read_only=True)
+    title = serializers.CharField(source="document.title", read_only=True)
+    file_type = serializers.CharField(source="document.file_type", read_only=True)
+    status = serializers.CharField(source="document.status", read_only=True)
+
+    class Meta:
+        model = ApplicationDocument
+        fields = ("document_id", "title", "file_type", "status", "kind", "linked_at")
+        read_only_fields = fields
+
+
+class LinkedMeetingSerializer(serializers.ModelSerializer):
+    """A meeting linked to an application (S2-3): the meeting's id, title and date, then the
+    link's time. Built from a link whose ``meeting`` the view read through the caller's role
+    scope."""
+
+    meeting_id = serializers.UUIDField(read_only=True)
+    title = serializers.CharField(source="meeting.title", read_only=True)
+    meeting_date = serializers.DateField(source="meeting.meeting_date", read_only=True)
+
+    class Meta:
+        model = ApplicationMeeting
+        fields = ("meeting_id", "title", "meeting_date", "linked_at")
+        read_only_fields = fields
+
+
+# The order the detail lists linked documents in: the kinds in their vocabulary's order, the job ad
+# first, then by when each was linked, then by id, since two links can share an instant (C-12).
+KIND_ORDER = {kind: position for position, kind in enumerate(APPLICATION_DOCUMENT_KINDS)}
+
+
+def document_link_order(link):
+    return (KIND_ORDER[link.kind], link.linked_at, str(link.document_id))
+
+
+def meeting_link_order(link):
+    """Oldest meeting first, as the status history reads, then by when each was linked and by
+    id."""
+    return (link.meeting.meeting_date, link.linked_at, str(link.meeting_id))
+
+
 class ApplicationDetailSerializer(ApplicationSerializer):
-    """An application with its contacts, ordered by name, then id, and its status events,
-    ordered by ``sequence`` (``StatusEvent``'s default ordering; C-13: never by ``changed_at``).
-    Built from a prefetched application (``application_views.application_detail``)."""
+    """An application with its contacts, ordered by name, then id; its status events, ordered by
+    ``sequence`` (``StatusEvent``'s default ordering; C-13: never by ``changed_at``); and since
+    S2-3 its linked ``documents`` and ``meetings``.
+
+    Built from a prefetched application, with the links in the context as ``document_links`` and
+    ``meeting_links`` (``application_views.application_detail``): only the links whose target the
+    caller's role can read, which the view, not this serializer, selects. A serializer given no
+    links refuses to guess and raises ``KeyError``, rather than reading the application's links
+    itself, unscoped."""
 
     contacts = serializers.SerializerMethodField()
     status_events = StatusEventSerializer(many=True, read_only=True)
+    documents = serializers.SerializerMethodField()
+    meetings = serializers.SerializerMethodField()
 
     class Meta(ApplicationSerializer.Meta):
-        fields = APPLICATION_FIELDS + ("contacts", "status_events")
+        fields = APPLICATION_FIELDS + ("contacts", "status_events", "documents", "meetings")
         read_only_fields = fields
 
     def get_contacts(self, application):
         contacts = sorted(application.contacts.all(), key=lambda contact: (contact.name, str(contact.pk)))
         return ContactSerializer(contacts, many=True).data
+
+    def get_documents(self, application):
+        links = sorted(self.context["document_links"], key=document_link_order)
+        return LinkedDocumentSerializer(links, many=True).data
+
+    def get_meetings(self, application):
+        links = sorted(self.context["meeting_links"], key=meeting_link_order)
+        return LinkedMeetingSerializer(links, many=True).data
 
 
 # --- What the routes read ------------------------------------------------------------------------
@@ -222,9 +300,45 @@ class ApplicationEditSerializer(ApplicationWriteSerializer):
 
 
 class StatusChangeSerializer(serializers.Serializer):
-    """``POST /api/applications/{id}/status``: the status to change to, one of the eight."""
+    """``POST /api/applications/{id}/status``: the status to change to, one of the eight. Whether
+    Applied may be reached is the view's question, under the application's lock (S2-3)."""
 
     status = serializers.ChoiceField(choices=APPLICATION_STATUS_VALUES, error_messages=CHOICE_MESSAGES)
+
+
+# An id that is not one. DRF's own UUIDField message repeats the value sent, which the reply cannot
+# encode when it holds a lone surrogate (the choice fields' lesson from the requirements audit of
+# S2-2). This one repeats nothing.
+NOT_AN_ID_MESSAGE = "Not a valid id."
+
+
+class StrictUUIDField(serializers.UUIDField):
+    """An id sent as text, and only as text. DRF's own ``UUIDField`` also reads a JSON number as
+    ``uuid.UUID(int=...)``, and ``true`` as the id ending in 1; a client that sends either has
+    made a mistake, and is told so rather than answered as if it had named an id."""
+
+    default_error_messages = {"invalid": NOT_AN_ID_MESSAGE}
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
+class DocumentLinkWriteSerializer(serializers.Serializer):
+    """``POST /api/applications/{id}/documents``: the document to link and what it is to the
+    application, one of ``APPLICATION_DOCUMENT_KINDS``. Both are required. Whether the document
+    exists in the caller's scope, is linked already, or takes a kind already held is the view's
+    question, under the application's lock; any other key is not a field and is ignored."""
+
+    document = StrictUUIDField()
+    kind = serializers.ChoiceField(choices=APPLICATION_DOCUMENT_KINDS, error_messages=CHOICE_MESSAGES)
+
+
+class MeetingLinkWriteSerializer(serializers.Serializer):
+    """``POST /api/applications/{id}/meetings``: the meeting to link, required."""
+
+    meeting = StrictUUIDField()
 
 
 class PhoneNumberWriteSerializer(serializers.Serializer):
