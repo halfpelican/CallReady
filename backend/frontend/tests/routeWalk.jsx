@@ -130,6 +130,24 @@ const TAG = { tag_id: 'tag-0001', dimension: 'Process', tag_name: 'purchasing', 
 /** D-129's department list, which the Tags page reads beside the tags. */
 const DEPARTMENT = { department_id: 'dept-0001', name: 'Finance', active: true, item_count: 3 }
 
+const APPLICATION = {
+  application_id: 'app-1',
+  role_title: 'Graduate Data Analyst',
+  employer: 'Example Logistics Pty Ltd',
+  role_type: 'Graduate',
+  source: 'Seek',
+  source_url: 'https://jobs.example.com/listing/12345',
+  status: 'Applied',
+  applied_on: '2026-11-20',
+  closes_on: null,
+  next_step: 'Phone screen with the recruiter.',
+  next_step_due: '2026-12-05',
+  resume_version_label: 'Graduate v3',
+  notes: '',
+  created_at: '2026-11-20T09:15:00+11:00',
+  updated_at: '2026-11-21T14:02:11+11:00',
+}
+
 /* ---- The pages: what each asks the API for on mount, and how it shows it has rendered ---- */
 
 /** The page's own level-1 heading, once it is there. */
@@ -160,6 +178,16 @@ export const DASHBOARD = {
   async settled() {
     await pageHeading(TEXT.dashboardHeading)
     await screen.findByRole('link', { name: DOCUMENT.title })
+  },
+}
+
+const APPLICATIONS = {
+  api: {
+    'GET /api/applications': { body: [APPLICATION] },
+  },
+  async settled() {
+    await pageHeading(TEXT.applicationsHeading)
+    await screen.findByRole('rowheader', { name: APPLICATION.role_title })
   },
 }
 
@@ -405,6 +433,7 @@ export const WALK = [
   // role can be on either (src/App.jsx).
   ...asEachRole('/dashboard', DASHBOARD),
   ...asEachRole('/admin', DASHBOARD),
+  ...asEachRole('/applications', APPLICATIONS),
   ...asEachRole('/upload', UPLOAD),
   ...asEachRole('/documents', DOCUMENTS),
   ...asEachRole(`/documents/${DOCUMENT.doc_id}`, DOCUMENT_DETAIL),

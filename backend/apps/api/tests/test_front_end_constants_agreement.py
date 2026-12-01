@@ -60,6 +60,17 @@ copies a value of ``apps/core/constants.py``:
   when the server's 413 refuses a picture for it. ``PICTURE_TYPES`` holds the browser's MIME types
   and ``PICTURE_FORMATS`` Pillow's names for the same formats, so Pillow's own table translates one
   into the other.
+- ``APPLICATION_NEXT_STEP_MAX_LENGTH`` and ``APPLICATION_NOTES_MAX_LENGTH`` (since 1 December 2026,
+  S7-1b, CR-08): the longest next step and notes an application may hold. The Applications page's
+  add form refuses a longer one before sending it.
+- ``APPLICATION_STATUS_VALUES``, ``LIVE_APPLICATION_STATUSES`` and ``APPLICATION_SOURCE_VALUES``
+  (since 1 December 2026, S7-1b, CR-08): the server's whole lists, held equal in order, element for
+  element, and not only as sets. The Applications page sorts by status in the list's order, offers
+  the statuses as its filter's options and the sources as its add form's, each in its order, and
+  filters by the live ones and marks them. A value the client leaves out is one the page cannot
+  offer, sort or filter by; one the server does not hold is a filter option that matches nothing,
+  a status the page calls live that the phone's caller alert does not count, or a source the server
+  refuses with 400.
 
 **What it does not hold.** ``TEXT.noAnswerFallback`` and ``TEXT.provenanceRemovedFallback``
 are held by the front-end suite, which reads ``apps/core/constants.py`` itself
@@ -69,7 +80,11 @@ is ``apps/api/serializers.py`` ``DATE_RANGE_REVERSED_MESSAGE``) and the four for
 ``VALIDATION.fileTypeUnsupported`` (``apps/api/views.py`` ``UNSUPPORTED_FORMAT_MESSAGE``).
 Neither is tied here. Nor is the literal "50 MB" in ``apps/api/views.py``
 ``FILE_TOO_LARGE_MESSAGE``, which is the server restating its own constant and an open item
-of its own. ``LOCKOUT_WARNING_REMAINING`` is the sign-in page's own rule (Benjamin's decision 2,
+of its own. Nor are the Applications page's own words for a status:
+``TEXT.applicationFormDraftNote`` and ``TEXT.applicationCreated`` name Draft, the server's
+``DEFAULT_APPLICATION_STATUS``; ``TEXT.applicationsFilterStatusLive`` names the three live
+statuses; and ``pages/Applications.jsx`` picks the Offer badge by the literal ``'Offer'``.
+``LOCKOUT_WARNING_REMAINING`` is the sign-in page's own rule (Benjamin's decision 2,
 D-130) and has no server value to equal. The minutes in ``TEXT.accountMayBeLocked`` come from
 the fetched policy. ``PICTURE_EXTENSIONS`` has no server value to equal either: the server reads a
 picture's format from its content and never from its name, and the page reads the extension only
@@ -107,6 +122,10 @@ BOUNDS = [
     ("TRANSCRIPTION_SAMPLE_RATE", "TRANSCRIPTION_SAMPLE_RATE"),
     # D-137's profile picture: the Profile page refuses a larger file before sending it.
     ("MAX_PICTURE_BYTES", "MAX_PICTURE_BYTES"),
+    # CR-08's Applications page (S7-1b): the add form refuses a longer next step or notes before
+    # sending them.
+    ("APPLICATION_NEXT_STEP_MAX_LENGTH", "APPLICATION_NEXT_STEP_MAX_LENGTH"),
+    ("APPLICATION_NOTES_MAX_LENGTH", "APPLICATION_NOTES_MAX_LENGTH"),
 ]
 
 # (the client's export, the column width in apps/core/models.py it copies). The new Topic
@@ -128,10 +147,27 @@ VOCABULARIES = [
     ("EVIDENCE_MAP_RELATIONSHIP", "EVIDENCE_MAP_RELATIONSHIPS"),
 ]
 
+# (the client's export, the server tuple it copies), each a one-line array held equal in order,
+# element for element. Equal as sets is not enough where the page reads the order.
+ORDERED_VOCABULARIES = [
+    # CR-08's Applications page (S7-1b): it sorts by status in this order and offers the statuses,
+    # in it, as its filter's options.
+    ("APPLICATION_STATUS_VALUES", "APPLICATION_STATUS_VALUES"),
+    # The page's Live filter and its live badge.
+    ("LIVE_APPLICATION_STATUSES", "LIVE_APPLICATION_STATUSES"),
+    # The add form's source options, in this order.
+    ("APPLICATION_SOURCE_VALUES", "APPLICATION_SOURCE_VALUES"),
+]
+
 # `key: 'value',` inside an exported object, a single-quoted string on one line.
 OBJECT_ENTRY = re.compile(r"^\s+([A-Za-z_][A-Za-z0-9_]*): ('(?:[^'\\]|\\.)*'),?\s*$")
 # What else may sit inside such an object without being an entry.
 OBJECT_FILLER = re.compile(r"^\s*(//.*)?$")
+# A single-quoted string, as _javascript_string reads one.
+STRING_LITERAL = r"'(?:[^'\\]|\\.)*'"
+# `['value', 'value']`, a whole array on one line: single-quoted strings between commas, and nothing
+# else. An empty array matches, so that the test, not the reader, is what refuses one.
+ARRAY_OF_STRINGS = re.compile(rf"\[\s*(?:{STRING_LITERAL}(?:\s*,\s*{STRING_LITERAL})*\s*,?\s*)?\]")
 
 
 @pytest.fixture(scope="module")
@@ -187,6 +223,18 @@ def _exported_object(source: str, name: str) -> dict[str, str]:
             continue
         assert OBJECT_FILLER.match(line), f"{name} holds a line this test cannot read: {line.strip()!r}"
     return entries
+
+
+def _exported_array(source: str, name: str) -> list[str]:
+    """`export const <name> = ['value', ...]`, the whole array on its own line, in its order. A
+    right-hand side that is anything else fails here rather than being read in part: an array over
+    several lines, an element that is not a single-quoted string, a spread, a comment after it. So a
+    value written some other way cannot drop out of the comparison unseen."""
+    literal = _exported(source, name)
+    assert ARRAY_OF_STRINGS.fullmatch(literal), (
+        f"{name} is not a one-line array of single-quoted strings, which is all this test reads: {literal}"
+    )
+    return [_javascript_string(element) for element in re.findall(STRING_LITERAL, literal)]
 
 
 @pytest.mark.parametrize(("client_name", "server_name"), BOUNDS, ids=[client for client, _ in BOUNDS])
@@ -340,4 +388,19 @@ def test_the_clients_copy_of_each_vocabulary_lists_every_server_value_once(clien
         f"constants.js {client_name} holds {sorted(client)}; apps/core/constants.py "
         f"{server_name} is {sorted(server)}. A value the client does not list is displayed "
         "with no rule of its own (D-51)."
+    )
+
+
+@pytest.mark.parametrize(
+    ("client_name", "server_name"), ORDERED_VOCABULARIES, ids=[client for client, _ in ORDERED_VOCABULARIES]
+)
+def test_the_clients_copy_of_each_ordered_list_equals_the_servers_in_order(client_source, client_name, server_name):
+    client = _exported_array(client_source, client_name)
+    server = list(getattr(constants, server_name))
+    # Not vacuous: the array was read and holds at least one value.
+    assert client, f"{client_name} was read as {client}"
+    assert client == server, (
+        f"constants.js {client_name} is {client}; apps/core/constants.py {server_name} is {server}. "
+        "The page would offer, sort or filter by a value the server does not hold, leave out one it "
+        "does, or order them other than the server does."
     )

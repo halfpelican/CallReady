@@ -17,9 +17,22 @@ values the views send, as ``apps/accounts/tests/test_password_policy_agreement.p
 password policy. It reads each ``export const`` line as text and runs no JavaScript, so it
 passes on a machine with nothing but Python.
 
-Beyond the copies listed in ``CLIENT_COPIES``, every ``*_CODE`` the client exports must name a
-constant of ``apps/api/views.py`` with the same value, so a new copy is held to the same rule from
-the day it is added.
+**Where the server's constants are.** The platform's codes that the client copies are constants of
+``apps/api/views.py``. CallReady's application routes (CR-01, S2-2) send theirs from
+``apps/api/application_views.py``, which lives apart from ``views.py`` so that a later merge of
+the platform's code does not meet CallReady's in the same file. ``SERVER_MODULES`` names those
+two, and no other module is searched. A code is found in the module whose own source assigns it
+at the top level, and in exactly one of them. None means the client copies a code the server does
+not define, or one renamed under it; two would let a screen equal one value while a route sends
+the other. A module that only imports a code does not hold it here: ``application_views.py`` sends
+``JOB_AD_REQUIRED_CODE``, which it imports from ``apps/applications/models.py``, so to this test
+that code is the model's and not the view's. The value compared is the imported module's, the one
+the views send, not the text of its source. Each module named must define a code the client
+exports, so the list does not keep a module that holds none.
+
+Beyond the copies listed in ``CLIENT_COPIES``, every ``*_CODE`` the client exports must be a
+constant of one of those modules with the same value, so a new copy is held to the same rule from
+the day it is added. A code exported from two files is checked in each.
 
 **FR-03 (D-130) lists one code that is not an in-flight one.** ``ACCOUNT_LOCKED_CODE``, in
 ``frontend/src/api/auth.js``, is how the sign-in page tells login's 403 for a locked account,
@@ -27,22 +40,39 @@ which carries the countdown's ``retry_after``, from any other 403. A drifted cop
 as an ordinary refusal: no countdown, Sign in left enabled, and the message that names an
 administrator never shown. The sweep held its value from the day it was exported. Listing it in
 ``CLIENT_COPIES`` also fails when it stops being exported, which the sweep alone does not notice.
+
+**CR-08 (S7-1b, 1 December 2026) adds a 409.** ``TOO_MANY_APPLICATIONS_CODE``, in
+``frontend/src/api/applications.js``, is how the Applications page tells the 409 that
+``POST /api/applications`` answers an account already holding ``MAXIMUM_APPLICATIONS_PER_OWNER``
+from any other 409. A drifted copy reads the cap as an ordinary refusal: the page asks the user to
+check the form, which cannot help, and never says to delete an application to add another. Its
+server constant is in ``apps/api/application_views.py``. It is listed in ``CLIENT_COPIES`` for the
+reason ``ACCOUNT_LOCKED_CODE`` is.
 """
 
 from __future__ import annotations
 
 import ast
+import functools
 import re
 from pathlib import Path
 
 import pytest
 from django.conf import settings
 
-from apps.api import views
+from apps.api import application_views, views
 
 FRONTEND_SOURCE = Path(settings.BASE_DIR) / "frontend" / "src"
 
-# The client's copies the screens branch on, and the file each one is exported from.
+# The modules a code's server constant may be defined in, and the only ones searched. A code
+# resolves in the one whose own source assigns it, never in one that imports it.
+SERVER_MODULES = [
+    views,  # the platform's routes
+    application_views,  # CallReady's application routes (CR-01, CR-02)
+]
+
+# The client's copies the screens branch on, and the file each one is exported from. The server
+# module is not listed: `_server_constant` finds the one in SERVER_MODULES that defines the code.
 CLIENT_COPIES = [
     ("ASK_IN_FLIGHT_CODE", FRONTEND_SOURCE / "api" / "ask.js"),
     ("INGESTION_IN_FLIGHT_CODE", FRONTEND_SOURCE / "api" / "ingestion.js"),
@@ -55,6 +85,9 @@ CLIENT_COPIES = [
     # FR-02 and FR-03 (D-130): the sign-in page tells the locked account's 403 from any other
     # 403 by this, and only then runs the countdown from its `retry_after`.
     ("ACCOUNT_LOCKED_CODE", FRONTEND_SOURCE / "api" / "auth.js"),
+    # CR-08 (S7-1b): the Applications page tells the create's 409 for an account at its cap from
+    # any other 409 by this, and only then says to delete an application to add another.
+    ("TOO_MANY_APPLICATIONS_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
 ]
 
 # `export const NAME_CODE = '...'`, a single-quoted string on one line, as both files write it.
@@ -68,6 +101,58 @@ def _exported_codes(path: Path) -> dict[str, str]:
     return {name: ast.literal_eval(literal) for name, literal in EXPORTED_CODE.findall(source)}
 
 
+def _module_path(module) -> str:
+    """`apps.api.views` as `apps/api/views.py`, for the failure messages."""
+    return module.__name__.replace(".", "/") + ".py"
+
+
+@functools.cache
+def _names_assigned_in(module) -> frozenset[str]:
+    """Every name `module`'s own source assigns at its top level. A name it imports is not one,
+    so a code is found where it is written and not wherever it is borrowed."""
+    tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+    names = set()
+    for statement in tree.body:
+        if isinstance(statement, ast.Assign):
+            targets = statement.targets
+        elif isinstance(statement, ast.AnnAssign):
+            targets = [statement.target]
+        else:
+            continue
+        names.update(target.id for target in targets if isinstance(target, ast.Name))
+    return frozenset(names)
+
+
+def _server_constant(name: str, client: str) -> tuple[str, str]:
+    """The module of SERVER_MODULES that defines `name`, and the string the server sends for it.
+
+    Exactly one module must assign it: none, and the client copies a code the server does not
+    define; two, and a screen could equal one while a route sends the other. `client` says which
+    copy asked, for the messages. The value is read from the imported module, as the views send it.
+    """
+    looked_in = ", ".join(_module_path(module) for module in SERVER_MODULES)
+    defined_in = [module for module in SERVER_MODULES if name in _names_assigned_in(module)]
+    if not defined_in:
+        borrowed_by = [_module_path(module) for module in SERVER_MODULES if hasattr(module, name)]
+        pytest.fail(
+            f"{client}, and no server module defines {name}. Looked in {looked_in}."
+            + (
+                f" {', '.join(borrowed_by)} has it without assigning it at its top level (an import?): "
+                "add the module that defines it to SERVER_MODULES."
+                if borrowed_by
+                else ""
+            )
+        )
+    assert len(defined_in) == 1, (
+        f"{client}, and {name} is defined in more than one server module: "
+        f"{', '.join(_module_path(module) for module in defined_in)}. One defines it; the rest import it."
+    )
+    (module,) = defined_in
+    server = getattr(module, name, None)
+    assert isinstance(server, str), f"{_module_path(module)} defines {name} as {server!r}, not a string"
+    return _module_path(module), server
+
+
 @pytest.mark.parametrize(("name", "path"), CLIENT_COPIES, ids=[name for name, _ in CLIENT_COPIES])
 def test_the_clients_copy_of_each_in_flight_code_equals_the_one_the_server_sends(name, path):
     if not path.exists():
@@ -77,24 +162,32 @@ def test_the_clients_copy_of_each_in_flight_code_equals_the_one_the_server_sends
         )
     client = _exported_codes(path)
     assert name in client, f"{name} is not exported from {path.name}; did it move or get renamed?"
-    server = getattr(views, name, None)
-    assert isinstance(server, str), f"apps/api/views.py no longer defines {name} as a string"
+    module, server = _server_constant(name, f"{path.name} exports {name}")
     assert client[name] == server, (
-        f"{path.name} has {name} = {client[name]!r}, and the server sends {server!r}. The screen "
+        f"{path.name} has {name} = {client[name]!r}, and {module} sends {server!r}. The screen "
         "would not tell the reply that carries it from another of the same status: an in-flight "
-        "429 from the rate limit's, or the locked account's 403 from any other."
+        "429 from the rate limit's, or the locked account's 403 or the application cap's 409 from "
+        "any other."
     )
 
 
 def test_every_code_the_client_exports_is_a_server_constant_with_the_same_value():
-    exported = {}
+    # A list, not a dict by name, so a code exported from two files is checked in both.
+    exported = []
     for path in sorted(FRONTEND_SOURCE.rglob("*.js")) + sorted(FRONTEND_SOURCE.rglob("*.jsx")):
         for name, value in _exported_codes(path).items():
-            exported[name] = (value, path.relative_to(FRONTEND_SOURCE).as_posix())
+            exported.append((name, value, path.relative_to(FRONTEND_SOURCE).as_posix()))
 
     # Not vacuous: the sweep finds every copy the screens branch on.
-    assert {name for name, _ in CLIENT_COPIES} <= exported.keys()
+    assert {name for name, _ in CLIENT_COPIES} <= {name for name, _, _ in exported}
 
-    for name, (value, where) in exported.items():
-        server = getattr(views, name, None)
-        assert server == value, f"frontend/src/{where} exports {name} = {value!r}; apps/api/views.py has {server!r}"
+    defining_modules = set()
+    for name, value, where in exported:
+        module, server = _server_constant(name, f"frontend/src/{where} exports {name} = {value!r}")
+        assert server == value, f"frontend/src/{where} exports {name} = {value!r}; {module} has {server!r}"
+        defining_modules.add(module)
+
+    # Nor is SERVER_MODULES: each module named defines a code the client exports, so no module is
+    # searched that holds none.
+    unused = {_module_path(module) for module in SERVER_MODULES} - defining_modules
+    assert not unused, f"SERVER_MODULES names {sorted(unused)}, and no code the client exports is defined there"

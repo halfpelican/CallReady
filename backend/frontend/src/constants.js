@@ -465,6 +465,24 @@ export const EVIDENCE_MAP_RELATIONSHIP = {
 export const MEETING_SUMMARY_POLL_MS = 3000
 
 /**
+ * Applications constants (CR-01 / CR-08, S7-1b), mirroring apps/core/constants.py.
+ * Statuses are in pipeline order (`APPLICATION_STATUS_VALUES`); `LIVE_APPLICATION_STATUSES`
+ * are the active stages; `APPLICATION_SOURCE_VALUES` are the stored source choices.
+ * `apps/api/tests/test_front_end_constants_agreement.py` should hold these equal to the server.
+ */
+export const APPLICATION_STATUS_VALUES = ['Draft', 'Applied', 'Contacted', 'Interview', 'Offer', 'Rejected', 'Withdrawn', 'Closed']
+export const LIVE_APPLICATION_STATUSES = ['Applied', 'Contacted', 'Interview']
+export const APPLICATION_SOURCE_VALUES = ['Seek', 'LinkedIn', 'direct', 'uni', 'other']
+export const APPLICATION_NEXT_STEP_MAX_LENGTH = 1_000
+export const APPLICATION_NOTES_MAX_LENGTH = 10_000
+
+/**
+ * A whole number as a sentence writes it, thousands grouped: 1,024. Read by
+ * character-limit hints, validation messages and the proposal-too-long notice (D-135).
+ */
+const COUNT_FORMAT = new Intl.NumberFormat('en-AU')
+
+/**
  * Client-side validation text. Fixed here so every form says the same thing.
  * The password rules themselves live in src/utils/password.js, which is the
  * single copy of the policy the server also enforces (FR-01).
@@ -528,6 +546,11 @@ export const VALIDATION = {
   // item added by hand. Refused before any request; the server answers 400
   // `{"description": [...]}` for a blank one regardless (CLAUDE.md §6, invariant 4).
   actionItemDescriptionRequired: 'Enter a description.',
+  // CR-01 / CR-08 applications create validation.
+  applicationRoleTitleRequired: 'Enter a role title.',
+  applicationEmployerRequired: 'Enter an employer.',
+  applicationNextStepTooLong: `Next step can be at most ${COUNT_FORMAT.format(APPLICATION_NEXT_STEP_MAX_LENGTH)} characters.`,
+  applicationNotesTooLong: `Notes can be at most ${COUNT_FORMAT.format(APPLICATION_NOTES_MAX_LENGTH)} characters.`,
 }
 
 /**
@@ -546,13 +569,6 @@ function dimensionWords(dimension) {
   const key = String(dimension ?? '').toLowerCase()
   return DIMENSION_WORDS[key] ?? { one: key, many: key }
 }
-
-/**
- * A whole number as a sentence writes it, thousands grouped: 1,024. Read by the
- * sentence about a proposal too long to become a tag (D-135), whose length nothing on
- * the page bounds.
- */
-const COUNT_FORMAT = new Intl.NumberFormat('en-AU')
 
 /**
  * Fixed, user-facing text for every screen: auth and roles, then ingestion and
@@ -2182,4 +2198,74 @@ export const TEXT = {
   // The 429: the `tagging` limit, which adding a tag counts against too.
   departmentLimitReached: (when) =>
     `The limit on adding tags and departments has been reached, so this department was not added. You can try again ${when}.`,
+
+  /* ---- CallReady: applications (CR-08, S7-1b) --------------------------- */
+  applicationsHeading: 'Applications',
+  applicationsIntro: 'Track your job applications, their status and next steps.',
+  applicationsListHeading: 'Your applications',
+  applicationsFilterFormLabel: 'Filter applications',
+  applicationsFilterQLabel: 'Filter by role or employer',
+  applicationsFilterQHint: 'Matches text in the role title or employer.',
+  applicationsFilterStatusLabel: 'Status',
+  applicationsFilterStatusAll: 'All statuses',
+  applicationsFilterStatusLive: 'Live (Applied, Contacted, Interview)',
+  applicationsFilterNameQ: 'Role or employer contains',
+  applicationsFilterNameStatus: 'Status',
+  applicationsResetSort: 'Reset order to newest first',
+  applicationsCount: (shown, total, filtered) => {
+    if (filtered) {
+      return total === 1
+        ? `Showing ${shown} of 1 application.`
+        : `Showing ${shown} of ${total} applications.`
+    }
+    return shown === 1 ? 'Showing 1 application.' : `Showing ${shown} applications.`
+  },
+  applicationsTableCaption: 'Your job applications. Every column heading is a button that sorts by that column.',
+  applicationsColumnRole: 'Role',
+  applicationsColumnEmployer: 'Employer',
+  applicationsColumnStatus: 'Status',
+  applicationsColumnApplied: 'Applied on',
+  applicationsColumnCloses: 'Closes on',
+  applicationsColumnNextStep: 'Next step',
+  applicationsNextStepDue: (date) => `Due ${date}`,
+  loadingApplications: 'Loading applications…',
+  noApplications: 'No applications have been added yet.',
+  applicationsNoMatchTitle: 'No applications match these filters',
+  applicationsNoMatch: 'Remove a filter, or clear them all, to see more applications.',
+  applicationsLoadFailed: 'Could not load applications',
+  applicationAddOpen: 'Add application',
+  applicationFormHeading: 'Add an application',
+  applicationFormDraftNote: 'New applications start as Draft.',
+  applicationRoleTitleLabel: 'Role title',
+  applicationEmployerLabel: 'Employer',
+  applicationRoleTypeLabel: 'Role type (optional)',
+  applicationSourceLabel: 'Source (optional)',
+  applicationSourceNone: 'Not recorded',
+  applicationSourceLabels: {
+    Seek: 'Seek',
+    LinkedIn: 'LinkedIn',
+    direct: 'Direct',
+    uni: 'University',
+    other: 'Other',
+  },
+  applicationSourceUrlLabel: 'Link to the job ad (optional)',
+  applicationAppliedOnLabel: 'Applied on (optional)',
+  applicationClosesOnLabel: 'Closes on (optional)',
+  applicationNextStepLabel: 'Next step (optional)',
+  applicationNextStepHint: `Up to ${COUNT_FORMAT.format(APPLICATION_NEXT_STEP_MAX_LENGTH)} characters.`,
+  applicationNextStepDueLabel: 'Next step due (optional)',
+  applicationResumeVersionLabel: 'Resume version (optional)',
+  applicationNotesLabel: 'Notes (optional)',
+  applicationNotesHint: `Up to ${COUNT_FORMAT.format(APPLICATION_NOTES_MAX_LENGTH)} characters.`,
+  applicationSubmit: 'Save application',
+  applicationSaving: 'Saving…',
+  applicationCancel: 'Cancel',
+  applicationSavingStatus: 'Saving application…',
+  applicationCreatedTitle: 'Application added',
+  applicationCreated: (roleTitle, employer) => `Added “${roleTitle}” at ${employer} as Draft.`,
+  applicationCreateFailedTitle: 'Could not add application',
+  applicationsAtLimit: 'No more applications can be added to this account. Delete one to add another.',
+  applicationRateLimited: (when) =>
+    `You have made too many changes to applications in a short time, so this application was not saved. What you entered is still in the form, and you can try again ${when}.`,
+  applicationCreateRejected: 'This application could not be saved. Check the form and try again.',
 }

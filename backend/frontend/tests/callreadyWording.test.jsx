@@ -131,6 +131,13 @@ describe('S7-1a: CallReady branding, navigation and wording', () => {
       await within(nav).findByText(`Signed in as ${user.name}`)
 
       expect(within(screen.getByRole('banner')).getByText('CallReady')).toBeTruthy()
+      const navNames = within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+      expect(navNames[0]).toBe('Dashboard')
+      expect(navNames[1]).toBe('Applications')
+      expect(navNames[2]).toBe('Documents')
+      expect(within(nav).getByRole('link', { name: 'Applications' }).getAttribute('href')).toBe('/applications')
       expect(within(nav).getByRole('link', { name: 'Calls and interviews' }).getAttribute('href')).toBe('/meetings')
       expect(within(nav).queryByRole('link', { name: 'Meetings' })).toBeNull()
       expect(within(nav).getByRole('link', { name: 'Documents' }).getAttribute('href')).toBe('/documents')
