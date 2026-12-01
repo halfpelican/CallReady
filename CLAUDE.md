@@ -10,6 +10,7 @@ backend/     The platform fork: apps/, config/, frontend/, docs/, its own CLAUDE
 docs/        SPEC.md, BACKLOG.md, decisions/ (CallReady's C- decisions)
 demo-data/   Synthetic data only
 .claude/     All eight agents live here, at the root
+.agents/     Rules for Gemini in Antigravity, with AGENTS.md and GEMINI.md at the root
 .github/     CI for Android and for the platform
 ```
 
@@ -48,7 +49,7 @@ Before any work inside `backend/`, read `backend/CLAUDE.md`. It governs everythi
 |---|---|
 | `django-backend` | Models, migrations, serializers, routes, auth, `backend/apps/applications/` |
 | `rag-pipeline` | Ingestion, retrieval, generation, the provider interface, prep cards |
-| `react-frontend` | Everything under `backend/frontend/` |
+| `react-frontend` | Everything under `backend/frontend/`. Not used while Gemini holds the front end (see "Gemini builds the front end") |
 | `android-builder` | Everything under `android/` |
 | `test-engineer` | The pytest and front-end suites |
 | `docs-researcher` | Confirming Android, hosting, Anthropic, Voyage and library behaviour from current docs |
@@ -80,6 +81,16 @@ When to stop:
 - When anything in the tree looks wrong.
 
 Parallel work: `android/` and `backend/` may run in parallel. Inside `backend/`, one agent at a time unless their files do not overlap and no migration is involved. Subagents do not run git commands that change state; only the orchestrator commits.
+
+Gemini builds the front end (Benjamin's ruling of 1 December 2026):
+
+- Gemini, running in Antigravity, builds CR-08 in `backend/frontend/`, ahead of its place in the backlog. Its rules are `AGENTS.md`, `GEMINI.md` and `.agents/rules/`. Benjamin drives it and approves its plan and each slice. Do not delegate front-end work to `react-frontend` unless he says so.
+- Each slice is its own ticket, S7-1a to S7-1d in `docs/BACKLOG.md`, one commit each.
+- Gemini edits only `backend/frontend/` and never runs a git command that changes state, `pytest`, Docker, Gradle or a database command.
+- Modified or untracked files under `backend/frontend/` are expected while it works. They are not a reason to stop, and they stay out of every other ticket's commit. Do not edit, format or revert them.
+- When Benjamin says a slice is ready, the orchestrator treats it as a builder's finished work: run `npm run lint`, `npm run build` and `npm test` in `backend/frontend/`, then `pytest`, because some server tests read front-end files. Add a case to `backend/apps/api/tests/test_front_end_constants_agreement.py` for any server value Gemini reports restating. Send it to `requirements-auditor` against CR-08. On PASS, tick the slice's ticket and commit it by path.
+- Must-fix items from the audit go to Benjamin to pass to Gemini, not to a subagent.
+- One heavy process at a time still holds across both tools: do not start `pytest` while Gemini is running the front-end suite.
 
 ## Hard rules
 
