@@ -60,6 +60,7 @@ Inherited decisions keep their `D-` numbers in `backend/docs/decisions.md`. Call
 | C-07 | AI provider is `anthropic` (Claude Haiku 5.5 + Voyage `voyage-4`). The hosted database is an anthropic database and stays one (D-131). FLM remains available for offline development on its own database | Settled |
 | C-08 | Android: Kotlin, Jetpack Compose, Room, Hilt, Retrofit, minSdk 29 | Settled |
 | C-09 | Requirement IDs are `CR-nn`. Commits keep this repository's existing convention, `S<stage>-<n>: <what changed>`, one per ticket. The platform's migration rules and invariants in `backend/CLAUDE.md` apply to all backend work | Settled |
+| C-15 | Everything CallReady creates is visible to the owner role only by default: applications, contacts, phone numbers, status events, call records, prep cards, and any Document or Meeting created through or linked to an application. Sharing is always an explicit act. New CallReady code checks permissions, never role names | Settled |
 
 ## 5. Requirements
 

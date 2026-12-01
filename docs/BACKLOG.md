@@ -96,3 +96,4 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 - [ ] P-11 Knowledge-gap log renamed and surfaced as "what to prepare"
 - [ ] P-12 Hosting upgrade to Cloud Run + Cloud SQL + object storage, if wanted for the portfolio
 - [ ] P-13 Add CallReady to resume, LinkedIn and Seek profile
+- [ ] P-14 (v2): Hiring-panel access. Per-employer role, expiring invitations, a published subset of documents, grounded Q&A over that subset only, and a log of panel questions visible to the applicant. Needs a `security-reviewer` design pass before any build. Not to be built now (C-15). The design pass reopens C-14's ruling 5, which holds only while a deployment has one account that can own applications and no administrator other than the applicant. Hiring-panel accounts must never be able to own an application or change the visibility of the applicant's documents
