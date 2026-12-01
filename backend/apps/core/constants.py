@@ -1259,3 +1259,38 @@ APPLICATION_SOURCE_VALUES = ("Seek", "LinkedIn", "direct", "uni", "other")
 # (LibPhoneNumberNormaliser.DEFAULT_REGION), and the two must agree (apps/applications/
 # phone_numbers.py).
 PHONE_NUMBER_DEFAULT_REGION = "AU"
+
+# --- CallReady: the applications routes (CR-01, S2-2; C-13) -----------------------------------
+# The name a contact saved without one is given (Benjamin's ruling for S2-2): a missing, blank or
+# whitespace-only name. The user can rename it. Contact.save() applies it, so every path that
+# saves a contact does (apps/applications/models.py).
+DEFAULT_CONTACT_NAME = "Hiring Panel"
+# The most phone numbers one contact holds (S2-2). Every number is parsed by libphonenumber while
+# the request holds its application's row lock, so the bound is on one request's work, as
+# MAXIMUM_ACTION_ITEMS_PER_MEETING bounds a meeting's. Set by the build, not by a ruling: a
+# recruiter's mobile, a desk line and a switchboard is three.
+MAXIMUM_PHONE_NUMBERS_PER_CONTACT = 10
+# The rest of S2-2's limits, Benjamin's ruling of 1 December 2026 on the security review of S2-2.
+# The list routes are not paginated, so the counts are what bound a reply, and the phone's sync
+# (S2-5), which carries every application with its contacts.
+# - The most contacts one application holds, counted under the application's row lock.
+MAXIMUM_CONTACTS_PER_APPLICATION = 50
+# - The most applications one owner holds, counted when one is created. Not under a lock: two
+#   creates at once may each see one place left, and the owner then holds a few over the limit.
+#   A strict count would need a lock on the owner's row, which nothing else on these routes takes.
+MAXIMUM_APPLICATIONS_PER_OWNER = 2000
+# - The most status events one application holds through the routes (Benjamin's ruling on the
+#   second round of S2-2's security review). Every event comes back in GET /api/applications/{id},
+#   so a status flipped back and forth would grow that reply without end. The first event, written
+#   on create, counts. The routes' limit, not the model's: Application.change_status() is uncapped.
+MAXIMUM_STATUS_EVENTS_PER_APPLICATION = 200
+# - The longest ``notes`` and ``next_step`` an application may hold, in characters. Serializer
+#   limits only: the columns are TEXT, unchanged, so no migration.
+APPLICATION_NOTES_MAX_LENGTH = 10_000
+APPLICATION_NEXT_STEP_MAX_LENGTH = 1_000
+# POST, PATCH and DELETE on /api/applications and the routes under it, scope "applications": one
+# budget per user, as "action_items" is for FR-16's writes. They call no provider; the rate bounds
+# how fast one account can write rows. Reading is not throttled. The figure is action_items' own,
+# set by the build, not by a ruling: a person entering an application and its contacts sends a few
+# requests a minute.
+APPLICATION_THROTTLE_RATE = "30/min"

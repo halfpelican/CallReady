@@ -125,7 +125,7 @@ Signing out clears the synced rows of the cache and the sync-state row. Demo row
 1. **Destructive migration.** That decision limited the wipe-on-schema-change fallback to debug builds before real data reached the phone. It is replaced. The cache is now disposable, because the next sync pulls it again, so the only real data a wipe can destroy is unsent notes in the outbox. The tickets the decision names (S7-1b, S7-2, P-5) are numbers from the first backlog, and no ticket in the v0.2 backlog carried the work. S6-4b now does; see "Closed with this note".
 2. **`nextStepDue` on a call record** stays, as a field of the outbox row. Its open question, whether saving the form also sets the application's own next-step date, is now a server question for S6-4, because the phone no longer writes applications.
 3. **Match score as a whole number** is no longer a phone matter. The ticket that builds CR-10 decides its shape.
-4. **A contact named "Hiring Panel".** That rule was for the phone's add-a-number form, which the first release no longer has. Whether the default applies where contacts are created is for S2-2.
+4. **A contact named "Hiring Panel".** That rule was for the phone's add-a-number form, which the first release no longer has. Whether the default applies where contacts are created is for S2-2. (S2-2 settled it on 2026-12-01: it applies on the server; see C-13.)
 
 ## What later tickets pick up
 

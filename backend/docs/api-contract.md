@@ -2447,3 +2447,165 @@ address.
   - **It leaves FR-03's lock and count as they were** (D-137: "No, the lock stays"). A locked account
     stays locked, and the new password meets the lock's `403` at sign-in until the lock ends or an
     Administrator releases it.
+
+## CallReady — CR-01 applications (S2-2, C-13)
+
+CallReady's routes, not the platform's: CR-01 in the repository root's `docs/SPEC.md`, the data
+model in `docs/decisions/2026-12-01-C-13-applications-data-model.md` (also at the root) and the
+tables in `docs/schema-v1.md` §1. No FR enumerates these codes; each is Benjamin's ruling for S2-2,
+C-13's, or a rule this contract already has. The views are `apps/api/application_views.py` and
+the serializers `apps/api/application_serializers.py`.
+
+**A session from either role, and owner only** (Benjamin's ruling). Every route needs a signed-in
+session (`401` without one) and no permission code. An application belongs to the user who created
+it, and every route reaches only the caller's own: an Administrator gets no wider view. **Someone
+else's application is `404`, never `403`**, with exactly the body an id that names nothing gets,
+`{"detail": "No Application matches the given query."}`, and so is a `contact_id` that is not one
+of the application's in the path, whoever owns the application it is really on. Nothing in a reply
+or an error tells "exists but not yours" from "does not exist".
+
+**The order on every write** is fixed: the `401`, the CSRF `403`, the `applications` rate's `429`,
+the `404`, a count cap's `409`, then the `400`s, the body bound's (below) first. The application's
+row is locked before the body is read, so the `404` comes before any `400`, and two writes to one
+application take turns. `POST /api/applications` names no application, so it has no `404`; its
+`409` comes before its body is read.
+
+| Method | Path | Auth | Success | Failures |
+|---|---|---|---|---|
+| GET | `/api/applications` | session, both roles, owner only | `200 [application object, ...]`, the caller's own, newest first by `created_at`, then by `application_id` for two created in one instant. No contacts or history. Not paginated: `MAXIMUM_APPLICATIONS_PER_OWNER` bounds it | `401` |
+| POST | `/api/applications` | session, both roles | `201` the application detail. Body: any of the editable fields (below); `role_title` and `employer` are required, and `status` may be given, `"Draft"` when it is not. The caller is the owner: an `owner` or `owner_id` in the body is ignored, as is any other key that is not a field. Writes the first status event, `sequence` 1, from `""` to the status created with, by the caller | `409 {"detail": "You already have 2000 applications, the most one account can hold. Delete one to add another.", "code": "too_many_applications"}` when the caller already holds `MAXIMUM_APPLICATIONS_PER_OWNER` (2,000), before the body is read; `400` in DRF's shape, keyed on the field: a missing or blank `role_title` or `employer`, a text field over its length (255 characters; `notes` 10,000; `next_step` 1,000), `null` for a text field, a `status` or `source` outside its list (exact spelling; the message is `"Not one of the allowed values."`, which repeats nothing), a `source_url` that is not an `http`, `https`, `ftp` or `ftps` address or is over 2,048 characters, a date not written `YYYY-MM-DD`, a NUL or a lone surrogate in any text; `400 {"non_field_errors": ["Invalid data. Expected a dictionary, but got list."]}` for a body that is not an object; `401`; `429` past the `applications` rate. Nothing is written for any of them |
+| GET | `/api/applications/{id}` | session, owner only | `200` the application detail: the application with its `contacts`, each with its `phone_numbers`, and its `status_events` in `sequence` order | `401`; `404` |
+| PATCH | `/api/applications/{id}` | session, owner only | `200` the application detail. Body: any of the editable fields; one left out is unchanged. `""` clears an optional text field and `null` an optional date; `null` for a text field is a `400`. Writes no status event; the status is never written by an edit | `400 {"detail": "The status is not changed by an edit. Send it to POST /api/applications/{id}/status, which records the change. Nothing was saved.", "code": "use_status_route"}` for a body holding a `status` key, whatever its value, the stored status included; `400 {"non_field_errors": ["Send at least one field to change."]}` for a body naming no editable field; `400` keyed on the field, as `POST`; `401`; `404`; `429`. Nothing is saved for any of them |
+| DELETE | `/api/applications/{id}` | session, owner only | `204`, no body. The application goes with its contacts, their numbers and its status events | `401`; `404`; `429` |
+| POST | `/api/applications/{id}/status` | session, owner only | `200` the application detail. Body `{"status": "Applied"}`. Through `Application.change_status()` only: the status and one status event are written in one transaction, the event from the stored status to the new one, by the caller, numbered one past the application's last. The status already stored is the same `200` and writes nothing, neither an event nor `updated_at` | `409 {"detail": "This application's status history already has 200 entries, the most one application can hold, so its status cannot be changed again. Nothing was changed.", "code": "too_many_status_changes"}` when the application already holds `MAXIMUM_STATUS_EVENTS_PER_APPLICATION` (200) status events, the first one written on create included, counted under its row lock after the `404` and before the body is read, so a full application answers it for every body, the status already stored included, and an invalid one; `400 {"status": [...]}` missing, null, blank or not one of the eight, exact spelling, `"Not one of the allowed values."` for a value outside the list; `401`; `404`; `429`. Nothing is written for any of them |
+| POST | `/api/applications/{id}/contacts` | session, owner only | `201` the contact object. Body: any of `name`, `organisation`, `role`, `email` and `phone_numbers`, a list of `{"number": "...", "label": "..."}` with `number` required. The contact and its numbers are written in one transaction, on the application in the path: an `application` or `application_id` in the body is ignored, and so are an entry's `e164` and `contact`. A missing, blank, whitespace-only or `null` `name` is stored as `"Hiring Panel"` | `409 {"detail": "This application already has 50 contacts, the most one application can hold. Delete one to add another.", "code": "too_many_contacts"}` when the application already holds `MAXIMUM_CONTACTS_PER_APPLICATION` (50), counted under its row lock; `400` keyed on the field: `name`, `organisation`, `role` or a `label` over 255 characters, an `email` that is not an address or is over 254, a NUL or a lone surrogate in any text; `phone_numbers` in one of three shapes: `400 {"phone_numbers": ["This field may not be null."]}` for `null`, `400 {"phone_numbers": {"non_field_errors": ["Expected a list of items but got type \"str\"."]}}` for a value that is not a list (the type named is the one sent) and `400 {"phone_numbers": {"non_field_errors": ["Ensure this field has no more than 10 elements."]}}` for more than 10 entries (`MAXIMUM_PHONE_NUMBERS_PER_CONTACT`), and `400 {"phone_numbers": {"1": {"number": [message]}}}` for an entry refused: without a `number` (`"This field is required."`), or a number refused, below, keyed on its place in the list, counted from 0, and holding only the entries refused, as DRF 3.18 keys a list's item errors; `401`; `404`; `429`. Nothing is written for any of them |
+| PATCH | `/api/applications/{id}/contacts/{contact_id}` | session, owner only | `200` the contact object. Body: any of the same fields. **`phone_numbers` replaces the contact's numbers** with the list sent, `[]` removing them all, in the same transaction as the rest of the edit; leaving the key out leaves the numbers alone. Every entry needs its `number`, in a `PATCH` as in a `POST`. A blank or `null` `name` is stored as `"Hiring Panel"` | `400` as `POST`, with the same three shapes for `phone_numbers`, including `{"phone_numbers": {"0": {"number": ["This field is required."]}}}` for an entry without a `number`; `400 {"non_field_errors": ["Send at least one field to change."]}` for a body naming no field; `401`; `404` the application, or a `contact_id` not on it; `429`. Nothing is saved for any of them: the whole body is validated before anything is written, so a refused number leaves the old numbers and every other field as they were |
+| DELETE | `/api/applications/{id}/contacts/{contact_id}` | session, owner only | `204`, no body. The contact goes with its numbers; the application and its other contacts stay | `401`; `404` as `PATCH`; `429` |
+
+**The caps bound every list, since nothing here is paginated** (Benjamin's ruling on the security
+review of S2-2): at most 2,000 applications per owner, 50 contacts per application, 10 numbers
+per contact and, since the review's second round, 200 status events per application, the first
+one written on create included. The contact and status caps are counted under the application's
+row lock, so two requests cannot both take the last place. The status cap is these routes', not
+the model's: `Application.change_status()` itself writes any number of events. The application cap is counted without a lock, so two creates sent at once by
+one owner each holding 1,999 may both succeed, leaving 2,001; a strict count would need a lock on
+the owner's row, which no other route here takes. The `409` is the status FR-16 gives its 201st
+action item; the `code` is added here.
+
+**A number** is sent as typed and stored in E.164, normalised as the phone normalises it
+(libphonenumber, default region AU; `apps/applications/phone_numbers.py`). What was typed is not
+kept, and an extension (`"ext. 23"`, `"x23"`, `"extension 23"`, `"#23"`) is dropped. Each refusal
+is keyed on the number's place in the list, `{"phone_numbers": {"2": {"number": [message]}}}`, and
+its message never repeats the number:
+
+- **`"Enter the whole phone number, with its area code or country code."`** (code
+  `invalid_phone_number`): blank; not a number at all; not a possible length; a landline without
+  its area code; an Australian number whose significant part starts with 0, such as `"0061 ..."`.
+- **`"Letters in this number would be read as keypad digits. Type the number in digits; an
+  extension such as "ext. 23" may follow it."`** (code `letters_in_phone_number`), on the server
+  only (Benjamin's ruling for S2-2): letters libphonenumber would turn into digits, which it does
+  when the number, its extension taken off, holds three or more of them. `"0491 570 156 mob"` and
+  `"0491 570 156 (mobile)"` are refused, and so is `"0491 5P0 1JM"`, though the keypad spells the
+  right number with it: the rule is about letters being read as digits, not about which digits
+  they make. Letters the library does not read as digits are not refused by this rule; the library
+  drops them, and what is left is judged like any other number. A label before the number
+  (`"Mob: 0491 570 156"`) is dropped and the number stored is the one typed. One or two letters
+  after it (`"0491 570 156 mb"`) are dropped and lose nothing. One or two letters inside it are
+  dropped and the digits they stood for are lost: what remains is usually no longer a possible
+  number and is refused with `invalid_phone_number`, as `"0491 5P0 156"` is, and only when it is
+  still possible is it stored, short, with `valid` `false`, as `"0491 570 1JM"` is stored as
+  `"+614915701"`. (On a keypad, each example with letters in place of digits, `"0491 5P0 1JM"`,
+  `"0491 5P0 156"` and `"0491 570 1JM"`, spells the fiction mobile `0491 570 156`.) The phone has
+  no such rule and needs none: an incoming call's number has no letters.
+- **`"This number is already in this contact's list."`** (code `duplicate_phone_number`), on the
+  second of two entries that are the same number once normalised, such as `"0491 570 156"` and
+  `"+61 491 570 156"`. The same number may be on any number of other contacts and applications.
+
+The codes are the errors' own (`ErrorDetail.code`); like every `400` in DRF's shape, the body
+carries the messages and not the codes. The `use_status_route` refusal is a `detail` body, so it
+carries its `code`, as the platform's other coded refusals do.
+
+**A number that is possible but not valid is stored, and flagged.** `"0491 570"`, a mobile typed
+short, is a possible Australian number and is stored as `"+61491570"`, as the phone would store it
+(C-13, "Known and accepted"). Its `valid` is `false`, and the web page may warn about it. Every
+number on the phone's fiction-number allow-list is valid.
+
+**The application object** (the list's items), and **the application detail** (every other route
+that returns an application), which adds the last two keys:
+
+```json
+{"application_id": "uuid",
+ "role_title": "Graduate Data Analyst",
+ "employer": "Example Logistics Pty Ltd",
+ "role_type": "Graduate",
+ "source": "Seek",
+ "source_url": "https://jobs.example.com/listing/12345",
+ "status": "Applied",
+ "applied_on": "2026-11-20",
+ "closes_on": null,
+ "next_step": "Phone screen with the recruiter.",
+ "next_step_due": "2026-12-05",
+ "resume_version_label": "Graduate v3",
+ "notes": "",
+ "created_at": "2026-11-20T09:15:00+11:00",
+ "updated_at": "2026-11-21T14:02:11+11:00",
+ "contacts": [contact object, ...],
+ "status_events": [{"status_event_id": "uuid", "sequence": 1, "from_status": "",
+                    "to_status": "Draft", "changed_at": "2026-11-20T09:15:00+11:00"},
+                   {"status_event_id": "uuid", "sequence": 2, "from_status": "Draft",
+                    "to_status": "Applied", "changed_at": "2026-11-20T09:20:41+11:00"}]}
+```
+
+- **The editable fields** are every key from `role_title` to `notes` except `status`. `status` is
+  one of `"Draft"`, `"Applied"`, `"Contacted"`, `"Interview"`, `"Offer"`, `"Rejected"`,
+  `"Withdrawn"` and `"Closed"`, spelled as the phone stores them; any may follow any other.
+  `source` is one of `"Seek"`, `"LinkedIn"`, `"direct"`, `"uni"` and `"other"`, or `""` for not
+  recorded. A text field not recorded is `""` and a date not recorded is `null`: `""` clears an
+  optional text field, `null` clears an optional date, and `null` for a text field is a `400`.
+  `notes` holds at most 10,000 characters (`APPLICATION_NOTES_MAX_LENGTH`) and `next_step` at most
+  1,000 (`APPLICATION_NEXT_STEP_MAX_LENGTH`); every other text field 255, and `source_url` 2,048.
+- **A date** is written `YYYY-MM-DD` and nothing else: `20261120`, `2026-W47-5` and `2026-1-5`,
+  which Python would read, are a `400` with DRF's message, `"Date has wrong format. Use one of these
+  formats instead: YYYY-MM-DD."`.
+- **`created_at`** orders the list: a random id cannot say which application is newer (C-12).
+- **`status_events`** are the history, in `sequence` order, never `changed_at` order: two changes
+  can carry one timestamp. `from_status` is `""` on the first. An event carries no `changed_by`,
+  which through these routes is always the owner.
+- **Never `owner`.** Every application a caller can reach is their own, so the field would only
+  echo the requester, as `conversation` objects never carry `user`.
+
+**The contact object:**
+
+```json
+{"contact_id": "uuid",
+ "name": "Pat Placeholder",
+ "organisation": "Example Talent Partners",
+ "role": "Recruiter",
+ "email": "pat.placeholder@example.com",
+ "phone_numbers": [{"phone_number_id": "uuid", "e164": "+61370102481", "label": "desk", "valid": true},
+                   {"phone_number_id": "uuid", "e164": "+61491570156", "label": "mobile", "valid": true}]}
+```
+
+- **Order.** An application's contacts by `name`, then `contact_id`; a contact's numbers by `e164`,
+  then `phone_number_id`. Neither has a time of its own to order by, and ids are random.
+- **`valid`** is libphonenumber's judgement of the stored number, computed on every read and never
+  stored. It is never a reason to refuse a number.
+
+**Throttled.** Every `POST`, `PATCH` and `DELETE` above shares the `applications` scope, per user,
+at `APPLICATION_THROTTLE_RATE` (30 a minute), refused requests included, since the rate is checked
+before the body is read. A `429` carries DRF's body and `Retry-After`, and writes nothing, however
+valid the request. One user's budget is not another's. The two `GET`s are not throttled.
+
+**CSRF.** A write from a session needs the `X-CSRFToken` header, as every unsafe request of this
+contract does (D-21): without it, `403 {"detail": "CSRF Failed: ..."}` and nothing is written.
+
+**A JSON body is bounded before it is parsed.** A body declaring more than Django's
+`DATA_UPLOAD_MAX_MEMORY_SIZE` (2.5 MiB) is `400 {"detail": "Bad request."}`, refused unread,
+nothing written, as on every JSON route of this contract.
+
+**Nothing is logged** by these routes: no phone number, name or note reaches a log. Django's request
+log records a `4xx` or `5xx` with its method and path, which carry only ids.
+
+**Out of scope here:** the rule that `"Applied"` needs the job ad's text, setting `applied_on`
+automatically, and linking documents or meetings to an application (S2-3); device tokens (S2-4);
+the phone's sync (S2-5).

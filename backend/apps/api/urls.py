@@ -7,7 +7,7 @@ exposes the API root at ``/api/`` and takes viewsets from later stages.
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from . import views
+from . import application_views, views
 
 router = DefaultRouter()
 
@@ -135,4 +135,16 @@ urlpatterns = [
     # one, throttled in "tagging"; DELETE deactivates a department in use and deletes an unused one.
     path("departments", views.DepartmentListView.as_view(), name="department-list"),
     path("departments/<uuid:pk>", views.DepartmentDetailView.as_view(), name="department-detail"),
+    # CallReady, CR-01 (S2-2; C-13): applications, their status and their contacts. A session from
+    # either role, owner only, someone else's id 404. The routes with a segment after the id come
+    # first, for the reading habit's sake; none can collide with applications/<uuid:pk>.
+    path("applications", application_views.ApplicationsView.as_view(), name="application-list"),
+    path("applications/<uuid:pk>/status", application_views.ApplicationStatusView.as_view(),
+         name="application-status"),
+    path("applications/<uuid:pk>/contacts", application_views.ApplicationContactsView.as_view(),
+         name="application-contacts"),
+    path("applications/<uuid:pk>/contacts/<uuid:contact_id>",
+         application_views.ApplicationContactView.as_view(), name="application-contact"),
+    path("applications/<uuid:pk>", application_views.ApplicationDetailView.as_view(),
+         name="application-detail"),
 ] + router.urls

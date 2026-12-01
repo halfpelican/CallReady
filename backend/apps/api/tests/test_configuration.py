@@ -223,6 +223,16 @@ THROTTLED_ROUTES = {
     # D-137: a profile picture uploaded, which Pillow decodes and re-encodes. Its POST only: the
     # DELETE beside it and GET /api/users/{id}/picture are not throttled.
     ("user-own-picture", "POST"): "picture",
+    # CallReady, CR-01 (S2-2): every write to an application, its status and its contacts, in one
+    # budget of its own, as FR-16's action-item writes share theirs. The two GETs are not
+    # throttled. docs/api-contract.md, "CallReady — CR-01 applications".
+    ("application-list", "POST"): "applications",
+    ("application-detail", "PATCH"): "applications",
+    ("application-detail", "DELETE"): "applications",
+    ("application-status", "POST"): "applications",
+    ("application-contacts", "POST"): "applications",
+    ("application-contact", "PATCH"): "applications",
+    ("application-contact", "DELETE"): "applications",
 }
 
 

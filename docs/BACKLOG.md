@@ -29,7 +29,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 ## Stage 2 — Applications on the server
 
 - [x] S2-1 CR-01: `backend/apps/applications/` models and migration (Application, Contact, PhoneNumber, StatusEvent), E.164 normalisation on save, matching the phone's status list
-- [ ] S2-2 CR-01: routes for applications, contacts and status changes; API contract and schema docs updated; tests from both roles
+- [x] S2-2 CR-01: routes for applications, contacts and status changes; API contract and schema docs updated; tests from both roles
 - [ ] S2-3 CR-02: link Documents and Meetings to an Application; "Applied" requires the ad text and records the resume and cover letter sent
 - [ ] S2-4 CR-06: device-token sign-in for the phone (C-02), token list and revoke; `security-reviewer` review
 - [ ] S2-5 CR-06: one sync route returning every application with its contacts and numbers, and prep-card state for the live ones, for the signed-in user (C-12)

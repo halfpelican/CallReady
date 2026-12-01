@@ -691,6 +691,19 @@ ROUTES_RETURNING_NO_SOURCE_ROWS = {
     ("api/transcriptions", "POST"): (
         "The text of the audio segment the caller has just sent, and that segment's length and level."
     ),
+    # CallReady, CR-01 (S2-2; C-13). The applications routes read and write only the caller's own
+    # applications, contacts, phone numbers and status events (apps/api/application_views.py,
+    # own_applications), scoped by owner rather than by role. None reads a Document, a Meeting or
+    # a chunk; linking documents and meetings to an application is S2-3's.
+    ("api/applications", "GET"): "The caller's own applications.",
+    ("api/applications", "POST"): "The application the caller has just created.",
+    ("api/applications/<uuid:pk>", "GET"): "One of the caller's own applications, its contacts and history.",
+    ("api/applications/<uuid:pk>", "PATCH"): "The caller's own application, edited.",
+    ("api/applications/<uuid:pk>", "DELETE"): "Nothing.",
+    ("api/applications/<uuid:pk>/status", "POST"): "The caller's own application, its status changed.",
+    ("api/applications/<uuid:pk>/contacts", "POST"): "The contact the caller has just added.",
+    ("api/applications/<uuid:pk>/contacts/<uuid:contact_id>", "PATCH"): "The caller's own contact, edited.",
+    ("api/applications/<uuid:pk>/contacts/<uuid:contact_id>", "DELETE"): "Nothing.",
 }
 
 

@@ -18,6 +18,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 from apps.core.constants import (
     ACTION_ITEM_THROTTLE_RATE,
+    APPLICATION_THROTTLE_RATE,
     ASK_THROTTLE_RATE,
     AUTHENTICATION_THROTTLE_RATE,
     CACHE_MAX_ENTRIES,
@@ -312,6 +313,8 @@ REST_FRAMEWORK = {
     # - "picture": per signed-in user, a profile picture uploaded, refused ones included (D-137).
     # - "knowledge_map": per signed-in user, the knowledge map's two views in one budget
     #   (D-138).
+    # - "applications": per signed-in user, every write to CallReady's applications, their status
+    #   and their contacts, in one budget (CR-01, S2-2).
     #
     # The counters live in the default cache, CACHES below: a per-process LocMemCache, so the one
     # Waitress process (D-64) shares them, a restart clears them, and a multi-process server would
@@ -328,6 +331,7 @@ REST_FRAMEWORK = {
         "action_items": ACTION_ITEM_THROTTLE_RATE,
         "password_change": PASSWORD_CHANGE_THROTTLE_RATE,
         "picture": PICTURE_THROTTLE_RATE,
+        "applications": APPLICATION_THROTTLE_RATE,
     },
     # X-Forwarded-For is not trusted: an anonymous throttle is keyed on REMOTE_ADDR, the
     # connecting address. Unset, DRF keys it on the client-sent header, so the auth limit

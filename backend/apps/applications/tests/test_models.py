@@ -20,7 +20,7 @@ from apps.applications.tests.builders import (
     make_contact,
     make_phone_number,
 )
-from apps.core.constants import DEFAULT_APPLICATION_STATUS
+from apps.core.constants import DEFAULT_APPLICATION_STATUS, DEFAULT_CONTACT_NAME
 from conftest import PASSWORD
 
 pytestmark = pytest.mark.django_db
@@ -124,6 +124,18 @@ def test_a_contact_needs_a_name_and_nothing_else(employee):
     contact.refresh_from_db()
     assert (contact.organisation, contact.role, contact.email) == ("", "", "")
     contact.full_clean()
+
+
+@pytest.mark.parametrize("name", ["", "   ", None], ids=["empty", "whitespace", "None"])
+def test_a_contact_saved_without_a_name_is_named_hiring_panel(employee, name):
+    """Benjamin's ruling for S2-2, applied in Contact.save() so every path that saves a contact
+    gets it, and a contact can be renamed afterwards."""
+    contact = Contact(application=make_application(employee), name=name)
+    contact.save()
+    assert Contact.objects.get(pk=contact.pk).name == DEFAULT_CONTACT_NAME == "Hiring Panel"
+    contact.name = "Pat Placeholder"
+    contact.save()
+    assert Contact.objects.get(pk=contact.pk).name == "Pat Placeholder"
 
 
 def test_full_clean_refuses_a_malformed_email(employee):

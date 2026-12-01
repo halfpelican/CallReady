@@ -109,7 +109,12 @@ PROTECTED_ROUTES = {"api-root", "auth-logout", "auth-me", "role-list", "user-lis
                     "auth-change-password",
                     # D-137: profile pictures. Setting and removing one's own, and viewing
                     # anyone's: a session and no permission code, for both roles
-                    "user-own-picture", "user-picture"}
+                    "user-own-picture", "user-picture",
+                    # CallReady, CR-01 (S2-2; C-13): applications, their status and their
+                    # contacts. A session and no permission code, for both roles, owner only;
+                    # someone else's application is 404 (apps/api/tests/test_cr01_owner_isolation.py)
+                    "application-list", "application-detail", "application-status",
+                    "application-contacts", "application-contact"}
 # Routes that need more than a session, with the permission code they check.
 # document-list is absent on purpose: its GET needs only a session, and the
 # contribute permission its POST needs is returned by get_permissions() per method

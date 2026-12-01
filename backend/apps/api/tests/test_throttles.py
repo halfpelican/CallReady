@@ -22,7 +22,10 @@ The per-user scopes, each a DRF ``ScopedRateThrottle`` rate from ``apps/core/con
 - ``password_change`` on ``POST /api/auth/change-password`` (D-137), wrong current passwords
   included. ``apps/api/tests/test_fr01_password_change.py`` tests the rest of the route;
 - ``picture`` on ``POST /api/users/me/picture`` (D-137), refused uploads included, and not on the
-  ``DELETE`` beside it. ``apps/api/tests/test_fr01_profile_pictures.py`` tests the rest of the route.
+  ``DELETE`` beside it. ``apps/api/tests/test_fr01_profile_pictures.py`` tests the rest of the route;
+- ``applications`` on every POST, PATCH and DELETE of CallReady's applications routes, one budget
+  (CR-01, S2-2). Only its rate is pinned here; ``apps/api/tests/test_cr01_applications.py`` counts
+  to it.
 
 Each test sends real requests at the real rates and counts to the limit, so a rate changed in
 ``constants.py`` moves the tests with it and a rate dropped from the wiring fails them. The
@@ -64,6 +67,7 @@ from apps.api.views import ASK_IN_FLIGHT_CODE, ASK_IN_FLIGHT_MESSAGE
 from apps.core.constants import (
     ACTION_ITEM_THROTTLE_RATE,
     ADMINISTRATOR_ROLE_NAME,
+    APPLICATION_THROTTLE_RATE,
     ASK_THROTTLE_RATE,
     AUTHENTICATION_THROTTLE_RATE,
     CONTRIBUTE_CONTENT_PERMISSION,
@@ -165,6 +169,7 @@ def test_the_rates_are_the_ones_d79_settles_and_reach_drf():
     assert ACTION_ITEM_THROTTLE_RATE == "30/min"
     assert PASSWORD_CHANGE_THROTTLE_RATE == "10/hour"  # D-137
     assert PICTURE_THROTTLE_RATE == "10/hour"  # D-137
+    assert APPLICATION_THROTTLE_RATE == "30/min"  # CallReady, CR-01 (S2-2)
     expected = {
         "auth": AUTHENTICATION_THROTTLE_RATE,
         "ask": ASK_THROTTLE_RATE,
@@ -177,6 +182,9 @@ def test_the_rates_are_the_ones_d79_settles_and_reach_drf():
         "action_items": ACTION_ITEM_THROTTLE_RATE,
         "password_change": PASSWORD_CHANGE_THROTTLE_RATE,
         "picture": PICTURE_THROTTLE_RATE,
+        # CallReady's applications routes, every write in one budget (CR-01, S2-2). The scope's
+        # own test is apps/api/tests/test_cr01_applications.py.
+        "applications": APPLICATION_THROTTLE_RATE,
     }
     assert settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] == expected
     # DRF binds the rates to the throttle class when it is imported, so read them from there too.

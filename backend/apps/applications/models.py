@@ -52,19 +52,21 @@ the change itself, which the next event shows only as a ``from_status`` unlike t
 Two writes to the history itself go around the numbering. A StatusEvent created directly, rather
 than by these two writers, gets no number from the model, and ``StatusEvent``'s docstring says what
 the database does with it. A StatusEvent deleted directly (its own ``delete()``, or a
-``QuerySet.delete()``) leaves a gap in its application's numbers, so "no gaps" holds only while
-events are deleted with their application; and if it was the last, the next change takes its
-number again.
+``QuerySet.delete()``) breaks the numbering, so "no gaps" holds only while events are deleted
+with their application: deleting an event other than the last leaves a gap, and deleting the last
+frees its number for reuse by the next change.
 
 **Why these are named rather than closed.** The status history is a record for the user, not a
 security control, and no permission depends on it, so a route that skipped it would lose a line of
 the timeline and expose nothing. Some could be closed: ``update()``, ``bulk_update()`` (which
 Django implements through ``update()``) and the upsert, by a custom QuerySet that writes the
 events, as ``apps/core/visibility.py``'s ``VisibilityCascadeQuerySet`` re-stamps chunks for the
-same three routes. Closing the first, an ordinary ``save()``, would need the model to remember the
-status it was loaded with, a shadow copy that ``refresh_from_db()`` can invalidate, which
-``visibility.py`` avoids too. ``loaddata``, ``save_base()``, a ``RunPython`` historical model and
-raw SQL are left open there as well.
+same three routes. The first, an ordinary ``save()``, could be closed two ways: by the model
+remembering the status it was loaded with, a shadow copy that ``refresh_from_db()`` can
+invalidate and that ``visibility.py`` avoids too; or by ``save()`` reading the stored status under
+a row lock, as ``change_status()`` does, at the cost of one more locked query on every save.
+``loaddata``, ``save_base()``, a ``RunPython`` historical model and raw SQL are left open in
+``visibility.py`` as well.
 
 **A number is normalised when it is saved** (SPEC section 6): ``PhoneNumber.save()`` stores the
 E.164 form and refuses a number that has none (``apps/applications/phone_numbers.py``). The same
@@ -93,6 +95,7 @@ from apps.core.constants import (
     APPLICATION_SOURCE_VALUES,
     APPLICATION_STATUS_VALUES,
     DEFAULT_APPLICATION_STATUS,
+    DEFAULT_CONTACT_NAME,
 )
 from apps.core.models import NAME_MAX_LENGTH, uuid_primary_key, vocabulary_field
 
@@ -214,12 +217,21 @@ class Application(models.Model):
 
 class Contact(models.Model):
     """A person or desk connected to one application: the phone's ``ContactEntity``. The same
-    recruiter on two applications is two contacts. Deleted with its application."""
+    recruiter on two applications is two contacts. Deleted with its application.
+
+    **A contact saved without a name is named "Hiring Panel"** (``DEFAULT_CONTACT_NAME``;
+    Benjamin's ruling for S2-2). ``save()`` stores the default for a missing, blank or
+    whitespace-only name, so every path that saves a contact does the same: S2-2's routes and
+    S2-6's loader alike. The user can rename it. The field itself is unchanged and still not
+    ``blank``, so ``full_clean()`` reports a blank name as missing; nothing in the routes calls
+    it, and changing the field would have needed a migration. ``QuerySet.update()`` and the bulk
+    operations go around ``save()`` here too, and can store a blank name.
+    """
 
     id = uuid_primary_key("contact_id")
     application = models.ForeignKey(Application, on_delete=models.CASCADE, related_name="contacts")
-    # The label the contact is shown by, so required; it may be a desk such as "Talent team".
-    # Whether a contact saved without one gets a default is S2-2's (C-12).
+    # The label the contact is shown by; it may be a desk such as "Talent team". Never blank once
+    # saved: see the docstring.
     name = models.CharField(max_length=NAME_MAX_LENGTH)
     organisation = models.CharField(max_length=NAME_MAX_LENGTH, blank=True)
     role = models.CharField(max_length=NAME_MAX_LENGTH, blank=True)
@@ -230,6 +242,11 @@ class Contact(models.Model):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        if not (self.name or "").strip():
+            self.name = DEFAULT_CONTACT_NAME
+        super().save(*args, **kwargs)
 
 
 class PhoneNumber(models.Model):
@@ -277,10 +294,18 @@ class StatusEvent(models.Model):
     at about 15.6 ms (the reason ``MeetingSummary.run_number`` exists). The first event is 1 and
     each change takes the next number, read under the application's row lock, so the numbers of
     one application have no repeats, and no gaps while events are deleted only with their
-    application: deleting one directly leaves a gap, and if it was the last, the next change takes
-    its number again (the module docstring). The default ordering is by application, then
-    sequence, so an application's ``status_events`` come back in the order they were made, and
-    a query across applications keeps each one's events together.
+    application: deleting an event other than the last leaves a gap, and deleting the last frees
+    its number for reuse by the next change (the module docstring). The default ordering is by
+    application, then sequence, so an application's ``status_events`` come back in the order they
+    were made, and a query across applications keeps each one's events together.
+
+    **The model writes any number of events; the routes cap them.** ``POST
+    /api/applications/{id}/status`` refuses a change once an application holds
+    ``MAXIMUM_STATUS_EVENTS_PER_APPLICATION`` (200) events, the first included, because every event
+    comes back in the application's detail (Benjamin's ruling on S2-2's security review).
+    ``change_status()`` itself is not capped: the cap bounds what a client can make the server
+    return, and a model-level refusal would be a third kind of error for the model's callers to
+    handle, with no gain on that path.
 
     The model numbers only the events its two writers make. An event created directly, through
     ``objects.create()`` or ``bulk_create()``, gets no number from the model: without one it is

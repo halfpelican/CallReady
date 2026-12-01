@@ -662,12 +662,24 @@ application belongs to the user who created it. It is not scoped by role and has
 |---|---|---|
 | `contact_id` | UUID PK | |
 | `application_id` | UUID FK → Applications | cascade delete |
-| `name` | text | required: the label the contact is shown by, a person or a desk such as "Talent team" |
+| `name` | text | the label the contact is shown by, a person or a desk such as "Talent team"; never blank once saved: `Contact.save()` stores a missing, blank or whitespace-only name as "Hiring Panel" (`DEFAULT_CONTACT_NAME`; S2-2), which the user can rename |
 | `organisation` | text | blank when not recorded |
 | `role` | text | blank when not recorded |
 | `email` | text | blank when not recorded |
 
 The same recruiter on two applications is two rows, as on the phone.
+
+> **1 December 2026 (S2-2).** The "Hiring Panel" default is Benjamin's ruling for S2-2. It is applied
+> in `Contact.save()`, not in the column: the field is unchanged, still not `blank`, so no migration
+> was needed and `full_clean()` still reports a blank name as missing. `QuerySet.update()` and the
+> bulk operations go around `save()` and can store a blank name. The routes hold the tables to
+> limits the tables themselves do not have (Benjamin's ruling on the security review of S2-2):
+> 10 numbers a contact (`MAXIMUM_PHONE_NUMBERS_PER_CONTACT`), 50 contacts an application
+> (`MAXIMUM_CONTACTS_PER_APPLICATION`), 2,000 applications an owner
+> (`MAXIMUM_APPLICATIONS_PER_OWNER`, counted without a lock, so a few over is possible), 200 status
+> events an application (`MAXIMUM_STATUS_EVENTS_PER_APPLICATION`, the first included; see
+> StatusEvents below), and `Applications.notes` and `next_step` at 10,000 and 1,000 characters.
+> The columns are unchanged: no migration.
 
 ### PhoneNumbers — CR-01 (CallReady)
 
@@ -675,7 +687,7 @@ The same recruiter on two applications is two rows, as on the phone.
 |---|---|---|
 | `phone_number_id` | UUID PK | |
 | `contact_id` | UUID FK → Contacts | cascade delete |
-| `e164` | text | the number in E.164 and nothing else: `PhoneNumber.save()` normalises it (libphonenumber, default region AU; `docs/SPEC.md` section 6) and refuses a number that cannot be normalised. What was typed is not kept |
+| `e164` | text | the number in E.164 and nothing else: `PhoneNumber.save()` normalises it (libphonenumber, default region AU; `docs/SPEC.md` section 6) and refuses a number that cannot be normalised, and since S2-2 one whose letters libphonenumber would read as keypad digits (a server-only rule, `apps/applications/phone_numbers.py`). What was typed is not kept |
 | `label` | text | free text, e.g. "mobile" or "switchboard"; blank when there is none |
 
 Unique on `(contact_id, e164)` (`phone_numbers_unique_number_per_contact`): a number appears once on
@@ -698,16 +710,23 @@ against `e164` as exact text, so the server's normaliser must give the string th
 One row is written when an application is created, in the same transaction, and one per change of
 status through `Application.change_status()`, which writes the status and its event in one
 transaction and writes nothing for a "change" to the status already stored. Any status may follow
-any other. The write paths that change a status with no event, an ordinary `save()` with an edited
-status and `QuerySet.update()` among them, are named in `apps/applications/models.py`, and two are
-pinned by tests.
+any other. The write paths that change a status or create an application with no event are named
+in `apps/applications/models.py`, and three are pinned by tests: an ordinary `save()` with an edited
+status, `QuerySet.update()`, and a `bulk_create()` that writes no first event (C-13). Since S2-2 the
+only route that changes a status is `POST /api/applications/{id}/status`, through
+`change_status()`; an edit saves with `update_fields` that leave `status` out. That route refuses a
+change once an application holds 200 events, the first included
+(`MAXIMUM_STATUS_EVENTS_PER_APPLICATION`; Benjamin's ruling on S2-2's security review), because
+every event comes back in the application's detail. The cap is the route's: the table has no such
+limit, and `change_status()` itself writes any number of events.
 
 **`sequence` orders the history** (Benjamin's ruling during S2-1). The first event is 1, and each
 change takes the next number, read under the application's row lock that `change_status()` already
 holds, so two changes at once cannot take the same number. One application's numbers have no gaps
-while its events are deleted only with it: an event deleted directly leaves a gap, and if it was the
-last, the next change takes its number again. A unique constraint,
-`status_events_unique_sequence_per_application`, backs the numbering in the database. The model's default ordering is `application_id`, then `sequence`. `changed_at` says when
+while its events are deleted only with it. Deleting an event directly breaks that: deleting one other
+than the last leaves a gap, and deleting the last frees its number for reuse by the next change. A
+unique constraint, `status_events_unique_sequence_per_application`, backs the numbering in the
+database. The model's default ordering is `application_id`, then `sequence`. `changed_at` says when
 a change happened but cannot order the history: two changes can carry the same timestamp, as Windows
 clocks tick at about 15.6 ms (the reason `MeetingSummaries.run_number` exists). An event created
 other than through those two writers gets no number from the model: without one the database

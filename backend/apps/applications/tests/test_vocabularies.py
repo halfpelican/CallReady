@@ -49,6 +49,20 @@ def test_numbers_are_read_as_australian_by_default():
     assert constants.PHONE_NUMBER_DEFAULT_REGION == "AU"
 
 
+def test_the_routes_constants_are_s2_2s():
+    """Benjamin's rulings for S2-2 name the contact default, the contact and application caps and
+    the two text lengths; the number cap and the write rate were set by the build. All are pinned,
+    so that changing any is a decision."""
+    assert constants.DEFAULT_CONTACT_NAME == "Hiring Panel"
+    assert constants.MAXIMUM_PHONE_NUMBERS_PER_CONTACT == 10
+    assert constants.APPLICATION_THROTTLE_RATE == "30/min"
+    assert constants.MAXIMUM_CONTACTS_PER_APPLICATION == 50
+    assert constants.MAXIMUM_APPLICATIONS_PER_OWNER == 2000
+    assert constants.MAXIMUM_STATUS_EVENTS_PER_APPLICATION == 200
+    assert constants.APPLICATION_NOTES_MAX_LENGTH == 10_000
+    assert constants.APPLICATION_NEXT_STEP_MAX_LENGTH == 1_000
+
+
 @pytest.mark.parametrize("name", ["APPLICATION_STATUS_VALUES", "APPLICATION_SOURCE_VALUES"])
 def test_vocabulary_values_are_distinct_strings_that_fit_the_column(name):
     values = getattr(constants, name)
