@@ -156,5 +156,5 @@ export function draftFilename(title) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-  return `${stem || 'meeting'}-transcript.txt`
+  return `${stem || 'recording'}-transcript.txt`
 }

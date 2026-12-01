@@ -65,10 +65,10 @@ export function MeetingTable({ meetings }) {
   return (
     <div className="table-scroll" role="region" aria-labelledby="meetings-list-heading" tabIndex={0}>
       <table className="data-table">
-        <caption className="visually-hidden">Meeting transcripts</caption>
+        <caption className="visually-hidden">{TEXT.meetingsHeading}</caption>
         <thead>
           <tr>
-            <th scope="col">Meeting</th>
+            <th scope="col">{TEXT.meetingsColumnTitle}</th>
             <th scope="col">Date</th>
             <th scope="col">Status</th>
             <th scope="col">Attendees</th>
@@ -131,7 +131,7 @@ export function MeetingTable({ meetings }) {
  * where the review is enforced, and the front-end suite holds it.
  */
 export default function Meetings() {
-  useDocumentTitle('Meeting transcripts')
+  useDocumentTitle(TEXT.meetingsHeading)
   const { user } = useAuth()
   const location = useLocation()
   // A successful delete returns here with the title it removed (MeetingDetail).
@@ -317,7 +317,7 @@ export default function Meetings() {
       })
       setNotice({
         variant: 'info',
-        title: 'Transcript stored',
+        title: TEXT.meetingStoredTitle,
         text: TEXT.meetingIndexed(meeting?.title ?? values.title.trim()),
         meetingId: meeting?.meeting_id,
       })
@@ -397,31 +397,31 @@ export default function Meetings() {
   return (
     <div className="repository-page">
       <h1 ref={headingRef} tabIndex={-1}>
-        Meeting transcripts
+        {TEXT.meetingsHeading}
       </h1>
       {deletedTitle ? <Notice variant="info">{TEXT.meetingsDeleted(deletedTitle)}</Notice> : null}
 
       <section aria-labelledby="meeting-form-heading" className="meeting-form">
-        <h2 id="meeting-form-heading">Add a transcript</h2>
+        <h2 id="meeting-form-heading">{TEXT.meetingFormHeading}</h2>
         <form onSubmit={handleSubmit} noValidate>
           {/* tabIndex -1 so focus can be moved here; the Notice itself is an
               alert, so the message is announced whether or not focus arrives. */}
           <div ref={errorSummaryRef} tabIndex={-1} className="meeting-form__summary">
             {formError ? (
-              <Notice variant="error" title="Could not add the transcript">
+              <Notice variant="error" title={TEXT.meetingAddFailedTitle}>
                 {formError}
               </Notice>
             ) : null}
             {notice ? (
               <Notice variant={notice.variant} title={notice.title}>
                 {notice.text}{' '}
-                {notice.meetingId ? <Link to={`/meetings/${notice.meetingId}`}>View the transcript</Link> : null}
+                {notice.meetingId ? <Link to={`/meetings/${notice.meetingId}`}>{TEXT.meetingViewLink}</Link> : null}
               </Notice>
             ) : null}
           </div>
 
           <TextInput
-            label="Meeting title"
+            label={TEXT.meetingTitleLabel}
             name="title"
             value={values.title}
             error={fieldErrors.title}
@@ -430,7 +430,7 @@ export default function Meetings() {
             onChange={handleChange}
           />
           <TextInput
-            label="Meeting date"
+            label={TEXT.meetingDateLabel}
             name="meeting_date"
             type="date"
             // FR-09: the date may not be in the future. The control refuses one
@@ -549,7 +549,7 @@ export default function Meetings() {
             </>
           ) : source === TRANSCRIPT_SOURCE.text ? (
             <TextAreaInput
-              label="Transcript"
+              label={TEXT.meetingNotesLabel}
               name="transcript_text"
               rows={12}
               hint={TEXT.transcriptVerbatim}
@@ -562,7 +562,7 @@ export default function Meetings() {
             // The zone states the chosen file itself (usability finding 2), and the
             // whole page takes a dropped file while it is shown (finding 3).
             <FileDropZone
-              label="Transcript file"
+              label={TEXT.meetingFileLabel}
               hint={TEXT.uploadDropHint}
               accept={FILE_INPUT_ACCEPT}
               disabled={submitting}
@@ -595,7 +595,7 @@ export default function Meetings() {
 
           <div className="repository-page__actions">
             <Button type="submit" loading={submitting} disabled={submitting || transcribing}>
-              {submitting ? 'Processing…' : 'Add transcript'}
+              {submitting ? 'Processing…' : TEXT.meetingSubmit}
             </Button>
           </div>
           {/* FR-09's processing indicator. Ingestion is synchronous — the
@@ -608,7 +608,7 @@ export default function Meetings() {
       </section>
 
       <section aria-labelledby="meetings-list-heading">
-        <h2 id="meetings-list-heading">Meetings</h2>
+        <h2 id="meetings-list-heading">{TEXT.meetingsHeading}</h2>
         {list}
       </section>
     </div>

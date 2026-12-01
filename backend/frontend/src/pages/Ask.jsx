@@ -154,7 +154,7 @@ const FIELDS = ['question', 'conversation_id']
 export default function Ask() {
   // Static, and never the thread's title (D-77): every thread visited stays in the
   // Back button's history list, where anyone at the machine can read it.
-  useDocumentTitle('Ask')
+  useDocumentTitle(TEXT.askNavLabel)
   const location = useLocation()
   const navigate = useNavigate()
   // The active thread as the address names it, and the only record of it (D-77).

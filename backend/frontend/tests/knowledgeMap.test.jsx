@@ -482,7 +482,7 @@ describe.each(BOTH_ROLES)('FR-20 knowledge map, as an $role', (user) => {
       // The words themselves, written out here: each type is called what it is.
       expect(TYPE_WORD).toEqual({
         [DOCUMENT]: 'Document',
-        [MEETING]: 'Meeting',
+        [MEETING]: 'Call or interview',
         [TAG]: 'Tag',
         [CONTRIBUTOR]: 'Contributor',
       })
@@ -540,7 +540,7 @@ describe.each(BOTH_ROLES)('FR-20 knowledge map, as an $role', (user) => {
         reply: FOCUS_SYNC,
         groups: [[TEXT.mapGroupAttendedBy, [JANE]]],
         opens: `/meetings/${SYNC.item_id}`,
-        openLabel: 'Open the meeting',
+        openLabel: 'Open the call or interview',
         destination: {
           [`GET /api/meetings/${SYNC.item_id}`]: { status: 404, body: { detail: 'No Meeting matches the given query.' } },
           [`GET /api/meetings/${SYNC.item_id}/summary`]: { status: 404, body: { detail: 'No Meeting matches the given query.' } },
@@ -887,13 +887,13 @@ describe.each(BOTH_ROLES)('FR-20 knowledge map, as an $role', (user) => {
       {
         what: 'a view with no contributor',
         nodes: [LEAVE, SYNC, RETRO, ALPHA, BETA, GAMMA],
-        line: '1 document · 2 meetings · 3 tags · 0 contributors shown',
+        line: '1 document · 2 calls and interviews · 3 tags · 0 contributors shown',
       },
       {
         // A different number of each type, so no figure can stand in for another.
         what: 'a view with unequal numbers per type',
         nodes: [JANE, LEAVE, ALPHA, SAM, BUDGET, BETA, KIM, HANDBOOK, LOU, SYNC],
-        line: '3 documents · 1 meeting · 2 tags · 4 contributors shown',
+        line: '3 documents · 1 call or interview · 2 tags · 4 contributors shown',
       },
     ])('counts the line from the served nodes, by type, and states no total: $what', async ({ nodes, line }) => {
       // No edge at all: a line counted from the edges would read nothing but noughts.
@@ -913,14 +913,14 @@ describe.each(BOTH_ROLES)('FR-20 knowledge map, as an $role', (user) => {
       serveMap(user, { '': OVERVIEW, [SYNC.item_id]: FOCUS_SYNC })
       renderMap()
       await findDiagram()
-      expect(screen.getByText('2 documents · 2 meetings · 2 tags · 2 contributors shown').getAttribute('role')).toBe('status')
+      expect(screen.getByText('2 documents · 2 calls and interviews · 2 tags · 2 contributors shown').getAttribute('role')).toBe('status')
 
       fireEvent.click(nodeLink(SYNC))
 
       await waitFor(() => expect(selectedOnDiagram().textContent).toBe(selectedNodeName(SYNC)))
       // The walk from the meeting holds the meeting, one person and one document.
-      expect(screen.getByText('1 document · 1 meeting · 0 tags · 1 contributor shown').getAttribute('role')).toBe('status')
-      expect(screen.queryByText('2 documents · 2 meetings · 2 tags · 2 contributors shown')).toBeNull()
+      expect(screen.getByText('1 document · 1 call or interview · 0 tags · 1 contributor shown').getAttribute('role')).toBe('status')
+      expect(screen.queryByText('2 documents · 2 calls and interviews · 2 tags · 2 contributors shown')).toBeNull()
     })
   })
 
@@ -1025,7 +1025,7 @@ describe.each(BOTH_ROLES)('FR-20 knowledge map, as an $role', (user) => {
       const main = screen.getByRole('main')
       expect(main.textContent).not.toContain(absent.label)
       expect(main.innerHTML).not.toContain(absent.item_id)
-      expect(screen.getByText('1 document · 0 meetings · 0 tags · 1 contributor shown')).toBeTruthy()
+      expect(screen.getByText('1 document · 0 calls and interviews · 0 tags · 1 contributor shown')).toBeTruthy()
     })
   })
 
@@ -1056,7 +1056,7 @@ describe.each(BOTH_ROLES)('FR-20 knowledge map, as an $role', (user) => {
       {
         column: TEXT.mapItemsColumnType,
         index: 1,
-        ascending: [JANE, SAM, BUDGET, LEAVE, SYNC, RETRO, PROJECT_PEOPLE, TOPIC_PEOPLE],
+        ascending: [SYNC, RETRO, JANE, SAM, BUDGET, LEAVE, PROJECT_PEOPLE, TOPIC_PEOPLE],
       },
       {
         column: TEXT.mapItemsColumnConnections,
@@ -1114,11 +1114,11 @@ describe.each(BOTH_ROLES)('FR-20 knowledge map, as an $role', (user) => {
 
       pressSort(table, TEXT.mapItemsColumnName)
       expect(sortStates(table)).toEqual(['ascending', null, null])
-      expect(rowsOf(table)).toEqual([paper, meeting].map(itemsRow))
+      expect(rowsOf(table)).toEqual([meeting, paper].map(itemsRow))
 
       pressSort(table, TEXT.mapItemsColumnName)
       expect(sortStates(table)).toEqual(['descending', null, null])
-      expect(rowsOf(table)).toEqual([meeting, paper].map(itemsRow))
+      expect(rowsOf(table)).toEqual([paper, meeting].map(itemsRow))
     })
 
     const E1 = relationshipRow(LEAVE, TAGGED, TOPIC_PEOPLE)
@@ -1131,10 +1131,10 @@ describe.each(BOTH_ROLES)('FR-20 knowledge map, as an $role', (user) => {
     const RELATIONSHIP_SORTS = [
       // By the text the From cell shows, which opens with the type ("Contributor: Jane
       // Doe" before "Document: Budget Guide"), then by the To cell's.
-      { column: TEXT.mapRelationshipsColumnFrom, index: 0, ascending: [E2, E3, E6, E5, E4, E1] },
+      { column: TEXT.mapRelationshipsColumnFrom, index: 0, ascending: [E3, E2, E6, E5, E4, E1] },
       // "attended", "is tagged", "uploaded".
       { column: TEXT.mapRelationshipsColumnRelationship, index: 1, ascending: [E3, E5, E4, E1, E2, E6] },
-      { column: TEXT.mapRelationshipsColumnTo, index: 2, ascending: [E6, E2, E3, E5, E4, E1] },
+      { column: TEXT.mapRelationshipsColumnTo, index: 2, ascending: [E3, E6, E2, E5, E4, E1] },
     ]
 
     it.each(RELATIONSHIP_SORTS)(
@@ -1464,7 +1464,7 @@ describe.each(BOTH_ROLES)('FR-20 knowledge map, as an $role', (user) => {
         expect(rowsOf(itemsTable())).toEqual(OVERVIEW_NODES.map(itemsRow))
         expect(screen.getByRole('main').querySelectorAll('[aria-current="true"]')).toHaveLength(0)
         expect(within(panel()).getByText(TEXT.mapSelectedNone)).toBeTruthy()
-        expect(screen.getByText('2 documents · 2 meetings · 2 tags · 2 contributors shown')).toBeTruthy()
+        expect(screen.getByText('2 documents · 2 calls and interviews · 2 tags · 2 contributors shown')).toBeTruthy()
         expect(mapRequests(answered)).toEqual([focusSearch(LEAVE), ''])
       },
     )
@@ -2367,8 +2367,8 @@ describe.each(BOTH_ROLES)('the knowledge map’s second view, claims and passage
       expect(within(navigation).getByRole('link', { name: TEXT.mapHeading }).getAttribute('aria-current')).toBe('page')
 
       // The second view: the link back, in the same place.
-      expect(TEXT.evidenceSwitchToMap).toBe('Show documents, meetings, tags and contributors')
-      const toMap = within(main).getByRole('link', { name: 'Show documents, meetings, tags and contributors' })
+      expect(TEXT.evidenceSwitchToMap).toBe('Show documents, calls and interviews, tags and contributors')
+      const toMap = within(main).getByRole('link', { name: 'Show documents, calls and interviews, tags and contributors' })
       expect(toMap.tagName).toBe('A')
       expect(toMap.getAttribute('href')).toBe('/knowledge-map')
       expect([...toMap.classList]).toEqual(['btn', 'btn--secondary'])
@@ -3186,9 +3186,9 @@ describe.each(BOTH_ROLES)('the knowledge map’s second view, claims and passage
         item: P_SUMMARY,
         reply: FOCUS_P_SUMMARY,
         claims: [CARRY_OVER, FREEZE],
-        source: 'Meeting: Budget Review Meeting',
+        source: 'Call or interview: Budget Review Meeting',
         opens: `/meetings/${BUDGET_MEETING.id}`,
-        openLabel: 'Open the meeting',
+        openLabel: 'Open the call or interview',
         again: TEXT.mapSelectAgainMeeting,
         // The app's mark, then the sentence a cited summary passage carries in an answer.
         note: `Suggested by AI ${TEXT.aiSummaryPassage}`,

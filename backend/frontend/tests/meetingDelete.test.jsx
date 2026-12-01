@@ -230,7 +230,7 @@ describe('D-99 meeting deletion: offered only with manage_meetings, and only aft
     // The meeting's own words, not the document's: the meeting, its transcript and
     // its passages go, and it will not be found or answered from again.
     expect(dialog.textContent).toContain(TEXT.meetingDeleteBody)
-    expect(TEXT.meetingDeleteBody).toMatch(/meeting, its transcript and its indexed passages/)
+    expect(TEXT.meetingDeleteBody).toMatch(/call or interview, its notes or transcript and its indexed passages/)
     // Opening the dialogue sends nothing.
     expect(deletes(answered)).toEqual([])
 
@@ -283,7 +283,7 @@ describe('D-99 meeting deletion: offered only with manage_meetings, and only aft
     expect(screen.queryByRole('link', { name: PLANNING.title })).toBeNull()
     // Focus starts at the top of the list, under which the confirmation sits.
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Meeting transcripts' })),
+      expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: TEXT.meetingsHeading })),
     )
 
     // Back does not return to the record that is gone: the delete replaced it in the

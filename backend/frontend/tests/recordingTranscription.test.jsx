@@ -152,8 +152,8 @@ function draftBox() {
 }
 
 function fillMeetingDetails() {
-  fireEvent.change(screen.getByLabelText('Meeting title'), { target: { value: STORED.title } })
-  fireEvent.change(screen.getByLabelText('Meeting date'), { target: { value: STORED.meeting_date } })
+  fireEvent.change(screen.getByLabelText('Call or interview title'), { target: { value: STORED.title } })
+  fireEvent.change(screen.getByLabelText('Call or interview date'), { target: { value: STORED.meeting_date } })
 }
 
 function expectedDraft(numbers) {
@@ -256,14 +256,14 @@ describe('D-123: nothing is added until a person has reviewed the draft', () => 
     // The notice names what Whisper gets wrong.
     expect(screen.getByText(TEXT.draftReviewNotice)).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add transcript' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add call or interview' }))
     expect(await screen.findByText(VALIDATION.transcriptReviewRequired)).toBeTruthy()
     expect(meetingRequests(answered)).toHaveLength(0)
 
     const corrected = `${draftBox().value}\n\nCorrected: the budget starts on 1 March 2027.`
     fireEvent.change(draftBox(), { target: { value: corrected } })
     fireEvent.click(screen.getByLabelText(TEXT.draftReviewed))
-    fireEvent.click(screen.getByRole('button', { name: 'Add transcript' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add call or interview' }))
 
     await screen.findByText(TEXT.meetingIndexed(STORED.title))
     const [added] = meetingRequests(answered)
@@ -284,7 +284,7 @@ describe('D-123: nothing is added until a person has reviewed the draft', () => 
     const draft = draftBox().value
     fireEvent.click(screen.getByLabelText(TEXT.draftReviewed))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add transcript' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add call or interview' }))
 
     expect(await screen.findByText(new RegExp(TEXT.meetingLimitReached('').split('.')[0]))).toBeTruthy()
     expect(meetingRequests(answered)).toHaveLength(1)
@@ -299,7 +299,7 @@ describe('D-123: nothing is added until a person has reviewed the draft', () => 
     await screen.findByLabelText(TEXT.recordingLabel)
     fillMeetingDetails()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add transcript' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add call or interview' }))
 
     expect(await screen.findByText(VALIDATION.transcriptDraftRequired)).toBeTruthy()
     expect(meetingRequests(answered)).toHaveLength(0)
@@ -430,7 +430,7 @@ describe('D-123: a failed segment discards nothing (invariant 8)', () => {
     // The later segments have not been read, so the tick is gone and must be given again.
     expect(screen.getByLabelText(TEXT.draftReviewed).checked).toBe(false)
     fillMeetingDetails()
-    fireEvent.click(screen.getByRole('button', { name: 'Add transcript' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add call or interview' }))
     expect(await screen.findByText(VALIDATION.transcriptReviewRequired)).toBeTruthy()
     expect(meetingRequests(answered)).toHaveLength(0)
   })
@@ -476,7 +476,7 @@ describe('D-123: a failed segment discards nothing (invariant 8)', () => {
     const stop = await screen.findByRole('button', { name: TEXT.transcribeStop })
     await waitFor(() => expect(draftBox().readOnly).toBe(true))
     expect(screen.getByLabelText(TEXT.meetingSourceText).disabled).toBe(true)
-    expect(screen.getByRole('button', { name: 'Add transcript' }).disabled).toBe(true)
+    expect(screen.getByRole('button', { name: 'Add call or interview' }).disabled).toBe(true)
 
     fireEvent.click(stop)
     expect(await screen.findByText(TEXT.transcribeStopped(0, SEGMENT_COUNT))).toBeTruthy()
@@ -546,7 +546,7 @@ describe('D-123: the draft is the person’s work', () => {
     const draft = draftBox().value
 
     fireEvent.click(screen.getByLabelText(TEXT.meetingSourceText))
-    expect(screen.getByLabelText('Transcript').value).toBe('') // the paste box is its own
+    expect(screen.getByLabelText('Notes or transcript').value).toBe('') // the paste box is its own
     fireEvent.click(screen.getByLabelText(TEXT.meetingSourceRecording))
 
     expect((await screen.findByLabelText(TEXT.draftLabel)).value).toBe(draft)

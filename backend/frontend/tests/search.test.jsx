@@ -217,7 +217,7 @@ describe('FR-12: results grouped by type, with a count per group', () => {
     const documents = group(TEXT.searchDocumentsHeading)
     const meetings = group(TEXT.searchMeetingsHeading)
     expect(within(documents).getByRole('heading', { level: 3 }).textContent).toBe('Documents 2 results')
-    expect(within(meetings).getByRole('heading', { level: 3 }).textContent).toBe('Meeting transcripts 1 result')
+    expect(within(meetings).getByRole('heading', { level: 3 }).textContent).toBe(`${TEXT.searchMeetingsHeading} 1 result`)
 
     expect(within(documents).getAllByRole('article').map((item) => within(item).getByRole('heading').textContent)).toEqual([
       LEAVE_POLICY.title,
@@ -255,7 +255,7 @@ describe('FR-12: results grouped by type, with a count per group', () => {
     const documents = group(TEXT.searchDocumentsHeading)
     const meetings = group(TEXT.searchMeetingsHeading)
     expect(within(documents).getByRole('heading', { level: 3 }).textContent).toBe('Documents 0 results')
-    expect(within(meetings).getByRole('heading', { level: 3 }).textContent).toBe('Meeting transcripts 0 results')
+    expect(within(meetings).getByRole('heading', { level: 3 }).textContent).toBe(`${TEXT.searchMeetingsHeading} 0 results`)
     expect(documents.textContent).toContain(TEXT.searchGroupEmptyDocuments)
     expect(meetings.textContent).toContain(TEXT.searchGroupEmptyMeetings)
     expect(screen.queryAllByRole('article')).toHaveLength(0)
