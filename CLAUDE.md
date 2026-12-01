@@ -31,10 +31,10 @@ Update this section if a command changes. Do not leave stale commands here.
 
 ## How to work
 
-1. One ticket per session. Take the next unchecked ticket in `docs/BACKLOG.md` unless told otherwise.
+1. One ticket at a time. Take the next unchecked ticket in `docs/BACKLOG.md` unless told otherwise.
 2. Before coding, state the plan in a few lines and wait for approval on anything that changes the spec, the data model or a public API.
 3. Write or update tests with the code. Run the relevant test command and show the result before saying a ticket is done.
-4. When a ticket is done: tick it in the backlog, summarise what changed and what to review, and commit it. One commit per ticket, made straight on `main` with no branches or pull requests, message format `S<stage>-<n>: <what changed>`. The orchestrator may make the commit; Benjamin pushes.
+4. When a ticket is done: tick it in the backlog, commit it, and summarise what changed and what to review. One commit per ticket, made straight on `main` with no branches or pull requests, message format `S<stage>-<n>: <what changed>`. The orchestrator commits; Benjamin pushes. "Committing" and "When to stop" below have the rules.
 5. If something in the spec turns out to be wrong or impossible, stop and say so. Record the outcome in `docs/decisions/` as a short dated note.
 6. Benjamin reviews every stage. Explain non-obvious code in the summary so he can talk about it in an interview.
 
@@ -63,7 +63,21 @@ Per ticket:
 2. If the ticket depends on platform behaviour that changes, send `docs-researcher` first.
 3. Delegate to the right builder with the ticket ID, the spec sections to read, and the acceptance points.
 4. Send finished work to `requirements-auditor`, and also to `security-reviewer` when the ticket touches auth, tokens, hosting, uploads or the call path. On FAIL, send the must-fix list back to the builder and review again. Stop and ask Benjamin after two failed rounds.
-5. On PASS: tick the ticket in `docs/BACKLOG.md`, give Benjamin a summary with what to look at, and commit the ticket, or print the exact `git add` and `git commit` commands when he has said he will commit it himself. Never push; Benjamin pushes. Then stop before starting the next ticket.
+5. On PASS: tick the ticket in `docs/BACKLOG.md` and commit it, following "Committing" below. Then report the commit hash, what changed, what Benjamin should read closely and the plain-English explanation, and carry on to the next ticket in the stage.
+
+Committing (the orchestrator commits, Benjamin pushes):
+
+- When a ticket's audit is clean, the orchestrator commits it. Subagents never run git commands that change state.
+- One commit per ticket, message format `S<stage>-<n>: <what changed>`.
+- Before committing, run `git status` and `git diff --staged`. Stage only the files that belong to the ticket, by path, never with `git add -A` or `git add .`. Stop and ask Benjamin if anything unexpected is in the tree, or if any staged file could hold a secret, real personal data, a database dump or uploaded media.
+- Never push, pull, fetch-and-merge, amend, rebase, reset, force anything or delete branches. Pushing is Benjamin's.
+
+When to stop:
+
+- At the end of each stage. Remind Benjamin to push and say how many commits are waiting.
+- When a plan changes the spec, the schema, a public route or a decision.
+- After two failed audit rounds.
+- When anything in the tree looks wrong.
 
 Parallel work: `android/` and `backend/` may run in parallel. Inside `backend/`, one agent at a time unless their files do not overlap and no migration is involved. Subagents do not run git commands that change state; only the orchestrator commits.
 
