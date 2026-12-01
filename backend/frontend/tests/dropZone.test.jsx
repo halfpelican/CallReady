@@ -114,20 +114,20 @@ describe('usability finding 2: the browser’s "No file chosen" no longer contra
     renderAt('/meetings', <Meetings />)
     fireEvent.click(await screen.findByLabelText(TEXT.meetingSourceFile))
 
-    const input = screen.getByLabelText('Transcript file')
+    const input = screen.getByLabelText('Notes or transcript file')
     const label = document.querySelector(`label[for="${input.id}"]`)
     // The native control, with its own label text, is off the screen; the label
     // standing in for it is on it.
     expect(hidingCauses(input).length).toBeGreaterThan(0)
     expect(hidingCauses(label)).toEqual([])
-    expect(zoneStatus('Transcript file').textContent).toBe(TEXT.meetingFileNone)
+    expect(zoneStatus('Notes or transcript file').textContent).toBe(TEXT.meetingFileNone)
 
     fireEvent.change(input, { target: { files: [new File(['minutes'], 'minutes.txt')] } })
 
     // The input's value is cleared so the same file can be chosen again, and the
     // zone still says which file is chosen.
     expect(input.value).toBe('')
-    expect(zoneStatus('Transcript file').textContent).toBe(TEXT.meetingFileChosen('minutes.txt'))
+    expect(zoneStatus('Notes or transcript file').textContent).toBe(TEXT.meetingFileChosen('minutes.txt'))
   })
 
   it('draws the focus ring on the label while the hidden input has the keyboard focus', () => {

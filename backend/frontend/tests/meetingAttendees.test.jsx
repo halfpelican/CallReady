@@ -98,12 +98,12 @@ describe('usability finding 5: attendees are added with plain presses, not Ctrl+
     expect(within(select).queryByRole('option', { name: 'Ada Admin (ada@example.com)' })).toBeNull()
     expect(within(select).getByRole('option', { name: 'Erin Employee (erin@example.com)' })).toBeTruthy()
 
-    fireEvent.change(screen.getByLabelText('Meeting title'), { target: { value: 'Supplier sync' } })
-    fireEvent.change(screen.getByLabelText('Meeting date'), { target: { value: '2026-01-15' } })
-    fireEvent.change(screen.getByLabelText('Transcript'), {
+    fireEvent.change(screen.getByLabelText('Call or interview title'), { target: { value: 'Supplier sync' } })
+    fireEvent.change(screen.getByLabelText('Call or interview date'), { target: { value: '2026-01-15' } })
+    fireEvent.change(screen.getByLabelText('Notes or transcript'), {
       target: { value: 'Ada: the supplier review is due on Friday. Sam: noted, I will draft it.' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Add transcript' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add call or interview' }))
 
     await waitFor(() => {
       const ingest = answered.find((request) => request.method === 'POST' && request.path === '/api/meetings')

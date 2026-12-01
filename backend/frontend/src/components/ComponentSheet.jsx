@@ -859,7 +859,7 @@ export default function ComponentSheet() {
         <h2 id="sheet-textarea">Text area</h2>
         <div className="demo-stack">
           <TextAreaInput
-            label="Transcript"
+            label={TEXT.meetingNotesLabel}
             name="transcript-demo"
             rows={4}
             hint={TEXT.transcriptVerbatim}
@@ -970,7 +970,7 @@ export default function ComponentSheet() {
       <section aria-labelledby="sheet-notice">
         <h2 id="sheet-notice">Notice</h2>
         <Notice variant="info" title="Nothing here yet">
-          Upload a document or add a meeting transcript to get started.
+          Upload a document or add a call or interview to get started.
         </Notice>
         <Notice variant="error" title="Upload failed">
           Processing failed. Please try again.

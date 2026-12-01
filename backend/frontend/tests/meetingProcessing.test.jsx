@@ -73,7 +73,7 @@ function isOnScreen(node) {
 
 /** The form's live line, which carries the indicator's words while it runs. */
 function progressLine() {
-  const form = screen.getByRole('button', { name: /Add transcript|Processing…/ }).closest('form')
+  const form = screen.getByRole('button', { name: /Add call or interview|Processing…/ }).closest('form')
   return within(form)
     .getAllByRole('status')
     .find((node) => node.classList.contains('meeting-form__progress'))
@@ -81,13 +81,13 @@ function progressLine() {
 
 async function fillForm(source) {
   await screen.findByText(TEXT.noMeetings)
-  fireEvent.change(screen.getByLabelText('Meeting title'), { target: { value: STORED.title } })
-  fireEvent.change(screen.getByLabelText('Meeting date'), { target: { value: STORED.meeting_date } })
+  fireEvent.change(screen.getByLabelText('Call or interview title'), { target: { value: STORED.title } })
+  fireEvent.change(screen.getByLabelText('Call or interview date'), { target: { value: STORED.meeting_date } })
   if (source === 'text') {
-    fireEvent.change(screen.getByLabelText('Transcript'), { target: { value: TRANSCRIPT } })
+    fireEvent.change(screen.getByLabelText('Notes or transcript'), { target: { value: TRANSCRIPT } })
   } else {
     fireEvent.click(screen.getByLabelText(TEXT.meetingSourceFile))
-    fireEvent.change(screen.getByLabelText('Transcript file'), {
+    fireEvent.change(screen.getByLabelText('Notes or transcript file'), {
       target: { files: [new File([TRANSCRIPT], 'supplier-sync.txt', { type: 'text/plain' })] },
     })
   }
@@ -112,7 +112,7 @@ describe('FR-09: a processing indicator while ingestion runs', () => {
       await fillForm(source)
       expect(progressLine().textContent).toBe('')
 
-      fireEvent.click(screen.getByRole('button', { name: 'Add transcript' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Add call or interview' }))
 
       // While the request is out: the indicator's words in the live line, on screen;
       // the button busy and disabled, so it cannot be sent twice; the form held.
@@ -122,21 +122,21 @@ describe('FR-09: a processing indicator while ingestion runs', () => {
       const busy = screen.getByRole('button', { name: 'Processing…' })
       expect(busy.disabled).toBe(true)
       expect(busy.getAttribute('aria-busy')).toBe('true')
-      expect(screen.getByLabelText('Meeting title').disabled).toBe(true)
-      expect(screen.getByLabelText('Meeting date').disabled).toBe(true)
-      expect(screen.queryByText('Transcript stored')).toBeNull()
+      expect(screen.getByLabelText('Call or interview title').disabled).toBe(true)
+      expect(screen.getByLabelText('Call or interview date').disabled).toBe(true)
+      expect(screen.queryByText('Call or interview saved')).toBeNull()
       expect(ingestions(answered)).toHaveLength(1)
 
       stored = true
       ingestion.release({ status: 201, body: STORED })
 
-      const notice = (await screen.findByText('Transcript stored')).closest('[role="status"]')
+      const notice = (await screen.findByText('Call or interview saved')).closest('[role="status"]')
       expect(notice.textContent).toContain(TEXT.meetingIndexed(STORED.title))
-      expect(within(notice).getByRole('link', { name: 'View the transcript' }).getAttribute('href')).toBe(
+      expect(within(notice).getByRole('link', { name: 'View the call or interview' }).getAttribute('href')).toBe(
         `/meetings/${STORED.meeting_id}`,
       )
       expect(progressLine().textContent).toBe('')
-      expect(screen.getByRole('button', { name: 'Add transcript' }).disabled).toBe(false)
+      expect(screen.getByRole('button', { name: 'Add call or interview' }).disabled).toBe(false)
       expect(screen.queryByRole('button', { name: 'Processing…' })).toBeNull()
       expect(ingestions(answered)).toHaveLength(1)
     },
@@ -152,7 +152,7 @@ describe('FR-09: a processing indicator while ingestion runs', () => {
     renderMeetings()
     await fillForm('text')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add transcript' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add call or interview' }))
     await waitFor(() => expect(progressLine().textContent).toBe(TEXT.meetingProcessing))
 
     ingestion.release({ status: 422, body: { ...STORED, status: 'Processing failed' } })
@@ -160,7 +160,7 @@ describe('FR-09: a processing indicator while ingestion runs', () => {
     const notice = (await screen.findByText('Stored, but not indexed')).closest('[role="alert"]')
     expect(notice.textContent).toContain(TEXT.meetingStoredNotIndexed)
     expect(progressLine().textContent).toBe('')
-    expect(screen.getByRole('button', { name: 'Add transcript' }).disabled).toBe(false)
-    expect(screen.queryByText('Transcript stored')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add call or interview' }).disabled).toBe(false)
+    expect(screen.queryByText('Call or interview saved')).toBeNull()
   })
 })

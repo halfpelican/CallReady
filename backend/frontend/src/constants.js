@@ -1,4 +1,4 @@
-export const APP_TITLE = 'Organisational Knowledge Platform'
+export const APP_TITLE = 'CallReady'
 
 /** Role names as the API returns them (FR-05). */
 export const ROLES = {
@@ -487,13 +487,13 @@ export const VALIDATION = {
   fileTooLarge: `File is larger than ${MAX_UPLOAD_LABEL}. Choose a smaller file.`,
   // FR-08's upload area collects "a title for each file".
   documentTitleRequired: 'Enter a title for this file.',
-  meetingTitleRequired: 'Enter a meeting title.',
-  meetingDateRequired: 'Enter the date of the meeting.',
+  meetingTitleRequired: 'Enter a call or interview title.',
+  meetingDateRequired: 'Enter the date of the call or interview.',
   // FR-09 Validation: "the date may not be in the future". The server compares in
   // the project timezone and refuses one anyway.
-  meetingDateFuture: 'A meeting date may not be in the future.',
-  transcriptRequired: 'Paste the transcript text.',
-  transcriptFileRequired: 'Choose a transcript file.',
+  meetingDateFuture: 'A call or interview date may not be in the future.',
+  transcriptRequired: 'Paste the notes or transcript.',
+  transcriptFileRequired: 'Choose a file of notes or a transcript.',
   // D-123: a recording's draft is added only once it exists and a person
   // has said they reviewed it.
   recordingTooLarge: `Recording is larger than ${MAXIMUM_RECORDING_LABEL}. Choose a smaller file.`,
@@ -720,7 +720,7 @@ export const TEXT = {
   reprocessLimitReached: (when) =>
     `The upload limit has been reached, so this document was not processed again. You can try again ${when}.`,
   meetingLimitReached: (when) =>
-    `The upload limit has been reached, so this transcript was not stored. What you entered is still in the form, and you can add it ${when}.`,
+    `The upload limit has been reached, so this was not stored. What you entered is still in the form, and you can add it ${when}.`,
   // D-85's in-flight 429 on the same three routes (`code` "ingestion_in_flight"):
   // another upload, transcript or reprocess of this user's is still being processed,
   // in another tab or from a screen that was left before it answered. Not the limit,
@@ -734,7 +734,7 @@ export const TEXT = {
     'Your previous upload is still being processed, so this document was not processed again. ' +
     'You can try again once the previous upload has finished.',
   meetingInFlight:
-    'Your previous upload is still being processed, so this transcript was not stored. ' +
+    'Your previous upload is still being processed, so this was not stored. ' +
     'What you entered is still in the form, and you can add it once the previous upload has finished.',
 
   /* ---- Visibility, shared by FR-08 and FR-09 (D-29) --------------------- */
@@ -745,9 +745,13 @@ export const TEXT = {
   visibilityEveryone: 'Everyone (Employees and Administrators)',
   visibilityAdministrators: 'Administrators only',
   visibilityHint: 'Who can find this in search.',
-  visibilityFixed: 'Content you add is visible to everyone in the organisation.',
+  visibilityFixed: 'Content you add is visible to everyone with an account here.',
 
   /* ---- FR-08 document upload ------------------------------------------- */
+  uploadNavLabel: 'Upload',
+  uploadHeading: 'Upload documents',
+  uploadIntroBeforeLink:
+    'Add documents such as job ads, resumes and cover letters. Each file is extracted, split into passages and indexed as it arrives, so the status below is the real outcome rather than a receipt. Everything that has been uploaded is in ',
   uploadDropHint: `Accepted formats: ${ACCEPTED_FORMATS_LABEL}. Up to ${MAX_UPLOAD_LABEL} per file.`,
   uploadDropTarget: 'Drop files here',
   uploadQueueEmpty: 'No files chosen yet.',
@@ -906,7 +910,7 @@ export const TEXT = {
   repositoryColumnDepartment: 'Department',
   repositorySortedAscending: 'sorted ascending',
   repositorySortedDescending: 'sorted descending',
-  repositoryTableCaption: 'Documents in the knowledge base. Every column heading but Department is a button that sorts by that column.',
+  repositoryTableCaption: 'Documents in the repository. Every column heading but Department is a button that sorts by that column.',
   // Shown on the list a successful delete returns to.
   repositoryDeleted: (title) => `“${title}” was deleted.`,
   // FR-08's retry, reachable from the list rather than only from the queue that
@@ -1174,46 +1178,59 @@ export const TEXT = {
   // every delete whatever this screen showed (CLAUDE.md §6, invariant 4). Its
   // 404 reuses `meetingNotFound` below, the detail's own 404 message, so a
   // meeting already gone and one now out of scope read the same.
-  meetingDelete: 'Delete meeting',
+  meetingDelete: 'Delete call or interview',
   meetingDeleteConfirm: (title) => `Delete “${title}”?`,
   // What the delete removes, and what D-67 does to answers that cited it.
   // Nothing more: there is no undo, and the dialogue says so.
   meetingDeleteBody:
-    'The meeting, its transcript and its indexed passages are removed, so it will no longer be found by search or used to answer questions. Earlier answers that cited it will no longer show it as a source. This cannot be undone.',
+    'The call or interview, its notes or transcript and its indexed passages are removed, so it will no longer be found by search or used to answer questions. Earlier answers that cited it will no longer show it as a source. This cannot be undone.',
   meetingDeleting: 'Deleting…',
   meetingDeleteCancel: 'Cancel',
-  meetingDeleteFailed: 'Could not delete the meeting',
-  meetingDeleteNotPermitted: 'You do not have permission to delete meetings.',
+  meetingDeleteFailed: 'Could not delete the call or interview',
+  meetingDeleteNotPermitted: 'You do not have permission to delete calls or interviews.',
   // Shown on the meetings list a successful delete returns to.
   meetingsDeleted: (title) => `“${title}” was deleted.`,
 
   /* ---- FR-09 meeting transcripts ---------------------------------------- */
-  loadingMeetings: 'Loading meetings…',
-  noMeetings: 'No meeting transcripts have been added yet.',
-  meetingsLoadFailed: 'Could not load meetings',
-  loadingMeeting: 'Loading the transcript…',
-  meetingLoadFailed: 'Could not load the transcript',
+  meetingsHeading: 'Calls and interviews',
+  meetingDetailHeading: 'Call or interview',
+  meetingBackToList: 'Back to calls and interviews',
+  meetingsColumnTitle: 'Call or interview',
+  meetingFormHeading: 'Add a call or interview',
+  meetingAddFailedTitle: 'Could not add the call or interview',
+  meetingStoredTitle: 'Call or interview saved',
+  meetingViewLink: 'View the call or interview',
+  meetingTitleLabel: 'Call or interview title',
+  meetingDateLabel: 'Call or interview date',
+  meetingNotesLabel: 'Notes or transcript',
+  meetingFileLabel: 'Notes or transcript file',
+  meetingSubmit: 'Add call or interview',
+  loadingMeetings: 'Loading calls and interviews…',
+  noMeetings: 'No calls or interviews have been added yet.',
+  meetingsLoadFailed: 'Could not load calls and interviews',
+  loadingMeeting: 'Loading the call or interview…',
+  meetingLoadFailed: 'Could not load the call or interview',
   // FR-09 Front-End: "a processing indicator is displayed while ingestion runs".
   // Ingestion is synchronous, so the request itself is the wait.
-  meetingProcessing: 'Processing the transcript. This can take a moment.',
+  meetingProcessing: 'Processing. This can take a moment.',
   meetingIndexed: (title) => `${title} was stored and indexed.`,
   // The 422: the transcript is kept whatever the AI step did (NFR-20), and the
   // record says why it cannot be searched.
   meetingStoredNotIndexed:
-    'The transcript was stored, but it could not be indexed, so it will not appear in search results.',
-  meetingNotPermitted: 'You do not have permission to add meeting transcripts.',
-  meetingRejected: 'That transcript was rejected. Check the form and try again.',
+    'It was stored, but it could not be indexed, so it will not appear in search results.',
+  meetingNotPermitted: 'You do not have permission to add calls or interviews.',
+  meetingRejected: 'Your entry was rejected. Check the form and try again.',
   // The error summary a failed client-side check focuses, so a keyboard user is
   // taken to the reason rather than left where they pressed the button.
   checkHighlightedFields: 'Check the highlighted fields and try again.',
   // A meeting outside the caller's scope answers 404, exactly as an id that names
   // nothing does, so this message covers both and distinguishes neither
   // (CLAUDE.md §6, invariant 1).
-  meetingNotFound: 'That meeting transcript could not be found.',
-  meetingSourceText: 'Paste the transcript text',
-  meetingSourceFile: 'Upload a transcript file',
-  meetingSourceRecording: 'Transcribe a meeting recording',
-  meetingSourceLegend: 'How are you supplying the transcript?',
+  meetingNotFound: 'That call or interview could not be found.',
+  meetingSourceText: 'Paste notes or a transcript',
+  meetingSourceFile: 'Upload a file of notes or a transcript',
+  meetingSourceRecording: 'Transcribe a recording',
+  meetingSourceLegend: 'How are you adding the notes or transcript?',
 
   /* ---- Recording transcription (D-123) --------------------------- */
   // Asked once, when the recording option is chosen, so nobody waits through a
@@ -1221,13 +1238,13 @@ export const TEXT = {
   recordingChecking: 'Checking whether recordings can be transcribed…',
   recordingDisabledTitle: 'Transcription is not enabled here',
   recordingDisabled:
-    'Recording transcription is not enabled on this server. Paste or upload the transcript instead.',
+    'Recording transcription is not enabled on this server. Paste or upload notes or a transcript instead.',
   recordingUnavailableTitle: 'Transcription is not available right now',
   recordingUnavailable:
-    'The transcription service is not answering. Try again shortly, or paste or upload the transcript instead.',
+    'The transcription service is not answering. Try again shortly, or paste or upload notes or a transcript instead.',
   recordingStatusFailed: 'Could not check whether recordings can be transcribed.',
   recordingCheckAgain: 'Check again',
-  recordingLabel: 'Meeting recording',
+  recordingLabel: 'Recording',
   recordingHint:
     `Audio or video, up to ${MAXIMUM_RECORDING_LABEL}. The recording stays in your browser; ` +
     'it is transcribed a short segment at a time, and nothing is added until you review the draft.',
@@ -1277,11 +1294,11 @@ export const TEXT = {
   // The transcript file's drop zone states its own state (usability finding 2).
   meetingFileNone: 'No file chosen yet.',
   meetingFileChosen: (name) => `Chosen: ${name}`,
-  meetingFileBusy: 'Adding the transcript. The file cannot be changed until it has finished.',
+  meetingFileBusy: 'Saving. The file cannot be changed until this has finished.',
   // FR-09: attendees are a participation record and never an access control
   // (D-16, CLAUDE.md §6, invariant 3).
   attendeesHint:
-    'A record of who took part. Attendees do not control who can read the transcript; visibility does.',
+    'A record of who took part. Attendees do not control who can read this; visibility does.',
   loadingAttendees: 'Loading the list of people…',
   // Usability finding 5: the picker adds one person at a time to a visible list,
   // with no modifier keys. These are its words.
@@ -1300,9 +1317,9 @@ export const TEXT = {
   // This is the note for having nobody to choose from — a failed read, or a
   // directory that came back empty — and it says what is still possible.
   attendeesUnavailable:
-    'There is nobody to choose from at the moment, so attendees cannot be recorded with this transcript. ' +
-    'The transcript itself can still be added.',
-  transcriptHeading: 'Transcript',
+    'There is nobody to choose from at the moment, so attendees cannot be recorded. ' +
+    'You can still save the notes or transcript.',
+  transcriptHeading: 'Notes or transcript',
   // FR-09 states that speaker and timestamp parsing is out of scope for this
   // version, so the stored text is shown exactly as it was supplied.
   transcriptVerbatim:
@@ -1326,8 +1343,8 @@ export const TEXT = {
   // reply's flag alone (`ai_generated`, `snippet_ai_generated`): the text of such a
   // passage is the summary's own sentences with nothing added, so no word in it
   // says what it is (docs/api-contract.md, "The summary as source material").
-  aiSummaryPassage: 'This passage is from the meeting’s AI-generated summary, not from its transcript.',
-  aiSummarySnippet: 'This snippet is from the meeting’s AI-generated summary, not from its transcript.',
+  aiSummaryPassage: 'This passage is from the AI-generated summary, not from the transcript.',
+  aiSummarySnippet: 'This snippet is from the AI-generated summary, not from the transcript.',
 
   /* ---- FR-16 meeting summary and action items (NIT3004, D-125) ---------- */
   // FR-16 Front-End: "A "Summary" panel on the meeting page shows a concise
@@ -1339,7 +1356,7 @@ export const TEXT = {
   loadingSummary: 'Loading the summary…',
   summaryLoadFailed: 'Could not load the summary',
   // `status` null and no summary: nobody has asked for one. An ordinary state.
-  summaryNone: 'No summary has been generated for this meeting yet.',
+  summaryNone: 'No summary has been generated yet.',
   // FR-16: "A "Regenerate Summary" button lets the user re-run generation if the
   // result is unsatisfactory." It reads "Generate Summary", NFR-14's label, while
   // the meeting has no Ready summary. Offered only when the state says `can_edit`;
@@ -1429,20 +1446,20 @@ export const TEXT = {
   // UC-04 A1: "The system records the action item section as empty rather than
   // omitting it." A Ready summary whose run extracted none. It is the AI's finding,
   // so the sentence says whose it is (NFR-15).
-  actionItemsNoneRaised: 'No action items were raised in this meeting, according to its AI-generated summary.',
+  actionItemsNoneRaised: 'No action items were raised, according to the AI-generated summary.',
   // Empty for any other reason: no summary yet, or every item deleted.
-  actionItemsNone: 'There are no action items for this meeting yet.',
+  actionItemsNone: 'There are no action items yet.',
   actionItemOwner: 'Owner',
   // `owner` null. FR-16: "where no confident match exists the item is stored as
   // unassigned rather than attributed to the wrong person."
   actionItemUnassigned: 'Unassigned',
   // `owner_name` and `due_text`: the transcript's own words, kept beside whatever
   // the server matched or a person chose, so "the facilities team" stays readable.
-  actionItemOwnerSaid: (name) => `Named in the meeting: “${name}”`,
+  actionItemOwnerSaid: (name) => `Named in the transcript: “${name}”`,
   actionItemDue: 'Due date',
   // `due_date` null: the phrase fixed no date, or none was said. Never invented.
   actionItemNoDate: 'No date set',
-  actionItemDueSaid: (text) => `Said in the meeting: “${text}”`,
+  actionItemDueSaid: (text) => `Said in the transcript: “${text}”`,
   actionItemEdit: 'Edit',
   actionItemDelete: 'Delete',
   // The accessible names, so a column of "Edit" and "Delete" buttons each name
@@ -1471,7 +1488,7 @@ export const TEXT = {
   // FR-16: "deletion requires confirmation". Nothing is sent until the dialogue's
   // confirm, and the dialogue quotes the item it is about.
   actionItemDeleteConfirm: 'Delete this action item?',
-  actionItemDeleteBody: 'It is removed from this meeting’s action items. This cannot be undone.',
+  actionItemDeleteBody: 'It is removed from the action items. This cannot be undone.',
   // Said for an extracted item only: a later run starts from the transcript again.
   actionItemDeleteAiNote: 'If the summary is regenerated, the AI may extract it again.',
   actionItemDeleteConfirmLabel: 'Delete action item',
@@ -1487,30 +1504,30 @@ export const TEXT = {
   // The 409: the meeting holds as many items as one meeting may (MAXIMUM_ACTION_ITEMS_PER_MEETING;
   // the security review of 12 November, D-125's third note). Said from this copy, without the
   // server's number, so the page never shows a backend string.
-  actionItemsAtLimit: 'This meeting holds as many action items as it can. Delete one to add another.',
+  actionItemsAtLimit: 'No more action items can be added here. Delete one to add another.',
 
   /* ---- FR-12 keyword search --------------------------------------------- */
   searchFieldLabel: 'Search',
-  searchNavLabel: 'Search the knowledge base',
+  searchNavLabel: 'Search documents and calls',
   searchSubmit: 'Search',
   searchHeading: 'Search',
-  searchHint: `Searches document and meeting titles and their indexed passages. At least ${SEARCH_MINIMUM_LENGTH} characters.`,
+  searchHint: `Searches document and call titles and their indexed passages. At least ${SEARCH_MINIMUM_LENGTH} characters.`,
   // No term yet: a prompt, not an error. Typing a URL with no `q` lands here too.
-  searchPrompt: 'Enter a word or phrase to search the documents and meeting transcripts you can see.',
+  searchPrompt: 'Enter a word or phrase to search the documents and calls you can see.',
   searching: 'Searching…',
   searchFailed: 'Could not run that search',
   searchResultsFor: (term) => `Results for “${term}”`,
   // Nothing matched is an ordinary empty state and never an error. It says
   // nothing about what exists outside the caller's scope, because the screen is
   // not told and there is nothing to say (CLAUDE.md §6, invariant 1).
-  searchNothingMatched: (term) => `Nothing in the knowledge base matched “${term}”.`,
+  searchNothingMatched: (term) => `Nothing matched “${term}”.`,
   searchNothingMatchedHint: 'Try a different word, or ask the question in your own words instead.',
   searchDocumentsHeading: 'Documents',
-  searchMeetingsHeading: 'Meeting transcripts',
+  searchMeetingsHeading: 'Calls and interviews',
   // A group with no results still reads as zero rather than vanishing, so the
   // two groups FR-12 names are always both on the screen.
   searchGroupEmptyDocuments: 'No documents matched.',
-  searchGroupEmptyMeetings: 'No meeting transcripts matched.',
+  searchGroupEmptyMeetings: 'No calls or interviews matched.',
   searchGroupCount: (count) => (count === 1 ? '1 result' : `${count} results`),
   searchTotalAnnouncement: (term, total) =>
     total === 1 ? `1 result for ${term}.` : `${total} results for ${term}.`,
@@ -1522,7 +1539,7 @@ export const TEXT = {
 
   /* ---- FR-12 the answer path, FR-13 the assistant ----------------------- */
   askNavLabel: 'Ask',
-  askHeading: 'Ask the knowledge base',
+  askHeading: 'Ask about these documents and calls',
   askFieldLabel: 'Your question',
   askHint: `Ask in your own words, between ${QUESTION_MINIMUM_LENGTH} and ${QUESTION_MAXIMUM_LENGTH} characters. Answers come only from material you can see, and every statement carries a citation.`,
   askSubmit: 'Ask',
@@ -1544,7 +1561,7 @@ export const TEXT = {
   answerReady: (statements, sources) =>
     `Answer ready: ${statements === 1 ? '1 statement' : `${statements} statements`} from ` +
     `${sources === 1 ? '1 source' : `${sources} sources`}.`,
-  noAnswerReady: 'No answer could be found in the knowledge base.',
+  noAnswerReady: 'No answer could be found in the available material.',
   // Every statement carries a citation and the number rendered is the `position`
   // the server stored, so the screen and the AnswerCitation row are the same
   // number (FR-12 "numbered inline citations").
@@ -1563,17 +1580,17 @@ export const TEXT = {
   // `GET /api/documents/{id}` (D-46) — until Stage 4 item 10b a document citation
   // could only be pointed at the repository list, which is a link and not a link
   // to the source.
-  viewMeeting: 'View the transcript',
+  viewMeeting: 'View the call or interview',
   viewDocument: 'View the document',
   sourceTypeDocument: 'Document',
-  sourceTypeMeeting: 'Meeting',
+  sourceTypeMeeting: 'Call or interview',
 
   /* ---- FR-12 no answer, and the partial matches beside it ---------------- */
   // FR-12: "the interface states plainly that it cannot answer from the available
   // knowledge base and does not present a speculative answer". There is no empty
   // answer frame here pretending to be one, and no fragment: nothing that failed
   // citation verification reaches the browser at all (invariant 6).
-  noAnswerTitle: 'This cannot be answered from the knowledge base',
+  noAnswerTitle: 'This cannot be answered from the available material',
   // The server sends the fixed text; this is the copy used only if a reply
   // somehow carries none, so the state always says something plain.
   noAnswerFallback: 'This question cannot be answered from the available knowledge base.',
@@ -1643,24 +1660,24 @@ export const TEXT = {
   // A signed-in user never sees this: the home route sends them to their dashboard.
   homeHeading: 'Welcome',
   homeIntro:
-    'Search and ask questions of your organisation’s documents and meeting transcripts. Every answer cites the material it came from.',
+    'Keep job applications, documents and call notes in one place. Search them and ask questions. Every answer cites the material it came from.',
 
   /* ---- Home: PR #119's offer, features and illustration (FR-01, FR-02) -- */
   // Sagarika Dey's words for the page she redesigned. Its heading and lead are
   // `homeHeading` and `homeIntro` above, and its badge is APP_TITLE.
   homeSignIn: 'Sign in',
   homeRegister: 'Create an account',
-  homeFeatureSearchTitle: 'Knowledge search',
-  homeFeatureSearchText: 'Find answers across documents and meeting transcripts.',
+  homeFeatureSearchTitle: 'Search and ask',
+  homeFeatureSearchText: 'Find details across job ads, resumes, cover letters and call notes.',
   homeFeatureCitationsTitle: 'Verified citations',
   homeFeatureCitationsText: 'Every answer links back to its source passage.',
   homeFeatureAccessTitle: 'Role-based access',
   homeFeatureAccessText: 'See only what your role permits.',
   // The chat bubbles inside the illustration. The illustration is decoration and is
   // aria-hidden, so a screen reader reads none of these; the lead says it in words.
-  homeIllustrationGreeting: 'Hello!',
+  homeIllustrationGreeting: 'Hello',
   homeIllustrationReply: 'How can I help?',
-  homeIllustrationRequest: 'Search our knowledge base.',
+  homeIllustrationRequest: 'Search job ads and call notes.',
 
   /* ---- FR-14 dashboard --------------------------------------------------- */
   // FR-14: the platform's entry point after login. "It exists to orient the user
@@ -1673,7 +1690,7 @@ export const TEXT = {
   // D-70: each type filters on its own date. Said here because "the last month"
   // means something different for each panel, and a reader cannot see that.
   dashboardDateRangeHint:
-    'Documents by the date they were uploaded, meetings by the date they were held, and your questions by the date you asked them. Both dates are included.',
+    'Documents by the date they were uploaded, calls and interviews by their date, and your questions by the date you asked them. Both dates are included.',
   dashboardDateFrom: 'From',
   dashboardDateTo: 'To',
   dashboardDepartment: 'Department',
@@ -1682,7 +1699,7 @@ export const TEXT = {
   // documents and the documents figure and nothing else, and the screen says so
   // next to the control rather than leaving the other panels to look ignored.
   dashboardDepartmentHint:
-    'Applies to documents only. Meetings and questions have no department, so it does not narrow them.',
+    'Applies to documents only. Calls, interviews and questions have no department, so it does not narrow them.',
   dashboardApplyFilters: 'Apply filters',
   dashboardClearFilters: 'Clear filters',
   // Refused before the request is sent. The server refuses the same range with a
@@ -1705,24 +1722,24 @@ export const TEXT = {
   // is announced once, above the panels, rather than four times.
   dashboardPanelUnavailable: 'Not available. See the message above the panels.',
   dashboardDocumentsHeading: 'Recent documents',
-  dashboardMeetingsHeading: 'Recent meetings',
+  dashboardMeetingsHeading: 'Recent calls and interviews',
   dashboardTotalsHeading: 'Indexed items',
   // D-68: the caller's own questions, and the question only.
   dashboardQuestionsHeading: 'Your recent questions',
   dashboardLoadingDocuments: 'Loading recent documents…',
-  dashboardLoadingMeetings: 'Loading recent meetings…',
+  dashboardLoadingMeetings: 'Loading recent calls and interviews…',
   dashboardLoadingTotals: 'Loading indexed totals…',
   dashboardLoadingQuestions: 'Loading your recent questions…',
   // Empty is an ordinary state, and it says nothing about material outside the
   // caller's scope: the screen is not told of any (CLAUDE.md §6, invariant 1).
   dashboardNoDocuments: 'No documents to show.',
-  dashboardNoMeetings: 'No meeting transcripts to show.',
+  dashboardNoMeetings: 'No calls or interviews to show.',
   dashboardNoQuestions: 'No questions to show. Questions you ask appear here.',
   dashboardTotalsDocuments: 'Documents',
-  dashboardTotalsMeetings: 'Meetings',
+  dashboardTotalsMeetings: 'Calls and interviews',
   dashboardTotalsSum: 'Total',
   // D-70: the total counts status "Indexed" only, by type, after the filters.
-  dashboardTotalsHint: 'Documents and meetings whose status is Indexed, within the active filters.',
+  dashboardTotalsHint: 'Documents, calls and interviews whose status is Indexed, within the active filters.',
   dashboardUploaded: 'Uploaded',
   dashboardHeld: 'Held',
   dashboardAsked: 'Asked',
@@ -1744,7 +1761,7 @@ export const TEXT = {
   // screen it opens.
   mapHeading: 'Knowledge map',
   mapIntro:
-    'How documents, meetings, tags and contributors relate to one another. Select an item to see what it is connected to, and select it again to open it. ' +
+    'How documents, calls and interviews, tags and contributors relate to one another. Select an item to see what it is connected to, and select it again to open it. ' +
     'The table view under the map holds the same items and relationships as rows.',
   mapLoading: 'Loading the knowledge map…',
   mapLoadFailed: 'Could not load the knowledge map',
@@ -1759,7 +1776,7 @@ export const TEXT = {
   mapShowWhole: 'Show the whole map',
   // The count line: counted from the nodes on screen, never a total (D-132).
   mapCountDocuments: (count) => (count === 1 ? '1 document' : `${count} documents`),
-  mapCountMeetings: (count) => (count === 1 ? '1 meeting' : `${count} meetings`),
+  mapCountMeetings: (count) => (count === 1 ? '1 call or interview' : `${count} calls and interviews`),
   mapCountTags: (count) => (count === 1 ? '1 tag' : `${count} tags`),
   mapCountContributors: (count) => (count === 1 ? '1 contributor' : `${count} contributors`),
   mapCountLine: (parts) => `${parts.join(' · ')} shown`,
@@ -1781,14 +1798,14 @@ export const TEXT = {
   // Colour and shape together, and the word beside both (SC 1.4.1).
   mapLegendTypes: 'Each type of item has its own shape and colour.',
   mapLegendLine:
-    'A line joins two related items: a contributor to a document they uploaded or a meeting they attended, and a document or a meeting to a tag it carries.',
+    'A line joins two related items: a contributor to a document they uploaded or a call or interview they attended, and a document, call or interview to a tag it carries.',
   mapLegendSelected: 'The selected item has a heavier outline and heavier lines, and is marked “Selected”.',
   mapDiagramHeading: 'Map',
   mapColumnContributors: 'Contributors',
-  mapColumnSources: 'Documents and meetings',
+  mapColumnSources: 'Documents, calls and interviews',
   mapColumnTags: 'Tags',
   mapTypeDocument: 'Document',
-  mapTypeMeeting: 'Meeting',
+  mapTypeMeeting: 'Call or interview',
   mapTypeTag: 'Tag',
   mapTypeContributor: 'Contributor',
   // A tag's name is unique only within its dimension, so a tag is always shown with
@@ -1804,7 +1821,7 @@ export const TEXT = {
   // what a second selection does (FR-20: "selecting again opens the underlying item").
   mapSelectedMark: 'Selected',
   mapSelectAgainDocument: 'Select again to open the document.',
-  mapSelectAgainMeeting: 'Select again to open the meeting.',
+  mapSelectAgainMeeting: 'Select again to open the call or interview.',
   mapSelectAgainTag: 'Select again to open the documents carrying this tag.',
   mapSelectedHeading: 'Selected',
   mapSelectedNone: 'Nothing is selected. Select an item on the map or in the table view to see what it is connected to.',
@@ -1816,7 +1833,7 @@ export const TEXT = {
   mapGroupAttended: 'Attended',
   mapGroupAttendedBy: 'Attended by',
   mapOpenDocument: 'Open the document',
-  mapOpenMeeting: 'Open the meeting',
+  mapOpenMeeting: 'Open the call or interview',
   mapOpenTag: (name) => `Open documents tagged ${name}`,
   // D-132, the user's choice on "selecting again" for a tag and a contributor: a contributor
   // has no underlying item, and the screen says so.
@@ -1828,7 +1845,7 @@ export const TEXT = {
     'The same items and relationships as the map. Selecting a name here has the same effect as selecting it on the map.',
   mapItemsHeading: 'Items',
   mapItemsCaption:
-    'Items on the map, one row for each document, meeting, tag and contributor. Every column heading is a button that sorts by that column.',
+    'Items on the map, one row for each document, call or interview, tag and contributor. Every column heading is a button that sorts by that column.',
   mapItemsColumnName: 'Name',
   mapItemsColumnType: 'Type',
   mapItemsColumnConnections: 'Connections shown',
@@ -1857,7 +1874,7 @@ export const TEXT = {
   // The switch between the two views, a link beside "Skip to the table view": the
   // first is what the first view offers, the second what this one does.
   evidenceSwitchToClaims: 'Show claims and passages',
-  evidenceSwitchToMap: 'Show documents, meetings, tags and contributors',
+  evidenceSwitchToMap: 'Show documents, calls and interviews, tags and contributors',
   evidenceIntro:
     'How the claims made in answers rest on passages. A claim is a statement an answer made, joined to the passage or passages it cites. ' +
     'Select a claim to review it, or a passage to see which claims cite it. ' +
@@ -1921,9 +1938,9 @@ export const TEXT = {
   gapsHeading: 'Knowledge gaps',
   // D-107: `subject` is the first member's wording, verbatim, and no model writes it.
   gapsIntro:
-    'Questions the knowledge base could not answer and searches that returned no results, grouped by subject. ' +
+    'Questions the available material could not answer and searches that returned no results, grouped by subject. ' +
     'Each entry is named by the first question or search in it, worded as it was typed, and counts how many times its subject came up. ' +
-    'Mark an entry addressed once the knowledge base covers it.',
+    'Mark an entry addressed once the material covers it.',
   gapsListHeading: 'Entries',
   loadingGaps: 'Loading the knowledge-gap log…',
   gapsLoadFailed: 'Could not load the knowledge-gap log',
@@ -1999,22 +2016,22 @@ export const TEXT = {
   // The page heading and the navigation link, which names the screen it opens.
   tagsHeading: 'Tags',
   tagsIntro:
-    'Every Project, Process and Topic tag, active or retired. Deleting a tag that no document or meeting references removes it. A tag that content still references is deactivated instead and shown as retired, so past classification is kept.',
+    'Every Project, Process and Topic tag, active or retired. Deleting a tag that no document, call or interview references removes it. A tag that content still references is deactivated instead and shown as retired, so past classification is kept.',
   // Why a count of 0 does not promise a deletion: held suggestions and removed links
   // reference a tag without being counted (docs/api-contract.md, `item_count`).
   tagsCountNote:
-    'The count is the number of documents and meetings carrying the tag. Suggestions awaiting confirmation and tags removed from a document are not counted, but they still reference it, so a tag with a count of 0 may be deactivated rather than deleted.',
+    'The count is the number of documents, calls and interviews carrying the tag. Suggestions awaiting confirmation and tags removed from a document are not counted, but they still reference it, so a tag with a count of 0 may be deactivated rather than deleted.',
   tagsListHeading: 'All tags',
   loadingTags: 'Loading the tags…',
   tagsLoadFailed: 'Could not load the tags',
   noTags: 'There are no tags to show.',
   // The server's order, which the screen keeps.
   tagsTableCaption:
-    'Tags by dimension, then by name, with whether each is active and how many documents and meetings carry it.',
+    'Tags by dimension, then by name, with whether each is active and how many documents, calls and interviews carry it.',
   tagsColumnName: 'Name',
   tagsColumnDimension: 'Dimension',
   tagsColumnState: 'State',
-  tagsColumnItems: 'Documents and meetings carrying it',
+  tagsColumnItems: 'Documents, calls and interviews carrying it',
   tagsColumnAction: 'Action',
   tagStateActive: 'Active',
   tagStateRetired: 'Retired',
@@ -2030,7 +2047,7 @@ export const TEXT = {
   // a person confirming it as a suggestion, brings it back, and the last sentence
   // says so rather than promising it can never be applied again.
   tagDeleteBody:
-    'If no document or meeting references this tag, it is deleted. If any still does, it is deactivated instead: it stays on that content, so past classification is kept, and it is shown as retired and no longer offered for tagging. A retired topic can come back later, if a person confirms it from the AI’s suggestions or names it again, on a document everyone can read; a retired project or process stays retired.',
+    'If no document, call or interview references this tag, it is deleted. If any still does, it is deactivated instead: it stays on that content, so past classification is kept, and it is shown as retired and no longer offered for tagging. A retired topic can come back later, if a person confirms it from the AI’s suggestions or names it again, on a document everyone can read; a retired project or process stays retired.',
   tagDeleteConfirmLabel: 'Delete tag',
   tagDeleting: 'Deleting…',
   tagDeleteCancel: 'Cancel',

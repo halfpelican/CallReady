@@ -366,7 +366,7 @@ describe('NFR-15: a passage of a meeting’s AI-generated summary is marked wher
     expect(within(panel).getByText(SUGGESTED_BY_AI)).toBeTruthy()
     expect(panel.textContent).toContain(TEXT.aiSummaryPassage)
     expect(TEXT.aiSummaryPassage).toMatch(/AI-generated summary/)
-    expect(TEXT.aiSummaryPassage).toMatch(/not from its transcript/)
+    expect(TEXT.aiSummaryPassage).toMatch(/not from the transcript/)
     // The boundary AI content has, and the passage is still the passage.
     expect(passage.classList.contains('citation-panel__passage--ai')).toBe(true)
     expect(passage.textContent).toBe(SUMMARY_PASSAGE_TEXT)
@@ -509,7 +509,7 @@ describe('NFR-15: a snippet from a meeting’s AI-generated summary is marked in
     const mark = within(item).getByText(SUGGESTED_BY_AI)
     expect(item.textContent).toContain(TEXT.aiSummarySnippet)
     expect(TEXT.aiSummarySnippet).toMatch(/AI-generated summary/)
-    expect(TEXT.aiSummarySnippet).toMatch(/not from its transcript/)
+    expect(TEXT.aiSummarySnippet).toMatch(/not from the transcript/)
     const snippet = within(item).getByText(result.snippet)
     const block = snippet.closest('.ai-content')
     expect(block, 'the snippet is inside the AI boundary').toBeTruthy()

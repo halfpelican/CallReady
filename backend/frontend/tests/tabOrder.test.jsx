@@ -320,12 +320,12 @@ describe('tab order, screen by screen', () => {
     const stops = walk()
     expectOrder(stops, [
       'Skip to content',
-      'Meeting title',
-      'Meeting date',
+      'Call or interview title',
+      'Call or interview date',
       TEXT.meetingSourceText,
-      'Transcript',
+      'Notes or transcript',
       TEXT.attendeeAddLabel,
-      'Add transcript',
+      'Add call or interview',
     ])
     // The radio group takes exactly one press of Tab (arrow keys move within it).
     const radios = stops.filter((stop) => stop.type === 'radio')
