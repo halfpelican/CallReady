@@ -1315,3 +1315,33 @@ SNAPSHOT_DOCUMENT_KINDS = (APPLICATION_DOCUMENT_JOB_AD, APPLICATION_DOCUMENT_RES
 # meeting the caller's role can read are counted (apps/api/application_views.py says why).
 MAXIMUM_DOCUMENTS_PER_APPLICATION = 50
 MAXIMUM_MEETINGS_PER_APPLICATION = 100
+
+# --- CallReady: device tokens (CR-06, S2-4; C-02, "Addition, S2-4") ----------------------------
+# The phone signs in once with the account's email and password and gets a token, which it sends as
+# ``Authorization: Bearer`` (apps/applications/device_tokens.py; the routes are
+# apps/api/application_devices.py). Benjamin's rulings of 1 December 2026 are in the repository
+# root's docs/decisions/2026-11-29-C-02-device-token-sign-in.md. Every lifetime below is judged by
+# ``device_tokens.is_live`` on the token's stored values.
+# - Ruling 4: a token stops working after this long without use, judged on its stored last_used_at.
+DEVICE_TOKEN_IDLE_LIFETIME = timedelta(days=90)
+# - Ruling 5: a token stops working this long after it was issued, however much it is used. It
+#   bounds how long an unnoticed stolen token can live.
+DEVICE_TOKEN_MAXIMUM_LIFETIME = timedelta(days=365)
+# - The design review's fourth constraint: a request with a live token writes its last_used_at at
+#   most this often, and never backwards. A token can therefore stop working up to this long before
+#   DEVICE_TOKEN_IDLE_LIFETIME after its true last use, never after.
+DEVICE_TOKEN_USE_RECORD_INTERVAL = timedelta(hours=1)
+# - C-02's design: at most this many live tokens on one account. The sign-in deletes the account's
+#   dead tokens first, under its row lock, so a password change does not fill the limit, and then
+#   answers one more with a 409 ``too_many_devices``.
+MAXIMUM_DEVICE_TOKENS_PER_ACCOUNT = 10
+# The longest device name, in characters, once trimmed. A label the person reads in the web app's
+# device list, such as "Pixel 8", never a hardware identifier (C-02, S4-2's row). Set by the S2-4
+# brief ("about 100"), not by a ruling.
+DEVICE_NAME_MAX_LENGTH = 100
+# DELETE /api/devices/{id}, scope "devices": a signed-in user revoking one of their own device tokens
+# from the web app. Counted per user, as the other signed-in scopes here are, and refused requests
+# count too, since DRF counts a request before its body or its id is looked at. The figure is
+# applications' own, set by the build, not by a ruling: a person signing a lost phone out sends one
+# request. The sign-in itself is counted in "auth", per client address, as login is.
+DEVICE_THROTTLE_RATE = "30/min"

@@ -23,6 +23,7 @@ from apps.core.constants import (
     AUTHENTICATION_THROTTLE_RATE,
     CACHE_MAX_ENTRIES,
     CONVERSATION_CREATE_THROTTLE_RATE,
+    DEVICE_THROTTLE_RATE,
     EMAIL_TIMEOUT_SECONDS,
     EMBEDDING_DIMENSION_BY_PROVIDER,
     INGESTION_THROTTLE_RATE,
@@ -279,10 +280,14 @@ PASSWORD_RESET_TIMEOUT = PASSWORD_RESET_LINK_MINUTES * 60
 PASSWORD_RESET_EMAIL_RUNNER = "thread"
 
 # --- REST framework (CLAUDE.md section 6 invariant 4, D-21) -----------------------
-# Every route is protected unless it opts out explicitly: registration and login (D-21), the
-# lockout policy (D-130) and the two password-reset routes (D-137).
+# Every route is protected unless it opts out explicitly, and six do: registration and login
+# (D-21), the lockout policy (D-130), the two password-reset routes (D-137) and, since CallReady's
+# S2-4, the phone's device sign-in, POST /api/auth/device-token (C-02), which takes the password
+# every time and no session.
 # apps.api.authentication.SessionAuthentication names its scheme so DRF answers an
-# unauthenticated request with 401 rather than its 403 fallback.
+# unauthenticated request with 401 rather than its 403 fallback. It stays the only default
+# authenticator: CallReady's device token (apps.applications.device_tokens) is accepted only by
+# the routes that name it, never by default (C-02, ruling 2), and a test lists those routes.
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["apps.api.authentication.SessionAuthentication"],
@@ -301,7 +306,8 @@ REST_FRAMEWORK = {
     #   lockout enforced, unthrottled they are a denial-of-service primitive: the mandatory
     #   409 on a duplicate address identifies a registered one and five requests then lock
     #   it (D-26). Since D-137 also the password reset's two routes, on the same budget: each
-    #   asking for a link starts a thread, and each setting a password runs the hasher.
+    #   asking for a link starts a thread, and each setting a password runs the hasher. Since
+    #   CallReady's S2-4 also the device sign-in, which shares login's lockout (C-02, ruling 1).
     # - "ask", "ingestion" and "conversation_create": per signed-in user (D-79, D-80).
     #   "ingestion" is one budget shared by the three routes that ingest.
     # - "search" and "tagging": per signed-in user too, keyword search and a person applying a
@@ -315,6 +321,8 @@ REST_FRAMEWORK = {
     #   (D-138).
     # - "applications": per signed-in user, every write to CallReady's applications, their status
     #   and their contacts, in one budget (CR-01, S2-2).
+    # - "devices": per signed-in user, revoking one of their own device tokens from the web app
+    #   (CR-06, S2-4).
     #
     # The counters live in the default cache, CACHES below: a per-process LocMemCache, so the one
     # Waitress process (D-64) shares them, a restart clears them, and a multi-process server would
@@ -332,6 +340,7 @@ REST_FRAMEWORK = {
         "password_change": PASSWORD_CHANGE_THROTTLE_RATE,
         "picture": PICTURE_THROTTLE_RATE,
         "applications": APPLICATION_THROTTLE_RATE,
+        "devices": DEVICE_THROTTLE_RATE,
     },
     # X-Forwarded-For is not trusted: an anonymous throttle is keyed on REMOTE_ADDR, the
     # connecting address. Unset, DRF keys it on the client-sent header, so the auth limit

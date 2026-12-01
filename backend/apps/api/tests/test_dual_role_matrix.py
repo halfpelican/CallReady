@@ -193,3 +193,54 @@ def test_the_role_recorded_is_the_current_one_not_the_fixture(plugin, employee_c
 def test_a_request_that_never_resolves_a_route_records_nothing(plugin, employee_client):
     assert employee_client.get("/api/no/such/route").status_code == 404
     assert not plugin._pending
+
+
+# --- Recording a device token route (CallReady, CR-06, S2-4) ------------------------------------
+# A route that accepts a CallReady device token takes no session (C-02, ruling 2), so it is credited
+# to the role of the user the server resolved from the token, observed inside
+# DeviceTokenAuthentication.authenticate as the session's is inside SessionAuthentication's.
+
+REVOKE_ROUTE = "api/auth/device-token/revoke"
+
+
+@pytest.mark.django_db
+def test_a_token_request_is_credited_to_the_role_the_server_resolved_from_the_token(plugin, session_client):
+    from apps.api.tests.cr06_routes import REVOKE_URL, make_token, token_client
+
+    _, token = make_token(session_client.user)
+    assert token_client(token).post(REVOKE_URL).status_code == 204
+    assert _pending(plugin, REVOKE_ROUTE, "POST") == [(session_client.role_name, 204)]
+
+
+@pytest.mark.django_db
+def test_a_token_request_is_credited_to_the_role_its_user_holds_now(plugin, employee, administrator_role):
+    """Two tokens of one Employee; promoted between the two requests, the second is credited to the
+    Administrator role: the role is read with the token's user on each request."""
+    from apps.api.tests.cr06_routes import REVOKE_URL, make_token, token_client
+
+    (_, first), (_, second) = make_token(employee), make_token(employee, "Second test phone")
+    assert token_client(first).post(REVOKE_URL).status_code == 204
+    employee.role = administrator_role
+    employee.save(update_fields=["role"])
+    assert token_client(second).post(REVOKE_URL).status_code == 204
+    assert _pending(plugin, REVOKE_ROUTE, "POST") == [
+        (EMPLOYEE_ROLE_NAME, 204), (ADMINISTRATOR_ROLE_NAME, 204),
+    ]
+
+
+@pytest.mark.django_db
+def test_a_session_on_a_token_route_is_credited_to_nobody(plugin, session_client):
+    """The session is never consulted on a token route, so the server resolves no one: anonymous,
+    and the 401. A matrix that credited the session's role here would hide a token route reached
+    only by sessions."""
+    assert session_client.client.post("/api/auth/device-token/revoke").status_code == 401
+    assert _pending(plugin, REVOKE_ROUTE, "POST") == [(ANONYMOUS, 401)]
+
+
+@pytest.mark.django_db
+def test_a_refused_token_records_nothing(plugin, api_client):
+    """A Bearer value that is not a live token raises inside the authenticator, so no role is
+    observed, as with a CSRF refusal."""
+    response = api_client.post("/api/auth/device-token/revoke", HTTP_AUTHORIZATION="Bearer not-a-token")
+    assert response.status_code == 401
+    assert _pending(plugin, REVOKE_ROUTE, "POST") == []

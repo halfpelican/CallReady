@@ -2,8 +2,8 @@
 
 Date: 2026-11-29
 Decided by: Benjamin (proposed in SPEC v0.2)
-Status: Proposed. `security-reviewer` reviews it before it ships (S2-4)
-Affects: CR-06, S2-4, S2-5, S4-2
+Status: Settled on 1 December 2026: `security-reviewer` reviewed the design before any code was written, and Benjamin ruled on the nine points below. The build is reviewed again before it ships (S2-4)
+Affects: CR-06, S2-4, S2-5, S3-2, S3-4, S3-5, S4-2, S6-2, S6-4, S7-1f
 
 ## Decision
 
@@ -18,4 +18,54 @@ Cookie and CSRF handling on Android, reusing the existing session authentication
 - The token is a second way in to the same server-side checks. It must not bypass RBAC, permission-scoped retrieval or the lockout policy (`backend/CLAUDE.md` section 6, invariants 1 and 4).
 - New routes are tested from both roles and added to `backend/docs/api-contract.md`.
 - On the phone the token is kept in encrypted storage and never logged.
-- This stays Proposed until `security-reviewer` has reviewed the design in S2-4.
+- This stays Proposed until `security-reviewer` has reviewed the design in S2-4. [It did, on 1 December 2026: see the addition below.]
+
+## Addition, S2-4: the design (1 December 2026)
+
+### Benjamin's rulings
+
+1. **The phone gets its token with the password.** It sends the account's email and password once to a new sign-in route and gets a token back. The route applies the same lockout policy and rate limit as the web login. The password is never stored on the phone. The alternative was a token created in the web app and typed into the phone.
+2. **A token works only on routes that opt in.** It is not a default way in, and it reaches no other platform route. A stolen phone token cannot delete documents, change roles or upload files.
+3. **Those routes are sync (S2-5), posting an after-call note (S6-4) and revoking itself.** Prep cards reach the phone inside sync (CR-06). Generating a prep card stays on the web app with a session, so a stolen token cannot spend AI credit.
+4. **A token stops working after 90 days without use.**
+5. **A token stops working 365 days after it was issued,** however much it is used. This bounds how long an unnoticed stolen token can live.
+6. **Changing or resetting the password ends every token on the account.**
+7. **The web login and the device sign-in share one function** for the credential and lockout decision. The platform's login code is refactored to call it; its behaviour and its tests stay as they are. Two copies would drift, and drift here is a lockout bypass or a way to tell which accounts exist.
+8. **A refused token leaves the phone's cache alone** (the question C-12 left for this ticket). The phone stops syncing, shows that it is signed out and asks for a sign-in. The caller alert keeps working from the cache, and unsent notes are kept. An explicit sign-out on the phone still clears synced rows, as C-12 says. For a lost phone: revoke the token, change the password and use Android's remote erase.
+9. **A device token is deleted with its account** (ruled after the audit of the build). This is a deliberate exception to the platform's D-12, under which a user that anything refers to cannot be deleted. A token is a credential: it must never outlive the account it signs in, and it must never be what stops an account being removed.
+
+### Constraints on the build, from the design review
+
+These four are the review's must-change items. The design is unsafe without them.
+
+- **Ruling 2 is enforced by tests, not by convention.** A test reads each route's actual authenticators and compares the set of routes that accept a token with a list written in the test, so a later ticket adds a route to it on purpose. A second test presents a valid token, with no cookie, to every other protected route and expects 401. Each token route refuses a session. The check that the default authenticators are the session cookie alone stays.
+- **One credential decision, and the token issued inside its transaction** (ruling 7). The device route issues its token while the account's row is still locked by that decision.
+- **The record of the password a token was issued under comes from the password that was verified,** never from the row read afterwards. If the password changed between the check and the lock, no token is issued and the reply is the ordinary refusal.
+- **Whether a token is live is judged on its stored values before anything is written.** One function decides it, and the write of "last used" comes after, at most once an hour, and never moves the time backwards. A token can therefore expire up to an hour early, never late.
+
+### The design
+
+- **The token** is 32 random bytes, returned once by the sign-in route and never again. The server stores only its SHA-256. No route returns or logs a token, its hash or an Authorization header.
+- **Sign-in:** `POST /api/auth/device-token`, with the email, the password and a name for the device. It never accepts a session in place of the password and creates no session. A request that carries no cookie, which is what the phone sends, gets none back. A request whose cookie names a live session has that same cookie refreshed by the platform's middleware. A request whose cookie names no live session gets a new, empty, signed-out session from that middleware, on this route as on several others (see the hosting row below). It does not record a last sign-in time, so a password-reset link issued earlier stays usable, unless that sign-in upgrades how the password is stored, which ends the link as it ends the tokens.
+- **Presenting a token:** the `Authorization: Bearer` header only. One identical 401 answers a token that is unknown, revoked, expired, issued under an earlier password, or malformed.
+- **A token is its user and nothing more** (C-15). Permissions and role are read on each request, as for a session. Token requests are not CSRF-checked: no token route reads a cookie, and a browser never adds a Bearer header by itself, so another site cannot make one. No route accepts both a token and a session.
+- **Ruling 6 without a hook.** Each token records a fingerprint of the stored password it was issued under, and a token whose fingerprint no longer matches is dead. Every way of changing a password is covered, including a management command and retiring an account. A sign-in that upgrades how the password is stored also ends the tokens, as it ends other sessions; that is over-cautious, not unsafe.
+- **At most 10 live tokens for one account.** Dead ones are cleared before counting, so a password change does not fill the limit.
+- **In the web app, with a session:** list the account's own devices and revoke one. **With a token:** revoke itself, which is the phone's sign-out.
+- **Lockout.** A phone that is already signed in keeps working while the account is locked: a lock stops new sign-ins, on both routes, and nothing else.
+
+### Known and accepted
+
+- **Anyone who knows the account's email can keep it locked** by guessing: five wrong guesses every fifteen minutes is inside the rate limit, and with one account nobody else can release the lock. This is the web login's behaviour already, and the device route shares it by ruling 1. It blocks new sign-ins, not a phone already signed in. For hosting (S3): sign in with an address that is not on the resume.
+- **A revoke takes effect on the next request.** A request already in progress finishes.
+
+### What later tickets pick up
+
+| Ticket | From this addition |
+|---|---|
+| S2-5 | The sync route accepts a token and no session, and is added to the test's list of token routes |
+| S6-2 | Generating a prep card accepts a session and no token (ruling 3) |
+| S7-1f | The web app's devices page: list the account's devices and revoke one, against the two session routes. Until it exists, a password change is the web app's way to end tokens (ruling 6). The server's message for an eleventh device already points the user to that page |
+| S6-4 | The after-call note route accepts a token and no session, and is added to the test's list. The outbox does not write through the applications routes, which stay session only |
+| S4-2 | The phone attaches the token only to requests to the configured server over HTTPS, never logs the Authorization header, the sign-in request or its reply, and keeps the token out of Android backups and device transfer. On a 401 from a token route it deletes the token and shows the sign-in screen without retrying; a 403 is not a sign-out. Sign-out calls the self-revoke route and deletes the local token whatever the result. The cache is kept on a refused token (ruling 8). The device name is a plain label, not a hardware identifier. `docs-researcher` confirms the current encrypted-storage library first |
+| S3-2, S3-4, S3-5 | Set the proxy count to match the reverse proxy, or the sign-in rate limit becomes one bucket for everyone and the login record stores the proxy's address. The proxy's access log must not record the Authorization header. Port 80 only redirects. No CORS is needed for the phone. After a database restore, delete every device token. Found in this ticket's review. It is the platform's behaviour, and this ticket extends it: until now every `/api/` route loaded the session and so removed such a cookie, and the device sign-in and the self-revoke are the first two `/api/` routes that do not. A request whose session cookie names no live session makes the server write a new empty session row, with no sign-in and no rate limit. It happens on the web app's page route, on any unmatched path, on the device sign-in and on the token routes, and nothing clears expired session rows. On one small server that can fill the disk. S3-2 makes an unknown session key count as empty so no row is written, S3-4 schedules the clearing of expired sessions, and S3-5 checks both and a per-address rate limit at the proxy |

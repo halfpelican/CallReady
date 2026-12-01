@@ -11,7 +11,9 @@ and the password rules. Where a status code below is still a *convention*, the F
 enumerates no code for that case and the choice is recorded in `docs/decisions.md`.
 
 Conventions: JSON bodies; `Content-Type: application/json`; all paths under `/api/`;
-authentication per D-21 (session cookie, `X-CSRFToken` on unsafe methods);
+authentication per D-21 (session cookie, `X-CSRFToken` on unsafe methods), except the routes that
+accept CallReady's device token, which take `Authorization: Bearer` and no session (see "CallReady —
+CR-06 device tokens" at the end of this file);
 authorisation errors are `401 {"detail": "..."}` for no valid session and
 `403 {"detail": "..."}` for a session whose role lacks the permission (`CLAUDE.md` §6
 invariant 4). Validation errors are `400 {"field": ["message"], ...}` in DRF's shape.
@@ -84,7 +86,7 @@ cannot drift.
 
 **Rate limiting.** `POST /api/auth/register` and `POST /api/auth/login` are limited
 per client address and answer `429` past the rate (D-26), and since D-137 so are the password
-reset's two routes, on the same budget. Since Stage 5 item 5, asks, ingestion
+reset's two routes, on the same budget, as is CallReady's device sign-in since S2-4. Since Stage 5 item 5, asks, ingestion
 and thread creation are limited per user as well, and keyword search and a person applying a tag
 since 10 November 2026, a recording segment sent for transcription since D-123, a person adding,
 editing or deleting an FR-16 action item since 12 November 2026 (D-125's third note), an
@@ -1131,7 +1133,7 @@ not grant it, and it does not grant `manage_documents`.
 
 | Scope | Routes | Rate |
 |---|---|---|
-| `auth` | `POST /api/auth/register`, `POST /api/auth/login`, per client address (D-26), and since D-137 `POST /api/auth/password-reset` and `POST /api/auth/password-reset/confirm`, one budget per address across all four | 20/min |
+| `auth` | `POST /api/auth/register`, `POST /api/auth/login`, per client address (D-26), since D-137 `POST /api/auth/password-reset` and `POST /api/auth/password-reset/confirm`, and since CallReady's S2-4 `POST /api/auth/device-token`, one budget per address across all five | 20/min |
 | `ask` | `POST /api/ask` | 10/min |
 | `ingestion` | `POST /api/documents`, `POST /api/meetings`, `POST /api/documents/{id}/reprocess`, since FR-10 `POST /api/documents/{id}/classify` (D-105), and since FR-16 `POST /api/meetings/{id}/summary` (D-125), one shared budget | 60/hour |
 | `conversation_create` | `POST /api/conversations` | 10/min, its own budget |
@@ -1142,6 +1144,7 @@ not grant it, and it does not grant `manage_documents`.
 | `action_items` | FR-16's `POST /api/meetings/{id}/action-items` and `PATCH` and `DELETE /api/meetings/{id}/action-items/{item_id}`, one budget (the security review of 12 November 2026, D-125's third note); checked before the meeting is looked up, so past the rate the `429` comes before the `404` and the `403` | 30/min |
 | `password_change` | `POST /api/auth/change-password` (D-137), per user across all their sessions, wrong current passwords included; checked after the `401` and a CSRF `403`, before the body is read (see "FR-04 — account self-service" at the end of this file) | 10/hour |
 | `picture` | `POST /api/users/me/picture` (D-137), per user, refused uploads included; checked after the `401` and a CSRF `403`, before the body is read. Not its `DELETE`, and not `GET /api/users/{id}/picture` (see "Profile pictures" at the end of this file) | 10/hour |
+| `devices` | CallReady's `DELETE /api/devices/{id}` (CR-06, S2-4), per user, refused requests included; checked after the `401` and a CSRF `403`, before the lookup (see "CallReady — CR-06 device tokens" at the end of this file). CallReady's `applications` scope (CR-01, S2-2) is listed in its own section | 30/min |
 
 A request over its rate is answered with DRF's 429, `{"detail": "Request was throttled. Expected
 available in N seconds."}`, and a `Retry-After` header in seconds. The rate is checked before the
@@ -2780,3 +2783,154 @@ the `404`, or goes first and is removed by the delete (the views' docstring, "Lo
 
 **Out of scope here:** pasting an ad's text into an application, creating a meeting from an
 application (S6-4), and the prep card (CR-04).
+
+## CallReady — CR-06 device tokens (S2-4, C-02)
+
+CR-06 in the repository root's `docs/SPEC.md`: "Token sign-in". The design is
+`docs/decisions/2026-11-29-C-02-device-token-sign-in.md` at the root, "Addition, S2-4": Benjamin's
+nine rulings of 1 December 2026 and the design review's four constraints. The phone sends the
+account's email and password once and gets a token, which it sends as `Authorization: Bearer
+<token>`. The web app keeps the session cookie (D-21), unchanged. The views are
+`apps/api/application_devices.py`, the tokens `apps/applications/device_tokens.py`, and the table
+`docs/schema-v1.md` §1's `DeviceTokens`.
+
+**Which way in each route takes** (ruling 2). A route accepts a token only if it names the token's
+authenticator, and none does by default: `DEFAULT_AUTHENTICATION_CLASSES` is the session alone. No
+route accepts both a token and a session. `apps/api/tests/test_configuration.py` compares the routes
+that accept a token, a subclass of its authenticator included, with a list written by hand in
+`apps/api/tests/cr06_routes.py` (`TOKEN_ROUTES`), presents a valid token, with no cookie, to every
+other protected route and expects `401`, and presents a session to each token route and expects `401`.
+
+| Method | Path | Auth | Success | Failures |
+|---|---|---|---|---|
+| POST | `/api/auth/device-token` | none: anonymous, and never a session in place of the password | `201 {"token": "…43 characters…", "device": {"id": "uuid", "name": "Pixel 8", "created_at": "2026-12-01T20:15:00+11:00"}}`. Body `{"email", "password", "device_name"}`, JSON only. The token is in this reply and nowhere else, ever. Creates no session of its own and sets no cookie itself; what a request that carries a session cookie gets back is under "Cookies", below | `400` in DRF's shape for `email` or `password` exactly as login's (missing, blank, an address that is not an address, over 254 characters), and for `device_name`: missing; `null` (DRF's `"This field may not be null."`); a JSON number, boolean, list or object rather than a string (`"A device name must be text."`, which repeats nothing: `8` is refused, never stored as `"8"`); blank once trimmed; over 100 characters once trimmed; a NUL or a lone surrogate; or, anywhere in it, a character of Unicode's control (Cc), format (Cf), line separator (Zl, U+2028), paragraph separator (Zp, U+2029), private-use (Co) or unassigned (Cn) categories (`"A device name may not contain control characters, line breaks, invisible formatting characters, or private-use or unassigned characters."`). Format characters include the zero-width joiner, so a name holding an emoji sequence joined by one is refused; `401 {"detail": "Invalid email or password."}` and `403 {"detail", "code": "account_locked", "retry_after"}` exactly as login's, below; `409 {"detail": "This account already has 10 signed-in devices, the most one account can hold. Sign one out from the device list in the web app, then sign in again. No token was issued.", "code": "too_many_devices"}`; `415` a body that is not JSON; `429` past the `auth` rate |
+| POST | `/api/auth/device-token/revoke` | a device token, and no session | `204`, no body: the calling token's own row is deleted, the phone's sign-out. The body is never read, so an id in it changes nothing, and another token of the same account is untouched | `401` (below) |
+| GET | `/api/devices` | session, both roles, owner only; no token | `200 [device object, ...]`: the caller's own tokens, newest first by `created_at`, then by `id`, live and dead alike. Not paginated: an account holds at most 10 (below) | `401` |
+| DELETE | `/api/devices/{id}` | session, both roles, owner only; no token | `204`, no body: that token is deleted, and its next request is the `401` | `401`; `403` CSRF; `429` past the `devices` rate; `404 {"detail": "No DeviceToken matches the given query."}` for another user's device and for an id that names nothing, the same body |
+
+**The device object**, exactly these five keys:
+
+```json
+{"id": "uuid",
+ "name": "Pixel 8",
+ "created_at": "2026-12-01T20:15:00+11:00",
+ "last_used_at": "2026-12-03T08:02:41+11:00",
+ "valid": true}
+```
+
+- `name` is what the phone sent, trimmed: a label, never a hardware identifier (C-02, S4-2's row).
+- `last_used_at` is the time a request with the token was last recorded, at most once an hour, so up
+  to an hour behind the true last use. It equals `created_at` until then.
+- `valid` is whether the token would be accepted now (below), worked out on every read and never
+  stored. A dead token stays listed, with `valid` `false`, until it is deleted here or by the next
+  sign-in.
+- Never the token, its hash or the password fingerprint.
+
+**The token** is 32 random bytes written as 43 characters of URL-safe base64. Only its SHA-256 is
+stored, and a request's token is found by hashing it. Nothing logs a token, its hash or an
+`Authorization` header, and no reply but the sign-in's `201` carries a token.
+
+**Presenting a token.** `Authorization: Bearer <token>`, the scheme in any case, and nothing else: a
+token in the query string, the body, a cookie or another header is not read. On a token route:
+
+- **No `Authorization` header, or another scheme** (`Basic`, `Token`...): `401 {"detail":
+  "Authentication credentials were not provided."}`, as for any request without credentials.
+- **A Bearer value that is not a live token:** `401 {"detail": "This device is not signed in, or its
+  sign-in has ended. Sign in again."}`, one body for a value that is malformed, the wrong length, not
+  ASCII, unknown, revoked, expired, issued under an earlier password, or held by an account whose
+  password is unusable. Nothing is written.
+- **Both carry `WWW-Authenticate: Bearer`.** A session, with no token, is the first of the two.
+
+The phone answers any `401` from a token route by deleting its token and asking for a sign-in, and
+never treats a `403` as a sign-out (C-02, S4-2's row).
+
+**What a token reaches.** Today, only `POST /api/auth/device-token/revoke`. S2-5 adds sync and S6-4
+the after-call note, each on purpose (C-02, "What later tickets pick up"). Every other protected
+route answers a token without a session with the session's `401`: a stolen token cannot list or
+revoke devices, change a password, upload, ask, link, or generate a prep card (ruling 3). **A token
+is its user and nothing more** (C-15): the user and their role are loaded with the token on every
+request, as a session's are, so a role or permission changed between two requests decides the second.
+
+**When a token stops working.** It is judged on its stored values before anything is written:
+
+- **90 days without use** (ruling 4), counted from `last_used_at`. Because that is written at most
+  once an hour, and never moved backwards, a token can stop up to an hour early, never late.
+- **365 days after it was issued** (ruling 5), however much it is used.
+- **Any change to the stored password** (ruling 6). Each token records a fingerprint, the SHA-256 of
+  the stored password hash it was issued under, and is dead once that is not the account's. So the
+  change route, the reset route, `manage.py changepassword` and retiring an account with an unusable
+  password (D-89) each end every token on the account, and a token is dead while the password is
+  unusable whatever its fingerprint. bcrypt salts each hash, so setting the same password again ends
+  them too. So does a sign-in, on either route, that rehashes the stored password because the
+  hasher or its work factor changed, as it ends the account's other sessions: over-cautious, not
+  unsafe. The fingerprint does not use `SECRET_KEY`, so rotating the key ends no token.
+- **Revoked**: by the phone itself, or through `DELETE /api/devices/{id}` with a session. The web
+  app's page for the device list comes with S7-1f; until it exists, a password change is the way to
+  end a token from the web app, and it ends every token on the account.
+
+**The sign-in shares login's decision** (ruling 7). The credential and lockout decision is login's
+own code, `LoginView.decide_credentials`, run for both routes, so every refusal is login's reply for
+the same cause, byte for byte, and **one failure counter serves both routes**: failures on either
+count toward one lock, a lock set through either refuses both, and a success on either clears it.
+
+- **`401`** for an unknown address, a wrong password, a locked account whose password was also wrong,
+  and a locked account past the notice ceiling whatever the password. **`403 account_locked`** only for
+  the right password on a locked account within the ceiling, with `retry_after`. An unknown address
+  writes nothing. A lockout writes its `LoginAttempts` row; an attempt during a live lock is counted
+  and never extends it (FR-02, FR-03, D-25, D-26, D-130).
+- **A lock stops new sign-ins, on both routes, and nothing else**: a phone already signed in keeps
+  working while its account is locked (C-02's design).
+- **The password must still be the one checked** (the design review's third constraint). If a
+  password change commits after the password was verified and before the account's row is locked,
+  no token is issued and the reply is the ordinary `401`, with nothing counted and nothing cleared.
+- **A device sign-in does not write `last_login_at`**, which only the web login's session start
+  writes; so it also leaves a pending password-reset link working, unless that sign-in upgrades
+  how the password is stored, which ends the link as it ends the tokens.
+
+**At most 10 live tokens on an account** (`MAXIMUM_DEVICE_TOKENS_PER_ACCOUNT`). Under the account's
+row lock the sign-in deletes the account's dead tokens, then counts the rest; at 10 it is the `409`
+and no token is issued. The `409` comes only after the password and the lock have passed, so only
+the right password on an account that is not locked meets it, and it clears the failure counter as a
+success does. Because dead tokens go first, a password change, which ends every token, never fills
+the limit. Two sign-ins at once take turns on the row, so the limit is never passed.
+
+**The order of refusals.** On the sign-in: the `auth` rate's `429`, the `415`, the `400`s (every field,
+the device name included, before any password is checked, so a bad name never costs a failed
+attempt), login's `401` and `403`, the third constraint's `401`, then the `409`. On the self-revoke:
+the `401`. On the device list: the `401`. On the device delete: the `401`, the CSRF `403`, the
+`devices` rate's `429`, then the `404`.
+
+**Cookies.** Neither the sign-in nor the self-revoke creates a session of its own, calls anything
+that sets a cookie, or reads or writes `request.session` in its code. Django's session middleware
+(`SESSION_SAVE_EVERY_REQUEST`) still acts on a session cookie a request carries, and on these two
+routes there are three cases:
+
+- **No cookie**, as the phone sends: no `Set-Cookie` on any reply.
+- **A cookie naming a live session:** that session's cookie comes back refreshed, under the same
+  key. It is the session the browser already held; neither route signs anyone in or out.
+- **A cookie naming no live session** (made up, expired, or ended by a sign-out): the middleware
+  writes a new, empty, signed-out session row and sends its cookie, under a new key. The session is
+  anonymous: no one is signed in by it, and the sign-in still answers on the password alone. This
+  happens because neither route ever loads the session (the sign-in has no authenticator, and the
+  self-revoke only the token's), while every session-authenticated `/api/` route loads it, finds
+  nothing, and deletes such a cookie instead. A value too short to be a session key (under 8
+  characters) is deleted on these routes too. The platform-wide behaviour is recorded for hosting
+  (S3) in C-02 and is not this ticket's to change.
+
+**CSRF.** A token request carries no cookie, and a browser never adds an `Authorization: Bearer`
+header by itself, so the token routes run no CSRF check. The device delete, a session's unsafe
+request, needs `X-CSRFToken` as every other one does (D-21).
+
+**Throttled.** The sign-in is counted in `auth`, per client address, on the budget login,
+registration and the two reset routes share (Stage 5 item 5's table), refused requests included.
+The device delete is counted in `devices`, per user, at `DEVICE_THROTTLE_RATE` (30 a minute). The
+self-revoke and the device list are not throttled.
+
+**Every reply is never cached** (D-76), the sign-in's `201` included.
+
+**Out of scope here:** sync (S2-5); the after-call note (S6-4); the web app's page that lists and
+revokes devices (S7-1f, the front end's; the `409`'s "device list in the web app" is that page);
+the phone's storage, sign-out and handling of a `401`
+(S4-2); and, for hosting (S3), the proxy count the
+`auth` rate depends on, keeping the `Authorization` header out of the proxy's access log, and
+deleting every device token after a database restore (C-02, "What later tickets pick up").

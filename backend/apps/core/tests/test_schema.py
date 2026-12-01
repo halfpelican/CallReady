@@ -184,6 +184,13 @@ SCHEMA_V1 = {
         ("application_meeting_id",),
         {"application_meeting_id", "application_id", "meeting_id", "linked_at"},
     ),
+    # 1 December 2026 (CallReady, CR-06, S2-4): the phone's device tokens, added by applications
+    # 0003. The columns are docs/schema-v1.md section 1's.
+    "device_tokens": (
+        ("device_token_id",),
+        {"device_token_id", "user_id", "name", "token_hash", "password_fingerprint", "created_at",
+         "last_used_at"},
+    ),
 }
 
 # schema-v1.md section 2: deferred to NIT3004, must not exist in v1. document_analysis left this

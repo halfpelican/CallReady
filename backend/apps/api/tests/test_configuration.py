@@ -9,6 +9,7 @@ from django.conf import settings
 from django.contrib.auth.hashers import get_hasher, make_password
 from django.urls import reverse
 
+from apps.api.tests.cr06_routes import TOKEN_ROUTES
 from apps.core.constants import PASSWORD_MINIMUM_LENGTH
 from conftest import PASSWORD
 
@@ -239,6 +240,12 @@ THROTTLED_ROUTES = {
     ("application-document", "DELETE"): "applications",
     ("application-meetings", "POST"): "applications",
     ("application-meeting", "DELETE"): "applications",
+    # CallReady, CR-06 (S2-4; C-02): the device sign-in on login's per-address budget, since it
+    # shares login's lockout (ruling 1), and the web app's revoke of one device in a budget of its
+    # own. The phone's self-revoke and the device list are not throttled. docs/api-contract.md,
+    # "CallReady — CR-06 device tokens".
+    ("auth-device-token", "POST"): "auth",
+    ("device-detail", "DELETE"): "devices",
 }
 
 
@@ -264,3 +271,148 @@ def test_exactly_the_documented_routes_are_throttled():
             throttled[(endpoint.name, endpoint.method)] = view.throttle_scope
 
     assert throttled == THROTTLED_ROUTES
+
+
+# --- CallReady, C-02 ruling 2: a device token opens only the routes that opt in -----------------
+# The design review's first constraint (the repository root's
+# docs/decisions/2026-11-29-C-02-device-token-sign-in.md, "Addition, S2-4"): ruling 2 is enforced by
+# tests, not by convention. test_authentication_is_the_session_cookie, above, keeps the token out
+# of the defaults. The tests below read every route's own authenticators and compare the routes
+# that accept a token with TOKEN_ROUTES; present a valid token, with no cookie, to every other
+# protected route; and present a session to each token route.
+
+# TOKEN_ROUTES, the routes that accept a device token, is written by hand in
+# apps/api/tests/cr06_routes.py, so that a ticket adds a route to it on purpose (S2-5 sync, S6-4 the
+# after-call note); test_rbac.py reads the same list.
+
+
+def _built_views():
+    """Every (route, method) under /api/ with its view built as DRF builds it for that request, as
+    test_exactly_the_documented_routes_are_throttled builds it."""
+    from django.urls import resolve, reverse
+    from rest_framework.test import APIRequestFactory
+
+    from apps.api.tests.dual_role_matrix import enumerate_endpoints
+
+    factory = APIRequestFactory()
+    for endpoint in enumerate_endpoints():
+        url = reverse(endpoint.name, kwargs=endpoint.reverse_kwargs)
+        view = resolve(url).func.view_class()
+        view.request = factory.generic(endpoint.method, url)
+        yield endpoint, [type(authenticator) for authenticator in view.get_authenticators()]
+
+
+def accepts_a_token(authenticators) -> bool:
+    """Whether any of a view's authenticator classes is the device token's, or a subclass of it: a
+    subclass on another route would accept the same tokens."""
+    from apps.applications.device_tokens import DeviceTokenAuthentication
+
+    return any(issubclass(authenticator, DeviceTokenAuthentication) for authenticator in authenticators)
+
+
+def accepts_a_session(authenticators) -> bool:
+    """Whether any is DRF's session authentication, the platform's own subclass of it included."""
+    from rest_framework.authentication import SessionAuthentication
+
+    return any(issubclass(authenticator, SessionAuthentication) for authenticator in authenticators)
+
+
+def test_exactly_the_listed_routes_accept_a_device_token():
+    accepting = {
+        (endpoint.name, endpoint.method)
+        for endpoint, authenticators in _built_views()
+        if accepts_a_token(authenticators)
+    }
+    assert accepting == TOKEN_ROUTES
+
+
+def test_a_token_route_accepts_a_token_and_nothing_else_and_no_route_accepts_both():
+    """A listed route names exactly the token's authenticator, the class itself, so a subclass put
+    there is a change this test makes someone look at. No route accepts both a token and a session."""
+    from apps.applications.device_tokens import DeviceTokenAuthentication
+
+    for endpoint, authenticators in _built_views():
+        if (endpoint.name, endpoint.method) in TOKEN_ROUTES:
+            assert authenticators == [DeviceTokenAuthentication], endpoint
+            assert not accepts_a_session(authenticators), endpoint
+        else:
+            assert not accepts_a_token(authenticators), endpoint
+        assert not (accepts_a_token(authenticators) and accepts_a_session(authenticators)), endpoint
+
+
+def test_the_checks_see_a_subclass_of_either_authenticator():
+    """The negative control for the two tests above: a throwaway view naming a subclass of the token's
+    authenticator is seen as accepting a token, and one naming a subclass of the session's as
+    accepting a session, as the platform's own SessionAuthentication is."""
+    from rest_framework.views import APIView
+
+    from apps.api.authentication import SessionAuthentication as PlatformSessionAuthentication
+    from apps.applications.device_tokens import DeviceTokenAuthentication
+
+    class SomeOtherTokenAuthentication(DeviceTokenAuthentication):
+        pass
+
+    class SomeOtherSessionAuthentication(PlatformSessionAuthentication):
+        pass
+
+    class ThrowawayView(APIView):
+        authentication_classes = [SomeOtherTokenAuthentication, SomeOtherSessionAuthentication]
+
+    authenticators = [type(authenticator) for authenticator in ThrowawayView().get_authenticators()]
+    assert accepts_a_token(authenticators)
+    assert accepts_a_session(authenticators)
+    assert accepts_a_session([PlatformSessionAuthentication])
+    assert not accepts_a_token([PlatformSessionAuthentication])
+    assert not accepts_a_session([DeviceTokenAuthentication])
+
+
+def test_the_device_sign_in_has_no_authenticator_so_a_session_cannot_stand_in_for_the_password():
+    signing_in = [authenticators for endpoint, authenticators in _built_views()
+                  if endpoint.name == "auth-device-token"]
+    assert signing_in == [[]]
+
+
+@pytest.mark.django_db
+def test_a_device_token_opens_no_protected_route_outside_the_token_routes(session_client):
+    """With a valid token from each role and no cookie, every protected route and method that is not
+    in TOKEN_ROUTES answers 401, the session's 401. A fresh client for each request, so that no
+    cookie a reply sets (the csrftoken auth-me sends with its 401) rides on the next. The token is
+    shown to have been live throughout: afterwards the route that accepts it still does."""
+    from django.urls import reverse
+
+    from apps.api.tests.cr06_routes import REVOKE_URL, make_token, token_client
+    from apps.api.tests.dual_role_matrix import enumerate_endpoints
+
+    _, token = make_token(session_client.user)
+    failures, swept = [], 0
+    for endpoint in enumerate_endpoints():
+        if not endpoint.protected or (endpoint.name, endpoint.method) in TOKEN_ROUTES:
+            continue
+        url = reverse(endpoint.name, kwargs=endpoint.reverse_kwargs)
+        response = token_client(token).generic(
+            endpoint.method, url, data="{}", content_type="application/json"
+        )
+        swept += 1
+        if response.status_code != 401 or response.get("WWW-Authenticate") != "Session":
+            failures.append((endpoint.method, url, response.status_code))
+    assert not failures, failures
+    assert swept > 50  # every protected route, not a handful
+    assert token_client(token).post(REVOKE_URL).status_code == 204
+
+
+@pytest.mark.django_db
+def test_each_token_route_refuses_a_session(session_client):
+    """A signed-in session, from each role, is the 401 a request with no credentials gets on every
+    token route, naming the Bearer scheme, and changes nothing."""
+    from django.urls import reverse
+
+    from apps.api.tests.cr06_routes import make_token
+    from apps.applications.models import DeviceToken
+
+    make_token(session_client.user)
+    for name, method in sorted(TOKEN_ROUTES):
+        response = session_client.client.generic(method, reverse(name))
+        assert response.status_code == 401, name
+        assert response["WWW-Authenticate"] == "Bearer", name
+        assert response.json() == {"detail": "Authentication credentials were not provided."}
+    assert DeviceToken.objects.filter(user=session_client.user).count() == 1

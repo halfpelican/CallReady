@@ -815,6 +815,12 @@ ROUTES_RETURNING_NO_SOURCE_ROWS = {
     ("api/applications/<uuid:pk>/contacts", "POST"): "The contact the caller has just added.",
     ("api/applications/<uuid:pk>/contacts/<uuid:contact_id>", "PATCH"): "The caller's own contact, edited.",
     ("api/applications/<uuid:pk>/contacts/<uuid:contact_id>", "DELETE"): "Nothing.",
+    # CallReady, CR-06 (S2-4; C-02). The device token routes read and write the users row and the
+    # caller's own device_tokens rows, and nothing scoped by role.
+    ("api/auth/device-token", "POST"): "A new token and its device's id, name and time; users only.",
+    ("api/auth/device-token/revoke", "POST"): "Nothing.",
+    ("api/devices", "GET"): "The caller's own devices: names, times and whether each still works.",
+    ("api/devices/<uuid:pk>", "DELETE"): "Nothing.",
 }
 
 

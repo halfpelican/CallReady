@@ -32,7 +32,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 - [x] S2-2 CR-01: routes for applications, contacts and status changes; API contract and schema docs updated; tests from both roles
 - [x] S2-3 CR-02: link Documents and Meetings to an Application; "Applied" requires the ad text and records the resume and cover letter sent
 - [x] S2-3b C-15: linking a Document or Meeting to an Application narrows it to the owner's role, in the same transaction and through the model, so its chunks are re-stamped. A narrowing that takes access away from another role needs `manage_documents` or `manage_meetings`. Unlinking never widens. Tests from both roles that an Employee session cannot see, search, ask about or infer owner-only material; `security-reviewer` review
-- [ ] S2-4 CR-06: device-token sign-in for the phone (C-02), token list and revoke; `security-reviewer` review
+- [x] S2-4 CR-06: device-token sign-in for the phone (C-02), token list and revoke; `security-reviewer` review
 - [ ] S2-5 CR-06: one sync route returning every application with its contacts and numbers, and prep-card state for the live ones, for the signed-in user (C-12)
 - [ ] S2-6 CR-13: synthetic server-side demo corpus (job ads, resumes, call notes) and a loader command
 - [ ] S2-7 `requirements-auditor` on CR-01, CR-02 and the server side of CR-06
@@ -79,6 +79,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
   - [ ] S7-1c CR-08: application detail page: editing fields, changing status with its history, contacts and phone numbers, deleting; front-end tests
   - [ ] S7-1d CR-08, CR-02: linking documents and meetings to an application and marking it Applied, in the web app; front-end tests. Not started before S2-3 is committed
   - [ ] S7-1e CR-08: the server's own wording, built by `django-backend`, not by Gemini. (1) The password-reset email names CallReady instead of the Organisational Knowledge Platform (`PLATFORM_NAME` in `backend/apps/accounts/password_reset.py`), with its test and the API contract updated where they quote the text. (2) The no-answer message no longer says "knowledge base" (`NO_ANSWER_MESSAGE` in `backend/apps/core/constants.py`), in words Benjamin approves first. The front-end suite holds the front end's copy (`TEXT.noAnswerFallback`) equal to it, so Gemini makes that one-line change in its folder and the orchestrator takes both into `main` in one commit. Done with or after S7-1a, so the web app, the email and the message agree
+  - [ ] S7-1f CR-06: a devices page in the web app that lists the account's signed-in devices and revokes one, against `GET /api/devices` and `DELETE /api/devices/{id}` (C-02). Until it is built, changing the password ends every device token
 - [ ] S7-2 Run the SPEC section 9 checklist on the real phone; fix what fails
 - [ ] S7-3 `requirements-auditor` and `security-reviewer` final pass
 - [ ] S7-4 README: the story, a screenshot of the alert, architecture diagram, how to run the demo. Tag `v0.1`, record a 60 to 90 second demo

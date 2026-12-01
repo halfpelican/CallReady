@@ -44,13 +44,19 @@ file column. Every "integer" and "bigint" column is non-negative, by a check con
 > **1 December 2026 (CallReady, CR-02, S2-3).** The two link tables follow them: `ApplicationDocuments.kind`
 > is `varchar(32)`, holding §3's `APPLICATION_DOCUMENT_KINDS`, and neither table has another text
 > column.
+>
+> **1 December 2026 (CallReady, CR-06, S2-4).** `DeviceTokens` follows them: `name` is `varchar(100)`
+> (`DEVICE_NAME_MAX_LENGTH`), and `token_hash` and `password_fingerprint` are `varchar(64)`, a
+> SHA-256 in hex.
 
 **Foreign keys.** Each foreign key's row says what deleting the row it points to does:
 **protect** refuses the delete while this row points to it, cascade delete removes this row with
 it, and **set NULL** keeps this row and clears the column. D-12 set the policy for migration v1:
 protect for a reference to `Users`, `Roles` or `Tags`, cascade for a row its parent owns, and set
 NULL for `QueryLog.conversation_id`. D-67 made `AnswerCitations.chunk_id` set NULL, and the
-references to a person that FR-16 and FR-19 added are set NULL too. Django applies each rule: no
+references to a person that FR-16 and FR-19 added are set NULL too. CallReady's
+`DeviceTokens.user_id` cascades, a deliberate exception Benjamin ruled for S2-4 (ruling 9 in C-02's
+"Addition, S2-4"): a device token is a credential, not history (its row in §1 says why). Django applies each rule: no
 foreign key in the database carries an `ON DELETE` action (`retrieval 0003`, D-67).
 `ContentChunks` and `ContentTags` name their source with no foreign key at all, and the
 application deletes them with their source, in the same transaction (gap G1, D-07).
@@ -807,6 +813,38 @@ this table.
 > under the application's row lock over the links whose document or meeting the caller's role reads.
 > The columns and constraints are as above: no limit in the database.
 
+### DeviceTokens — CR-06 (CallReady)
+
+**The phone's sign-in**, added by `applications 0003_device_tokens` (S2-4, 1 December 2026), in
+`apps/applications` with CallReady's other tables. Its requirement is CR-06 in the repository root's
+`docs/SPEC.md` ("Token sign-in"), and its design is that root's
+`docs/decisions/2026-11-29-C-02-device-token-sign-in.md`, "Addition, S2-4". The routes are
+`docs/api-contract.md`'s "CallReady — CR-06 device tokens". A row belongs to a user, not to an
+application, and is not scoped by role.
+
+| Field | Type | Notes |
+|---|---|---|
+| `device_token_id` | UUID PK | the device's `id` in the API |
+| `user_id` | UUID FK → Users | the account the token signs in as; **cascade delete**, a deliberate exception to D-12's protect for references to Users (Benjamin's ruling 9 in C-02's "Addition, S2-4"): a token is a credential, not history, and one that outlived its account, or kept it from being deleted, would serve no one. No route deletes a user; an account is retired with an unusable password (D-89), which ends its tokens through the liveness test below, and the cascade covers a user deleted outside the routes, as D-88 and D-89 record |
+| `name` | text | the device's label as the phone sent it, trimmed: 1 to 100 characters, no control or format character (checked by the sign-in route) |
+| `token_hash` | text | the SHA-256, in hex, of the token the sign-in returned once; **unique**, and what a request's token is looked up by. The token itself is stored nowhere |
+| `password_fingerprint` | text | the SHA-256, in hex, of the stored password hash (`Users.password_hash`) the token was issued under, taken from the password that was verified. Not keyed: independent of `SECRET_KEY` |
+| `created_at` | timestamp | when the token was issued |
+| `last_used_at` | timestamp | equal to `created_at` at issue, never null; moved forward, at most once an hour and never backwards, by a request with a live token |
+
+**A token is live** while its `password_fingerprint` is the fingerprint of its user's
+`password_hash` now, that password is usable, less than 90 days have passed since `last_used_at`
+(`DEVICE_TOKEN_IDLE_LIFETIME`) and less than 365 since `created_at`
+(`DEVICE_TOKEN_MAXIMUM_LIFETIME`). One function decides it (`apps/applications/device_tokens.py`,
+`is_live`), on the stored values, before anything is written. A dead row stays until
+`DELETE /api/devices/{id}` deletes it (the web app's device page, S7-1f, will call that route) or
+the account's next device sign-in does.
+
+> **The route holds the table to a limit the table does not have:** at most 10 live tokens an account
+> (`MAXIMUM_DEVICE_TOKENS_PER_ACCOUNT`). The sign-in deletes the account's dead rows and counts the
+> rest under the account's `users` row lock, so an account holds at most 10 rows of any kind. The
+> database has no such limit.
+
 ---
 
 ## 2. Deferred to NIT3004 — not in migration v1
@@ -1126,6 +1164,9 @@ and on the two migrations that create the tables its foreign keys point to, `doc
 above, which the plan check pins; its dependencies were narrowed before it was committed or applied
 anywhere but a test database, and the plan above is unchanged. It creates two tables and adds no
 migration to documents or meetings.
+`applications 0003_device_tokens` (CR-06, S2-4, 1 December 2026) depends on `applications 0002` and,
+through the swappable dependency, on `Users`, as Django generated it. It creates `DeviceTokens` and
+touches none of the platform's tables or plan.
 
 Enable the `vector` extension in its own migration before any table carrying a vector
 column.

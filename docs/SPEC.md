@@ -52,7 +52,7 @@ Inherited decisions keep their `D-` numbers in `backend/docs/decisions.md`. Call
 | No. | Decision | Status |
 |---|---|---|
 | C-01 | CallReady keeps its existing repository and history. The platform is imported into `backend/` with `git subtree add`, replacing the FastAPI scaffold, and the team is credited in the README. Platform paths in its own docs are relative to `backend/` | Settled |
-| C-02 | The phone signs in with a revocable per-device API token. The web app keeps session cookies. Alternative considered: cookie and CSRF handling on Android | Proposed; `security-reviewer` to review before it ships |
+| C-02 | The phone signs in with a revocable per-device API token. The web app keeps session cookies. Alternative considered: cookie and CSRF handling on Android | Settled; `security-reviewer` reviewed the design, and reviews the build before it ships |
 | C-03 | v0.1 is hosted on one small cloud VM with Docker Compose (Django, PostgreSQL 16 + pgvector, HTTPS reverse proxy), which is the nearest step from the existing alpha runbook. Cloud Run + Cloud SQL + object storage is a later upgrade | Proposed; Benjamin to confirm, since it sets the monthly cost |
 | C-04 | Prep-card generation is a new operation on the AI provider interface with its own structured-output schema, built the way classification and meeting summaries were. Requirements and suggested stories cite passage IDs and go through citation verification. The 60-second pitch is labelled a draft | Proposed |
 | C-05 | Calls are stored as Meetings linked to an Application, so notes are chunked, embedded and answerable, and summaries and action items come for free | Proposed |

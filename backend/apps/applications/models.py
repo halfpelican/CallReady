@@ -1,7 +1,10 @@
 """CallReady's applications: Application, Contact, PhoneNumber and StatusEvent (CR-01, S2-1), and
-the snapshot's links, ApplicationDocument and ApplicationMeeting (CR-02, S2-3).
+the snapshot's links, ApplicationDocument and ApplicationMeeting (CR-02, S2-3). Also the phone's
+sign-in, DeviceToken (CR-06, S2-4), which belongs to a user rather than to an application and is
+here because CallReady's tables and the checks that scan its code live in this app; its own
+docstring, at the end, and ``apps/applications/device_tokens.py`` describe it.
 
-docs/schema-v1.md section 1 has the six tables, marked CallReady's. The phone keeps a read cache
+docs/schema-v1.md section 1 has the seven tables, marked CallReady's. The phone keeps a read cache
 of the first three (C-12), so their fields follow the phone's ``ApplicationEntity``,
 ``ContactEntity`` and ``PhoneNumberEntity``, with the platform's UUID keys (``uuid_primary_key``)
 and an application's creation time, which C-12 needs for "most recent". A text field the phone
@@ -162,6 +165,7 @@ from apps.core.constants import (
     APPLICATION_STATUS_VALUES,
     DEFAULT_APPLICATION_STATUS,
     DEFAULT_CONTACT_NAME,
+    DEVICE_NAME_MAX_LENGTH,
     SNAPSHOT_DOCUMENT_KINDS,
 )
 from apps.core.models import NAME_MAX_LENGTH, uuid_primary_key, vocabulary_field
@@ -174,6 +178,9 @@ SOURCE_URL_MAX_LENGTH = 2048
 
 # The sequence number of an application's first StatusEvent; each later one takes the next.
 FIRST_STATUS_EVENT_SEQUENCE = 1
+
+# A SHA-256 digest written in hex: a device token's hash, and the fingerprint of a stored password.
+SHA256_HEX_LENGTH = 64
 
 # CR-02's rule for Applied (S2-3): the code and message of the ValidationError that change_status()
 # and an insert as Applied raise. The message is the same whatever the reason, no job ad linked, one
@@ -550,3 +557,50 @@ class StatusEvent(models.Model):
 
     def __str__(self):
         return f"{self.from_status or '(new)'} to {self.to_status}"
+
+
+class DeviceToken(models.Model):
+    """One phone's sign-in (CR-06, S2-4): the server's record of a device token (C-02, "Addition,
+    S2-4"). ``apps/applications/device_tokens.py`` issues tokens, judges them and authenticates
+    with them; ``docs/schema-v1.md`` section 1 has the table.
+
+    **Never the token itself.** ``token_hash`` is the SHA-256, in hex, of the token the sign-in
+    route returned once, and a request's token is found by hashing it. ``__str__`` is the device's
+    name, so neither the hash nor the fingerprint reaches a log line or an error by way of the row.
+
+    **``password_fingerprint``** is the SHA-256 of the stored password hash the token was issued
+    under, taken from the password ``authenticate()`` verified (the design review's third
+    constraint). A token whose fingerprint is not the user's stored password's now is dead (ruling
+    6), so every way of changing a password ends it without a hook in any of them.
+
+    **``created_at`` and ``last_used_at``** are both written when the token is issued, to the same
+    instant, and are never null. ``last_used_at`` then moves forward, at most once an hour, when a
+    live token is used (``device_tokens.record_use``). Neither has a default: the one writer,
+    ``device_tokens.issue_device_token``, sets both.
+
+    **Deleted with its user (CASCADE), a deliberate exception to D-12's rule that a reference to
+    Users is PROTECT: Benjamin's ruling 9 in C-02's "Addition, S2-4".** D-12 protects users so that
+    deleting one cannot silently destroy history someone relies on: queries, uploads, status events.
+    A device token is not history. It is a credential, and a credential that outlived its account, or
+    kept the account from being deleted, would serve no one. No route deletes a user: an account is
+    retired by making its password unusable (D-89), which ends every token on it through
+    ``is_live``. Users have been deleted outside the routes (D-88, D-89 record it), and the cascade
+    covers a deletion made that way.
+    """
+
+    id = uuid_primary_key("device_token_id")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="device_tokens"
+    )
+    # The label the phone sent, trimmed; the person reads it in the web app's device list.
+    name = models.CharField(max_length=DEVICE_NAME_MAX_LENGTH)
+    token_hash = models.CharField(max_length=SHA256_HEX_LENGTH, unique=True)
+    password_fingerprint = models.CharField(max_length=SHA256_HEX_LENGTH)
+    created_at = models.DateTimeField()
+    last_used_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "device_tokens"
+
+    def __str__(self):
+        return self.name

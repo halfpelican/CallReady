@@ -27,6 +27,7 @@ from rest_framework.test import APIClient, APIRequestFactory
 from apps.accounts.models import Permission, Role, RolePermission
 from apps.api.permissions import HasRolePermission
 from apps.api.tests.dual_role_matrix import enumerate_endpoints
+from apps.api.tests.cr06_routes import TOKEN_ROUTES
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     CONTRIBUTE_CONTENT_PERMISSION,
@@ -46,17 +47,19 @@ User = get_user_model()
 pytestmark = pytest.mark.django_db
 
 # What docs/api-contract.md says: the routes an anonymous client may reach, the two D-21
-# lets through, since D-130 decision 7 FR-03's lockout policy, and since D-137 the password
-# reset's two routes, and every protected URL name. The tests below check the URL conf's own
+# lets through, since D-130 decision 7 FR-03's lockout policy, since D-137 the password
+# reset's two routes, and since CallReady's S2-4 the phone's device sign-in (C-02), and every
+# protected URL name. The tests below check the URL conf's own
 # permission classes against these names; the dual-role matrix (dual_role_matrix.py) then
 # reports, per protected endpoint, whether a passing test reached it from each role.
 OPEN_ROUTES = {"auth-register", "auth-login", "auth-lockout-policy",
-               "auth-password-reset", "auth-password-reset-confirm"}
-# What each opt-out answers an anonymous empty request with. Registration, login and the two reset
-# routes validate the empty body (400). The policy reads no body and answers every caller alike
-# (200).
+               "auth-password-reset", "auth-password-reset-confirm", "auth-device-token"}
+# What each opt-out answers an anonymous empty request with. Registration, login, the two reset
+# routes and the device sign-in validate the empty body (400). The policy reads no body and answers
+# every caller alike (200).
 OPEN_ROUTE_STATUS = {"auth-register": 400, "auth-login": 400, "auth-lockout-policy": 200,
-                     "auth-password-reset": 400, "auth-password-reset-confirm": 400}
+                     "auth-password-reset": 400, "auth-password-reset-confirm": 400,
+                     "auth-device-token": 400}
 PROTECTED_ROUTES = {"api-root", "auth-logout", "auth-me", "role-list", "user-list", "user-role",
                     "user-directory",  # FR-09 attendee selection (D-34)
                     "document-list", "document-reprocess",  # Stage 3: FR-08 (D-32)
@@ -119,7 +122,12 @@ PROTECTED_ROUTES = {"api-root", "auth-logout", "auth-me", "role-list", "user-lis
                     # session and no permission code, owner only, and the document or meeting in
                     # the caller's role scope (apps/api/tests/test_cr02_*.py)
                     "application-documents", "application-document", "application-meetings",
-                    "application-meeting"}
+                    "application-meeting",
+                    # CallReady, CR-06 (S2-4; C-02): the phone's sign-out, which takes a device
+                    # token and no session, and the web app's device list and revoke, which take a
+                    # session and no token. No permission code, both roles, owner only
+                    # (apps/api/tests/test_cr06_device_tokens.py)
+                    "auth-device-token-revoke", "device-list", "device-detail"}
 # Routes that need more than a session, with the permission code they check.
 # document-list is absent on purpose: its GET needs only a session, and the
 # contribute permission its POST needs is returned by get_permissions() per method
@@ -244,11 +252,14 @@ def test_every_route_but_the_opt_outs_is_401_with_a_forged_session(api_client):
 
 
 def test_every_protected_route_names_401_as_the_scheme(api_client):
+    """The session's scheme, except on the routes that accept a CallReady device token and no
+    session (C-02, ruling 2), which name the token's."""
     for endpoint in enumerate_endpoints():
         if not endpoint.protected:
             continue
         response = api_client.generic(endpoint.method, reverse(endpoint.name, kwargs=endpoint.reverse_kwargs))
-        assert response["WWW-Authenticate"] == "Session", endpoint
+        expected = "Bearer" if (endpoint.name, endpoint.method) in TOKEN_ROUTES else "Session"
+        assert response["WWW-Authenticate"] == expected, endpoint
 
 
 # --- 401 versus 403 from both roles -----------------------------------------------------------

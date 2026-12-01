@@ -350,7 +350,10 @@ def test_callready_code_uses_no_role_name_as_a_value(path):
 def test_the_scan_covers_the_modules_it_should():
     names = {str(path.relative_to(APPS)).replace("\\", "/") for path in CALLREADY_PRODUCTION_MODULES}
     assert {"applications/links.py", "applications/models.py", "api/application_views.py",
-            "api/application_serializers.py"} <= names
+            "api/application_serializers.py",
+            # CR-06 (S2-4): the device tokens, and their routes, which import CallReady's app and
+            # so follow the naming convention (C-15: a token is its owner and nothing more).
+            "applications/device_tokens.py", "api/application_devices.py"} <= names
     assert not any("/tests/" in name or "/migrations/" in name for name in names)
 
 

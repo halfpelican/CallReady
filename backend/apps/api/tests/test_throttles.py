@@ -26,7 +26,10 @@ The per-user scopes, each a DRF ``ScopedRateThrottle`` rate from ``apps/core/con
 - ``applications`` on every POST, PATCH and DELETE of CallReady's applications routes, one budget
   (CR-01, S2-2), the link routes' included since CR-02 (S2-3). Only its rate is pinned here;
   ``apps/api/tests/test_cr01_applications.py`` counts to it, and
-  ``apps/api/tests/test_cr02_links.py`` shows the link routes spend from it.
+  ``apps/api/tests/test_cr02_links.py`` shows the link routes spend from it;
+- ``devices`` on CallReady's ``DELETE /api/devices/{id}``, the web app's revoke of one device token
+  (CR-06, S2-4). Only its rate is pinned here; ``apps/api/tests/test_cr06_device_tokens.py`` counts
+  to it. The device sign-in, ``POST /api/auth/device-token``, is counted in ``auth`` with login.
 
 Each test sends real requests at the real rates and counts to the limit, so a rate changed in
 ``constants.py`` moves the tests with it and a rate dropped from the wiring fails them. The
@@ -73,6 +76,7 @@ from apps.core.constants import (
     AUTHENTICATION_THROTTLE_RATE,
     CONTRIBUTE_CONTENT_PERMISSION,
     CONVERSATION_CREATE_THROTTLE_RATE,
+    DEVICE_THROTTLE_RATE,
     DOCUMENT_INDEXED,
     EMPLOYEE_ROLE_NAME,
     INGESTION_THROTTLE_RATE,
@@ -171,6 +175,7 @@ def test_the_rates_are_the_ones_d79_settles_and_reach_drf():
     assert PASSWORD_CHANGE_THROTTLE_RATE == "10/hour"  # D-137
     assert PICTURE_THROTTLE_RATE == "10/hour"  # D-137
     assert APPLICATION_THROTTLE_RATE == "30/min"  # CallReady, CR-01 (S2-2)
+    assert DEVICE_THROTTLE_RATE == "30/min"  # CallReady, CR-06 (S2-4)
     expected = {
         "auth": AUTHENTICATION_THROTTLE_RATE,
         "ask": ASK_THROTTLE_RATE,
@@ -186,6 +191,9 @@ def test_the_rates_are_the_ones_d79_settles_and_reach_drf():
         # CallReady's applications routes, every write in one budget (CR-01, S2-2). The scope's
         # own test is apps/api/tests/test_cr01_applications.py.
         "applications": APPLICATION_THROTTLE_RATE,
+        # CallReady's revoke of one device from the web app (CR-06, S2-4). The scope's own test is
+        # apps/api/tests/test_cr06_device_tokens.py; the device sign-in is counted in "auth".
+        "devices": DEVICE_THROTTLE_RATE,
     }
     assert settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] == expected
     # DRF binds the rates to the throttle class when it is imported, so read them from there too.

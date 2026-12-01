@@ -579,7 +579,7 @@ def declares_a_body_over_the_upload_ceiling(request) -> bool:
 
 
 class RegisterView(APIView):
-    permission_classes = [AllowAny]  # an opt-out (D-21); config/settings.py lists all five
+    permission_classes = [AllowAny]  # an opt-out (D-21); config/settings.py lists all six
     # Anonymous and unthrottled, this endpoint is an unlimited "is this address
     # registered?" oracle, and the answer feeds the lockout below (D-26).
     throttle_classes = [ScopedRateThrottle]
@@ -672,9 +672,18 @@ class LoginView(SendsCsrfCookieMixin, APIView):
     right password that had read "unlocked" got a session for an account a concurrent
     request had just locked, where FR-03 Validation says "No session is issued for a
     locked account under any circumstance, regardless of the password submitted."
+
+    **CallReady, C-02 ruling 7: one decision for both sign-in routes.** Since S2-4 the
+    decision above is ``decide_credentials``, below, and CallReady's device sign-in
+    (``POST /api/auth/device-token``, apps/api/application_devices.py) calls it too, so the
+    two routes cannot drift into a lockout bypass or a way to tell which accounts exist.
+    Only the step taken once the password has counted differs, and the route passes it in:
+    here the session, there the token, each still under the account's row lock. The lines
+    of the decision are the ones this view held inline, unchanged; its replies, its writes
+    and their order are as they were.
     """
 
-    permission_classes = [AllowAny]  # an opt-out (D-21); config/settings.py lists all five
+    permission_classes = [AllowAny]  # an opt-out (D-21); config/settings.py lists all six
     # Five requests lock any account, so without this anyone could hold every
     # account in the organisation locked indefinitely (D-26).
     throttle_classes = [ScopedRateThrottle]
@@ -689,6 +698,53 @@ class LoginView(SendsCsrfCookieMixin, APIView):
         email = serializer.validated_data["email"]
         password = serializer.validated_data["password"]
         remember = serializer.validated_data["remember"]  # "Remember me" (D-137)
+
+        def start_session(user, account):
+            # Cycles the session key and, through the user_logged_in signal, sets
+            # last_login (stored as last_login_at). The CSRF token is rotated too. It runs
+            # under the row lock, as decide_credentials' on_match, so the account cannot be
+            # locked between the check and the login, and the reset after it commits with
+            # the new session (D-130). ``user`` rather than ``account``, because it carries
+            # the backend authenticate() recorded; the two are the same row.
+            django_login(request, user)
+            # "Remember me" (D-137), set on every sign-in, ticked or not.
+            # - **Ticked:** whole seconds, an int, never a timedelta. Django keeps an int as an
+            #   inactivity age, which SESSION_SAVE_EVERY_REQUEST restarts on every request, so the
+            #   seven days slide with use as FR-04's 60 minutes do. A timedelta or a datetime is
+            #   kept as a fixed end, seven days after this sign-in however much the session is used.
+            # - **Unticked or absent:** set_expiry(None), explicitly, which drops any custom expiry
+            #   and leaves SESSION_COOKIE_AGE, FR-04's 60 minutes. django_login() neither flushes
+            #   nor cycles the session when the same user signs in again on it, so without this an
+            #   unticked sign-in after a remembered one would keep the seven days.
+            if remember:
+                request.session.set_expiry(REMEMBERED_SESSION_DAYS * 24 * 60 * 60)
+            else:
+                request.session.set_expiry(None)
+            return Response(UserSerializer(user).data, status=status.HTTP_200_OK)
+
+        return self.decide_credentials(request, email, password, on_match=start_session)
+
+    @staticmethod
+    def decide_credentials(request, email, password, *, on_match):
+        """FR-02's credential and lockout decision, for every route that signs in with a
+        password: this view's and CallReady's device sign-in (C-02, ruling 7). Returns a
+        refusal, or the reply ``on_match`` builds.
+
+        The class docstring's order: ``authenticate()`` outside any transaction, then one
+        transaction on the account row read with ``select_for_update()``, in which the
+        refusals, the count, the lock and its LoginAttempts row are decided. Only when the
+        password counted and the account is not locked is ``on_match(user, account)`` called,
+        still under the row lock, with the user authenticate() verified and the locked row.
+
+        - **A reply from it** is the route's success: the counter, and a lock found expired,
+          are then cleared, as a success has always cleared them, in the same transaction.
+        - **``None`` declines:** the ordinary 401, with nothing counted and nothing cleared.
+          This view never declines. The device route declines when the password changed
+          between authenticate() and the lock (C-02, the design review's third constraint).
+
+        A static method, so that the decision's lines stay where they were written and are
+        shared rather than copied.
+        """
         # The password is verified on every path, a locked account's included, because
         # its result only selects the response and can never grant access (FR-03
         # Validation). Django's ModelBackend runs the hasher even when the address is
@@ -774,26 +830,11 @@ class LoginView(SendsCsrfCookieMixin, APIView):
                     )
                 account.save(update_fields=["failed_attempts", "locked_until"])
                 return _invalid_credentials()
-            # Cycles the session key and, through the user_logged_in signal, sets
-            # last_login (stored as last_login_at). The CSRF token is rotated too. It runs
-            # here, under the row lock, so the account cannot be locked between the check
-            # above and the login, and the reset below commits with the new session
-            # (D-130). ``user`` rather than ``account``, because it carries the backend
-            # authenticate() recorded; the two are the same row.
-            django_login(request, user)
-            # "Remember me" (D-137), set on every sign-in, ticked or not.
-            # - **Ticked:** whole seconds, an int, never a timedelta. Django keeps an int as an
-            #   inactivity age, which SESSION_SAVE_EVERY_REQUEST restarts on every request, so the
-            #   seven days slide with use as FR-04's 60 minutes do. A timedelta or a datetime is
-            #   kept as a fixed end, seven days after this sign-in however much the session is used.
-            # - **Unticked or absent:** set_expiry(None), explicitly, which drops any custom expiry
-            #   and leaves SESSION_COOKIE_AGE, FR-04's 60 minutes. django_login() neither flushes
-            #   nor cycles the session when the same user signs in again on it, so without this an
-            #   unticked sign-in after a remembered one would keep the seven days.
-            if remember:
-                request.session.set_expiry(REMEMBERED_SESSION_DAYS * 24 * 60 * 60)
-            else:
-                request.session.set_expiry(None)
+            # The password counted and the account is not locked: the route's own step, under
+            # this row lock (C-02, ruling 7). None declines, writing nothing more.
+            reply = on_match(user, account)
+            if reply is None:
+                return _invalid_credentials()
             if account.failed_attempts or account.locked_until:
                 # Both, not just the counter. A success that left locked_until standing
                 # would refuse the user's next login for the rest of the window, which is
@@ -801,7 +842,7 @@ class LoginView(SendsCsrfCookieMixin, APIView):
                 account.failed_attempts = 0
                 account.locked_until = None
                 account.save(update_fields=["failed_attempts", "locked_until"])
-        return Response(UserSerializer(user).data, status=status.HTTP_200_OK)
+        return reply
 
 
 class LockoutPolicyView(APIView):

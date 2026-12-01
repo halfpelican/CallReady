@@ -18,7 +18,10 @@ list:
   captured inside apps.api.authentication.SessionAuthentication.authenticate, so
   a row is credited to a role only when the server saw that role on the request;
   a test's name or fixture list is never consulted. Records are kept only from
-  tests that passed.
+  tests that passed. Since CallReady's S2-4 the role is captured the same way inside
+  apps.applications.device_tokens.DeviceTokenAuthentication.authenticate, so a route that
+  accepts a device token, and no session (C-02, ruling 2), is credited to the role of the
+  user the server resolved from the token. Nothing here lets a session reach such a route.
 
 - Verdict. In the terminal summary the matrix is printed (one row per endpoint:
   anonymous / Employee / Administrator, with the statuses seen) followed by the
@@ -310,28 +313,37 @@ class DualRoleMatrixPlugin:
         from django.test.client import Client
 
         from apps.api.authentication import SessionAuthentication
+        from apps.applications.device_tokens import DeviceTokenAuthentication
 
         plugin = self
         original_request = Client.request
         original_authenticate = SessionAuthentication.authenticate
+        original_token_authenticate = DeviceTokenAuthentication.authenticate
 
         def request(self, **kwargs):
             response = original_request(self, **kwargs)
             plugin.observe(response)
             return response
 
-        def authenticate(self, request):
-            result = original_authenticate(self, request)
-            # None: no session, anonymous. Otherwise (user, None). The attribute goes
-            # on the WSGIRequest the test client hands back as response.wsgi_request.
-            setattr(request._request, _ROLE_ATTRIBUTE, None if result is None else result[0])
-            return result
+        def observing(original):
+            def authenticate(self, request):
+                result = original(self, request)
+                # None: no session or no token, anonymous. Otherwise (user, auth). The
+                # attribute goes on the WSGIRequest the test client hands back as
+                # response.wsgi_request. A token or a session that is refused raises, and
+                # records nothing, as a CSRF refusal does.
+                setattr(request._request, _ROLE_ATTRIBUTE, None if result is None else result[0])
+                return result
+
+            return authenticate
 
         Client.request = request
-        SessionAuthentication.authenticate = authenticate
+        SessionAuthentication.authenticate = observing(original_authenticate)
+        DeviceTokenAuthentication.authenticate = observing(original_token_authenticate)
         self._unpatch = [
             lambda: setattr(Client, "request", original_request),
             lambda: setattr(SessionAuthentication, "authenticate", original_authenticate),
+            lambda: setattr(DeviceTokenAuthentication, "authenticate", original_token_authenticate),
         ]
 
     # pytest hooks ---------------------------------------------------------------------------

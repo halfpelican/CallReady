@@ -7,7 +7,7 @@ exposes the API root at ``/api/`` and takes viewsets from later stages.
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from . import application_views, views
+from . import application_devices, application_views, views
 
 router = DefaultRouter()
 
@@ -158,4 +158,14 @@ urlpatterns = [
          application_views.ApplicationMeetingView.as_view(), name="application-meeting"),
     path("applications/<uuid:pk>", application_views.ApplicationDetailView.as_view(),
          name="application-detail"),
+    # CallReady, CR-06 (S2-4; C-02): the phone's device tokens. The sign-in is anonymous, as login
+    # is, and takes the password every time; the phone's sign-out takes its token and nothing else;
+    # the web app's device list and revoke take a session and nothing else (ruling 2). The revoke
+    # first, for the reading habit's sake; "revoke" is not a segment of the sign-in's path.
+    path("auth/device-token/revoke", application_devices.DeviceTokenRevokeView.as_view(),
+         name="auth-device-token-revoke"),
+    path("auth/device-token", application_devices.DeviceSignInView.as_view(),
+         name="auth-device-token"),
+    path("devices", application_devices.DevicesView.as_view(), name="device-list"),
+    path("devices/<uuid:pk>", application_devices.DeviceView.as_view(), name="device-detail"),
 ] + router.urls
