@@ -213,7 +213,7 @@ describe('FR-10: the tags, as the server sent them', () => {
       TEXT.tagsColumnItems,
       TEXT.tagsColumnAction,
     ])
-    expect(TEXT.tagsColumnItems).toMatch(/documents and meetings/i)
+    expect(TEXT.tagsColumnItems).toMatch(/documents, calls and interviews/i)
     for (const tag of SERVER_ORDER) {
       const [dimension, state, count, action] = cellsOf(tag)
       expect(dimension.textContent).toBe(tag.dimension)

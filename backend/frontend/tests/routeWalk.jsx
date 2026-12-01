@@ -208,7 +208,7 @@ const MEETINGS = {
     'GET /api/users/directory': { body: [{ id: ADMINISTRATOR.id, name: ADMINISTRATOR.name, email: ADMINISTRATOR.email }] },
   },
   async settled() {
-    await pageHeading('Meeting transcripts')
+    await pageHeading(TEXT.meetingsHeading)
     await screen.findByRole('link', { name: MEETING.title })
     // The attendee picker replaces a loading line once the directory has answered.
     await screen.findByLabelText(TEXT.attendeeAddLabel)

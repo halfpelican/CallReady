@@ -195,7 +195,7 @@ export function UploadRow({ row, pageBusy = false, queueRunning = false, onTitle
  * files the first was still going to send.
  */
 export default function Upload() {
-  useDocumentTitle('Upload documents')
+  useDocumentTitle(TEXT.uploadHeading)
   const { user } = useAuth()
   const [rows, setRows] = useState([])
   const [department, setDepartment] = useState('')
@@ -425,11 +425,10 @@ export default function Upload() {
 
   return (
     <div className="upload-page">
-      <h1>Upload documents</h1>
+      <h1>{TEXT.uploadHeading}</h1>
       <p>
-        Add documents to the knowledge base. Each file is extracted, split into passages and indexed as it
-        arrives, so the status below is the real outcome rather than a receipt. Everything that has been
-        uploaded is in the <Link to="/documents">document repository</Link>.
+        {TEXT.uploadIntroBeforeLink}
+        <Link to="/documents">{TEXT.repositoryHeading}</Link>.
       </p>
 
       {/* The whole page takes a dropped file (usability finding 3), and while the

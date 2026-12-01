@@ -135,6 +135,6 @@ describe('appendToDraft', () => {
 describe('draftFilename', () => {
   it('names the file after the meeting, safely', () => {
     expect(draftFilename('Q3 Planning: Budget & Risks')).toBe('q3-planning-budget-risks-transcript.txt')
-    expect(draftFilename('  ')).toBe('meeting-transcript.txt')
+    expect(draftFilename('  ')).toBe('recording-transcript.txt')
   })
 })

@@ -82,7 +82,7 @@ describe('FR-12: partially related items, labelled as partial matches', () => {
     expect(items).toHaveLength(2)
     for (const [item, match, href, type] of [
       [items[0], PARENTAL_GUIDANCE, '/documents/doc-7', 'Document'],
-      [items[1], HR_REVIEW, '/meetings/meeting-3', 'Meeting'],
+      [items[1], HR_REVIEW, '/meetings/meeting-3', 'Call or interview'],
     ]) {
       expect(within(item).getByRole('link', { name: match.title }).getAttribute('href')).toBe(href)
       expect(item.textContent).toContain(`Type: ${type}`)

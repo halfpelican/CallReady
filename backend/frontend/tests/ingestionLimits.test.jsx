@@ -238,23 +238,23 @@ describe('D-79 on FR-09: a 429 on meeting ingestion', () => {
     await screen.findByText(TEXT.noMeetings)
 
     const transcript = 'Alex: the supplier review is due on Friday.'
-    fireEvent.change(screen.getByLabelText('Meeting title'), { target: { value: 'Supplier sync' } })
-    fireEvent.change(screen.getByLabelText('Meeting date'), { target: { value: '2020-01-15' } })
-    fireEvent.change(screen.getByLabelText('Transcript'), { target: { value: transcript } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add transcript' }))
+    fireEvent.change(screen.getByLabelText('Call or interview title'), { target: { value: 'Supplier sync' } })
+    fireEvent.change(screen.getByLabelText('Call or interview date'), { target: { value: '2020-01-15' } })
+    fireEvent.change(screen.getByLabelText('Notes or transcript'), { target: { value: transcript } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add call or interview' }))
 
-    const alert = (await screen.findByText('Could not add the transcript')).closest('[role="alert"]')
+    const alert = (await screen.findByText('Could not add the call or interview')).closest('[role="alert"]')
     expect(alert.textContent).toContain(TEXT.meetingLimitReached('in 60 minutes'))
     expect(document.body.textContent).not.toContain('Request was throttled')
-    expect(document.body.textContent).not.toContain('Transcript stored')
+    expect(document.body.textContent).not.toContain('Call or interview saved')
     expect(document.body.textContent).not.toContain('Stored, but not indexed')
     expect(document.body.textContent).not.toContain(TEXT.meetingRejected)
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add transcript' }).disabled).toBe(false))
-    expect(screen.getByLabelText('Meeting title').value).toBe('Supplier sync')
-    expect(screen.getByLabelText('Meeting date').value).toBe('2020-01-15')
-    expect(screen.getByLabelText('Transcript').value).toBe(transcript)
-    expect(screen.getByLabelText('Transcript').getAttribute('aria-invalid')).not.toBe('true')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add call or interview' }).disabled).toBe(false))
+    expect(screen.getByLabelText('Call or interview title').value).toBe('Supplier sync')
+    expect(screen.getByLabelText('Call or interview date').value).toBe('2020-01-15')
+    expect(screen.getByLabelText('Notes or transcript').value).toBe(transcript)
+    expect(screen.getByLabelText('Notes or transcript').getAttribute('aria-invalid')).not.toBe('true')
     // Nothing changed on the server, so the list is not re-read.
     expect(requests(answered, 'GET', '/api/meetings')).toHaveLength(1)
   })
@@ -318,7 +318,7 @@ function uploadButton() {
 
 /** The transcript form's refusal, or "" while there is none. */
 function meetingAlertText() {
-  return screen.queryByText('Could not add the transcript')?.closest('[role="alert"]')?.textContent ?? ''
+  return screen.queryByText('Could not add the call or interview')?.closest('[role="alert"]')?.textContent ?? ''
 }
 
 /** The repository's notice for a retry that did not run, or "" while there is none. */
@@ -328,9 +328,9 @@ function repositoryAlertText() {
 
 async function fillMeetingForm(transcript) {
   await screen.findByText(TEXT.noMeetings)
-  fireEvent.change(screen.getByLabelText('Meeting title'), { target: { value: 'Supplier sync' } })
-  fireEvent.change(screen.getByLabelText('Meeting date'), { target: { value: '2020-01-15' } })
-  fireEvent.change(screen.getByLabelText('Transcript'), { target: { value: transcript } })
+  fireEvent.change(screen.getByLabelText('Call or interview title'), { target: { value: 'Supplier sync' } })
+  fireEvent.change(screen.getByLabelText('Call or interview date'), { target: { value: '2020-01-15' } })
+  fireEvent.change(screen.getByLabelText('Notes or transcript'), { target: { value: transcript } })
 }
 
 /** Lets a run's last updates land before looking at what it left behind. */
@@ -438,21 +438,21 @@ describe('D-85 on FR-09: the in-flight 429 on meeting ingestion', () => {
 
     const transcript = 'Alex: the supplier review is due on Friday.'
     await fillMeetingForm(transcript)
-    fireEvent.click(screen.getByRole('button', { name: 'Add transcript' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add call or interview' }))
 
     await waitFor(() => expect(meetingAlertText()).toContain(TEXT.meetingInFlight))
     expect(meetingAlertText()).not.toContain(LIMIT_WORDS)
     expect(namesATime(meetingAlertText())).toBe(false)
     expect(document.body.textContent).not.toContain(IN_FLIGHT.detail)
-    expect(document.body.textContent).not.toContain('Transcript stored')
+    expect(document.body.textContent).not.toContain('Call or interview saved')
     expect(document.body.textContent).not.toContain('Stored, but not indexed')
     expect(document.body.textContent).not.toContain(TEXT.meetingRejected)
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add transcript' }).disabled).toBe(false))
-    expect(screen.getByLabelText('Meeting title').value).toBe('Supplier sync')
-    expect(screen.getByLabelText('Meeting date').value).toBe('2020-01-15')
-    expect(screen.getByLabelText('Transcript').value).toBe(transcript)
-    expect(screen.getByLabelText('Transcript').getAttribute('aria-invalid')).not.toBe('true')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add call or interview' }).disabled).toBe(false))
+    expect(screen.getByLabelText('Call or interview title').value).toBe('Supplier sync')
+    expect(screen.getByLabelText('Call or interview date').value).toBe('2020-01-15')
+    expect(screen.getByLabelText('Notes or transcript').value).toBe(transcript)
+    expect(screen.getByLabelText('Notes or transcript').getAttribute('aria-invalid')).not.toBe('true')
     // Nothing changed on the server, so the list is not re-read.
     expect(requests(answered, 'GET', '/api/meetings')).toHaveLength(1)
   })
@@ -526,13 +526,13 @@ describe('D-85: the in-flight 429 is told apart from the limit by `code` alone',
     renderAt('/meetings', <Route path="/meetings" element={<Meetings />} />)
 
     await fillMeetingForm('Alex: the supplier review is due on Friday.')
-    fireEvent.click(screen.getByRole('button', { name: 'Add transcript' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add call or interview' }))
     await waitFor(() => expect(meetingAlertText()).toContain(TEXT.meetingInFlight))
     expect(meetingAlertText()).not.toContain(LIMIT_WORDS)
     expect(namesATime(meetingAlertText())).toBe(false)
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add transcript' }).disabled).toBe(false))
-    fireEvent.click(screen.getByRole('button', { name: 'Add transcript' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add call or interview' }).disabled).toBe(false))
+    fireEvent.click(screen.getByRole('button', { name: 'Add call or interview' }))
     await waitFor(() => expect(meetingAlertText()).toContain(TEXT.meetingLimitReached(TEXT.retryLater)))
     expect(meetingAlertText()).not.toContain(TEXT.meetingInFlight)
   })

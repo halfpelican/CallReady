@@ -52,7 +52,7 @@ export default function MeetingDetail() {
   // and not on every render.
   const loader = useCallback(({ signal }) => fetchMeeting(meetingId, { signal }), [meetingId])
   const { data: meeting, loading, error, reload } = useApiResource(loader)
-  useDocumentTitle(meeting?.title ?? 'Meeting transcript')
+  useDocumentTitle(meeting?.title ?? TEXT.meetingDetailHeading)
 
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -77,7 +77,7 @@ export default function MeetingDetail() {
     const notFound = error.status === 404
     return (
       <div className="repository-page">
-        <h1>Meeting transcript</h1>
+        <h1>{TEXT.meetingDetailHeading}</h1>
         <Notice variant="error" title={notFound ? 'Not found' : TEXT.meetingLoadFailed}>
           {notFound ? TEXT.meetingNotFound : error.message}
         </Notice>
@@ -87,7 +87,7 @@ export default function MeetingDetail() {
               Try again
             </Button>
           )}
-          <Link to="/meetings">Back to meetings</Link>
+          <Link to="/meetings">{TEXT.meetingBackToList}</Link>
         </div>
       </div>
     )
@@ -98,12 +98,12 @@ export default function MeetingDetail() {
     // the render below can read the record without guarding every field.
     return (
       <div className="repository-page">
-        <h1>Meeting transcript</h1>
+        <h1>{TEXT.meetingDetailHeading}</h1>
         <Notice variant="error" title="Not found">
           {TEXT.meetingNotFound}
         </Notice>
         <p>
-          <Link to="/meetings">Back to meetings</Link>
+          <Link to="/meetings">{TEXT.meetingBackToList}</Link>
         </p>
       </div>
     )
@@ -152,7 +152,7 @@ export default function MeetingDetail() {
         {meeting.title}
       </h1>
       <p>
-        <Link to="/meetings">Back to meetings</Link>
+        <Link to="/meetings">{TEXT.meetingBackToList}</Link>
       </p>
 
       {deleteError ? (

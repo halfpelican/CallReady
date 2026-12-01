@@ -188,7 +188,7 @@ describe('signing in after being sent to sign in from a guarded route', () => {
 
     // Signed in, on the meetings screen, which stays and loads its list.
     await waitFor(() => expect(within(primaryNav()).getByRole('button', { name: 'Log out' })).toBeTruthy())
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Meeting transcripts'))
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TEXT.meetingsHeading))
     await screen.findByText(TEXT.noMeetings)
     expect(probe.location.pathname).toBe('/meetings')
     expect(answered.filter((request) => request.path === '/api/dashboard')).toEqual([])

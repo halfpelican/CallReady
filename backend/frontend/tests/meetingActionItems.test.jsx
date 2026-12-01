@@ -242,8 +242,8 @@ describe('FR-16: the panel lists each item with its description, owner and due d
     const { panel } = await pageWith(stateWith([RECONCILE]))
     const row = rowOf(panel, RECONCILE)
 
-    expect(fact(row, TEXT.actionItemOwner).said).toBe('Named in the meeting: “Alex”')
-    expect(fact(row, TEXT.actionItemDue).said).toBe('Said in the meeting: “next Friday”')
+    expect(fact(row, TEXT.actionItemOwner).said).toBe('Named in the transcript: “Alex”')
+    expect(fact(row, TEXT.actionItemDue).said).toBe('Said in the transcript: “next Friday”')
   })
 
   it('reads "Unassigned" where nobody was matched, with the meeting’s own name for the owner, and that no date is set beside the phrase that fixed none', async () => {
@@ -253,12 +253,12 @@ describe('FR-16: the panel lists each item with its description, owner and due d
     // FR-16: "stored as unassigned rather than attributed to the wrong person".
     expect(fact(row, TEXT.actionItemOwner)).toEqual({
       value: 'Unassigned',
-      said: 'Named in the meeting: “the facilities team”',
+      said: 'Named in the transcript: “the facilities team”',
     })
     // A date is never invented: none is shown, and the phrase is.
     expect(fact(row, TEXT.actionItemDue)).toEqual({
       value: TEXT.actionItemNoDate,
-      said: 'Said in the meeting: “before the move”',
+      said: 'Said in the transcript: “before the move”',
     })
     expect(row.querySelector('time')).toBeNull()
   })
@@ -269,7 +269,7 @@ describe('FR-16: the panel lists each item with its description, owner and due d
 
     expect(fact(row, TEXT.actionItemOwner)).toEqual({ value: 'Unassigned', said: '' })
     expect(fact(row, TEXT.actionItemDue)).toEqual({ value: TEXT.actionItemNoDate, said: '' })
-    expect(row.textContent).not.toMatch(/in the meeting/)
+    expect(row.textContent).not.toMatch(/in the transcript/)
   })
 
   it('renders a description and the meeting’s words as text, never as HTML', async () => {
@@ -766,7 +766,7 @@ describe('UC-04 A1: an empty action-item section is recorded as empty, not omitt
 
     expect(within(panel).getByRole('heading', { level: 2, name: 'Action Items' })).toBeTruthy()
     expect(within(panel).getByText(TEXT.actionItemsNoneRaised)).toBeTruthy()
-    expect(TEXT.actionItemsNoneRaised).toMatch(/No action items were raised in this meeting/)
+    expect(TEXT.actionItemsNoneRaised).toMatch(/No action items were raised, according to the AI-generated summary/)
     expect(panel.textContent).not.toContain(TEXT.actionItemsNone)
     expect(within(panel).queryByRole('list')).toBeNull()
     // The extraction can miss one, so adding is still offered.

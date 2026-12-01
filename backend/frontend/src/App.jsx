@@ -74,9 +74,9 @@ function PrimaryNav({ onLogoutError }) {
           regardless (CLAUDE.md §6, invariant 4). */}
       {user ? (
         <>
-          <NavLink to="/documents">Documents</NavLink>
-          <NavLink to="/upload">Upload</NavLink>
-          <NavLink to="/meetings">Meetings</NavLink>
+          <NavLink to="/documents">{TEXT.repositoryHeading}</NavLink>
+          <NavLink to="/upload">{TEXT.uploadNavLabel}</NavLink>
+          <NavLink to="/meetings">{TEXT.meetingsHeading}</NavLink>
           {/* FR-12's answer path and FR-13's assistant are one screen, because they
               are one endpoint. FR-13 asks for it to be "reachable from any page",
               which is what this link is. */}
@@ -108,7 +108,6 @@ function PrimaryNav({ onLogoutError }) {
           <NavLink to="/admin/tags">{TEXT.tagsHeading}</NavLink>
         </>
       ) : null}
-      <NavLink to="/components">Component sheet</NavLink>
       {/* FR-04: "A 'Logout' control visible in navigation for all authenticated
           roles." One branch, no role test, so every signed-in user has it. */}
       {loading ? null : user ? (
