@@ -74,7 +74,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 ## Stage 7 — Web app and ship
 
 - S7-1 CR-08: applications list and detail pages in React, with front-end tests; navigation and wording changed to CallReady's. Built as four slices, S7-1a to S7-1d, by Gemini in Antigravity, ahead of their place in this order (`CLAUDE.md`, "Gemini builds the front end"). The S7-1 rows in C-13 and C-14 apply to them
-  - [ ] S7-1a CR-08: navigation and wording changed to CallReady's, from a wording table Benjamin approves; front-end tests updated
+  - [x] S7-1a CR-08: navigation and wording changed to CallReady's, from a wording table Benjamin approves; front-end tests updated
   - [ ] S7-1b CR-08: applications list page, with creating an application; front-end tests
   - [ ] S7-1c CR-08: application detail page: editing fields, changing status with its history, contacts and phone numbers, deleting; front-end tests
   - [ ] S7-1d CR-08, CR-02: linking documents and meetings to an application and marking it Applied, in the web app; front-end tests. Not started before S2-3 is committed

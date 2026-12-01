@@ -1099,18 +1099,19 @@ describe.each(BOTH_ROLES)('FR-20 knowledge map, as an $role', (user) => {
     })
 
     it('orders two items that show the same name by their type', async () => {
-      // A meeting and a document with one title. The Name column cannot tell them
-      // apart, so the type decides ("Document" before "Meeting"), and not the order
-      // the reply happens to carry, which is the meeting first. The overview above
-      // has no two items showing one name since a tag's name is shown with its
-      // dimension (the audit of 15 November 2026, A3), so this is its own map.
+      // A call or interview and a document with one title. The Name column cannot
+      // tell them apart, so the type decides ("Call or interview" sorts before
+      // "Document"), and not the order the reply happens to carry, which has the
+      // document first. The overview above has no two items showing one name since a
+      // tag's name is shown with its dimension (the audit of 15 November 2026, A3),
+      // so this is its own map.
       const meeting = node(MEETING, uuid(41), 'Budget Review', 0)
       const paper = node(DOCUMENT, uuid(42), 'Budget Review', 0)
-      serveMap(user, { '': mapObject({ nodes: [meeting, paper] }) })
+      serveMap(user, { '': mapObject({ nodes: [paper, meeting] }) })
       renderMap()
       await findDiagram()
       const table = itemsTable()
-      expect(rowsOf(table)).toEqual([meeting, paper].map(itemsRow))
+      expect(rowsOf(table)).toEqual([paper, meeting].map(itemsRow))
 
       pressSort(table, TEXT.mapItemsColumnName)
       expect(sortStates(table)).toEqual(['ascending', null, null])
