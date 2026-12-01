@@ -23,6 +23,21 @@ Every ticket is one commit made directly on `main`. There are no feature branche
 
 One consequence: the Backend workflow runs on a push to `main` and on pull requests, so a ticket's commit is first seen by CI when Benjamin pushes it.
 
+## Addition, 2026-12-01: one local branch, for Gemini's worktree
+
+Decided by Benjamin on 2026-12-01, when Gemini in Antigravity began building the front end (CR-08) beside Claude Code.
+
+Gemini works in a second worktree of this repository, a sibling folder named `CallReady-frontend`, on the local branch `gemini/frontend`. Reason: in one shared folder a half-finished front-end edit can fail the server suite, which reads some front-end files, and the two tools share one staging area.
+
+- `main` is unchanged: every ticket is still one commit made directly on it, and its history stays linear.
+- A slice reaches `main` only through the orchestrator: it commits the slice on `gemini/frontend`, squashes that branch into `main` (`git merge --squash`), runs both suites and the audit, and commits it as its ticket (S7-1a to S7-1d).
+- If the audit fails, the orchestrator returns `backend/frontend/` in the main folder to `HEAD`. The work is safe on the branch.
+- After each commit on `main`, the orchestrator merges `main` into `gemini/frontend`, so Gemini sees the current API contract.
+- `gemini/frontend` is never pushed and has no pull request. Benjamin removes it and its folder after S7-1d is committed.
+- Gemini still runs no git command that changes state.
+
+The steps are in the root `CLAUDE.md`, "Gemini builds the front end".
+
 ## Notes
 
 - Scope and order come from `docs/SPEC.md` and `docs/BACKLOG.md`, not from the M6 gate or `backend/M6-BUILD-PROMPT.md`.

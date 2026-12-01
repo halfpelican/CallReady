@@ -16,6 +16,14 @@ backend/frontend/index.html
 
 Nothing else. Not `backend/apps/`, not `backend/docs/`, not `docs/`, not `package.json` or the lock file without asking first.
 
+## Your folder
+
+Your workspace is the root of the folder `CallReady-frontend`, a worktree on the branch `gemini/frontend`. Open that root in Antigravity, not `backend/frontend/` and not the main `CallReady` folder.
+
+- The first time in this folder, run `npm ci` in `backend/frontend/`, then `npm test`, and confirm the baseline in `.agents/rules/frontend-testing.md` before changing anything.
+- The API contract and the decision notes in your folder are the committed ones. They change only when the orchestrator merges `main` into your branch. If Benjamin says a ticket is committed and your folder does not show it, say so and wait.
+- When Benjamin accepts a slice, the orchestrator commits it on your branch and takes it into `main`. You do nothing for that except leave the files as they are.
+
 ## The job
 
 Turn the front end of an AI knowledge-management platform into CallReady's web app (CR-08 in `docs/SPEC.md`):
@@ -47,7 +55,7 @@ A later version may let a hiring panel read and question a published part of the
 Run these from `backend/frontend/`, one at a time. Node 24.15 or later.
 
 ```powershell
-npm ci           # only after a fresh clone or a lock-file change
+npm ci           # once in a new folder, and after a lock-file change
 npm run lint
 npm run build
 npm test

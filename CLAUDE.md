@@ -35,7 +35,7 @@ Update this section if a command changes. Do not leave stale commands here.
 1. One ticket at a time. Take the next unchecked ticket in `docs/BACKLOG.md` unless told otherwise.
 2. Before coding, state the plan in a few lines and wait for approval on anything that changes the spec, the data model or a public API.
 3. Write or update tests with the code. Run the relevant test command and show the result before saying a ticket is done.
-4. When a ticket is done: tick it in the backlog, commit it, and summarise what changed and what to review. One commit per ticket, made straight on `main` with no branches or pull requests, message format `S<stage>-<n>: <what changed>`. The orchestrator commits; Benjamin pushes. "Committing" and "When to stop" below have the rules.
+4. When a ticket is done: tick it in the backlog, commit it, and summarise what changed and what to review. One commit per ticket, made straight on `main` with no branches or pull requests (the one exception is Gemini's worktree branch, below), message format `S<stage>-<n>: <what changed>`. The orchestrator commits; Benjamin pushes. "Committing" and "When to stop" below have the rules.
 5. If something in the spec turns out to be wrong or impossible, stop and say so. Record the outcome in `docs/decisions/` as a short dated note.
 6. Benjamin reviews every stage. Explain non-obvious code in the summary so he can talk about it in an interview.
 
@@ -71,7 +71,7 @@ Committing (the orchestrator commits, Benjamin pushes):
 - When a ticket's audit is clean, the orchestrator commits it. Subagents never run git commands that change state.
 - One commit per ticket, message format `S<stage>-<n>: <what changed>`.
 - Before committing, run `git status` and `git diff --staged`. Stage only the files that belong to the ticket, by path, never with `git add -A` or `git add .`. Stop and ask Benjamin if anything unexpected is in the tree, or if any staged file could hold a secret, real personal data, a database dump or uploaded media.
-- Never push, pull, fetch-and-merge, amend, rebase, reset, force anything or delete branches. Pushing is Benjamin's.
+- Never push, pull, fetch-and-merge, amend, rebase, reset, force anything or delete branches. Pushing is Benjamin's. The only merges, and the only `git restore`, are the ones named in "Gemini builds the front end" below.
 
 When to stop:
 
@@ -82,14 +82,18 @@ When to stop:
 
 Parallel work: `android/` and `backend/` may run in parallel. Inside `backend/`, one agent at a time unless their files do not overlap and no migration is involved. Subagents do not run git commands that change state; only the orchestrator commits.
 
-Gemini builds the front end (Benjamin's ruling of 1 December 2026):
+Gemini builds the front end (Benjamin's rulings of 1 December 2026; C-09's addition of that date):
 
 - Gemini, running in Antigravity, builds CR-08 in `backend/frontend/`, ahead of its place in the backlog. Its rules are `AGENTS.md`, `GEMINI.md` and `.agents/rules/`. Benjamin drives it and approves its plan and each slice. Do not delegate front-end work to `react-frontend` unless he says so.
-- Each slice is its own ticket, S7-1a to S7-1d in `docs/BACKLOG.md`, one commit each.
-- Gemini edits only `backend/frontend/` and never runs a git command that changes state, `pytest`, Docker, Gradle or a database command.
-- Modified or untracked files under `backend/frontend/` are expected while it works. They are not a reason to stop, and they stay out of every other ticket's commit. Do not edit, format or revert them.
-- When Benjamin says a slice is ready, the orchestrator treats it as a builder's finished work: run `npm run lint`, `npm run build` and `npm test` in `backend/frontend/`, then `pytest`, because some server tests read front-end files. Add a case to `backend/apps/api/tests/test_front_end_constants_agreement.py` for any server value Gemini reports restating. Send it to `requirements-auditor` against CR-08. On PASS, tick the slice's ticket and commit it by path.
-- Must-fix items from the audit go to Benjamin to pass to Gemini, not to a subagent.
+- Each slice is its own ticket, S7-1a to S7-1d in `docs/BACKLOG.md`, one commit each on `main`.
+- Gemini works in its own worktree, the sibling folder `..\CallReady-frontend`, on the local branch `gemini/frontend`. There it edits only `backend/frontend/`, and it never runs a git command that changes state, `pytest`, Docker, Gradle or a database command. Do not edit files in that folder. In this folder, `backend/frontend/` changes only through the steps below.
+- When Benjamin says a slice is ready, and this folder has no ticket in progress (tree clean, nothing staged):
+  1. Run `git -C ..\CallReady-frontend status`. Stop and ask Benjamin if anything outside `backend/frontend/` changed. Otherwise stage `backend/frontend` there by path and commit it on `gemini/frontend`, with the slice's ticket ID in the message.
+  2. Here, run `git merge --squash gemini/frontend`. It stages the slice and commits nothing.
+  3. Run `npm run lint`, `npm run build` and `npm test` in `backend/frontend/`, then `pytest`, because some server tests read front-end files. Add a case to `backend/apps/api/tests/test_front_end_constants_agreement.py` for any server value Gemini reports restating. Send the slice to `requirements-auditor` against CR-08.
+  4. On PASS, tick the slice's ticket and commit it as `S7-1<letter>: <what changed>`. On FAIL, run `git restore --staged --worktree -- backend/frontend` to return this folder to `HEAD`, undo any agreement-test case added in step 3, and give Benjamin the must-fix list to pass to Gemini. The work is safe on the branch.
+- After every commit on `main`, a slice's or any other ticket's, run `git -C ..\CallReady-frontend merge main`, so Gemini builds against the current API contract. Stop and tell Benjamin if it reports a conflict.
+- `gemini/frontend` is never pushed. Benjamin removes it and its folder after S7-1d is committed.
 - One heavy process at a time still holds across both tools: do not start `pytest` while Gemini is running the front-end suite.
 
 ## Hard rules

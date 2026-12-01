@@ -43,7 +43,7 @@ Each has a `code` the contract names. Give each a clear message and leave the fo
 
 ## Links to documents and meetings (CR-02)
 
-The snapshot section of the contract was being finished when these rules were written. Do not build against it until Benjamin says ticket S2-3 is committed. Then read it fresh.
+The contract's snapshot section and the C-14 note belong to ticket S2-3. They reach your folder only after S2-3 is committed and `main` is merged into your branch, so until then your folder may not have them. Do not start slice S7-1d before Benjamin says that has happened. Then read both fresh.
 
 ## If the contract is not enough
 

@@ -30,17 +30,19 @@ docs/               Spec, backlog, decisions. Benjamin's and the orchestrator's.
 demo-data/          Synthetic data only.
 ```
 
-## This checkout is shared
+## You work in your own folder
 
-Claude Code sessions run tickets in this same working tree while you work.
+Claude Code works in the main checkout, a folder named `CallReady`, on the branch `main`. You work in a separate worktree of the same repository: the sibling folder `CallReady-frontend`, on the local branch `gemini/frontend` (decision C-09, addition of 1 December 2026).
 
-- Edit only the directories your own instructions give you.
-- Modified or untracked files outside your scope are someone else's work in progress. Do not edit, format, rename, move, delete or "fix" them, even when a tool offers to.
+- Open and edit only your own folder. Never edit anything in the main checkout.
+- Inside your folder, edit only the directories your own instructions give you. Everything else is there to read.
 - Do not edit `CLAUDE.md`, `backend/CLAUDE.md`, `.claude/`, `docs/` or `.github/`.
+- Your folder receives new work from `main` when the orchestrator merges it in. Files outside your scope that change under you came from that. Do not revert, format, rename, move, delete or "fix" them, even when a tool offers to.
+- Your work reaches `main` only through the orchestrator, one slice at a time, after its checks pass.
 
 ## Git is read-only for you
 
-You may run `git status`, `git diff` and `git log`. Never run a git command that changes state: no `add`, `commit`, `push`, `pull`, `stash`, `checkout`, `switch`, `restore`, `reset`, `clean`, `rebase`, `merge` or branch commands. The Claude Code orchestrator commits each ticket by path; Benjamin pushes.
+You may run `git status`, `git diff` and `git log`. Never run a git command that changes state: no `add`, `commit`, `push`, `pull`, `stash`, `checkout`, `switch`, `restore`, `reset`, `clean`, `rebase`, `merge`, worktree or branch commands. The Claude Code orchestrator commits your finished slice on your branch and takes it into `main`; Benjamin pushes.
 
 ## This machine
 
