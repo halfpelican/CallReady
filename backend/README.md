@@ -318,6 +318,77 @@ Passwords must satisfy FR-01's complexity rules, on this path as on any other. T
 
 This file deliberately does not state them.
 
+## The demo set (CallReady, CR-13)
+
+`demo-data/` at the repository root holds CallReady's synthetic job search: nine applications with
+their contacts and phone numbers, five job ads, one resume and six call logs. The phone reads the
+same files, so there is one copy (C-12).
+
+**Load it only into a database that holds no real material:** a local database, or an instance of
+its own. Never make a second account on a hosted server to load it into. An account made with
+`createsuperuser` holds the Administrator role, which reads every document and meeting on its
+server, and the real account would in turn find the demo material in its own searches. The loader
+cannot tell which kind of database it is in, so this rule is yours to keep.
+
+To load it:
+
+1. **Make the account first** (above, "First-run accounts", on a database that holds no real
+   material). The loader never creates an account, and it loads only into one that has never been
+   used: one with no application, no device token and no document it uploaded that its role
+   reads. A phone signed in to the account leaves a device token, which is deleted when the
+   phone signs out or the token is revoked in the web app; a token that has died (expired, idle
+   too long or ended by a password change) stays, and still counts, until it is revoked or a
+   later phone sign-in to the account deletes it.
+2. **Have the AI provider reachable** (`AI_PROVIDER` in `.env`). The job ads and the resume go in
+   through the platform's document ingestion, so each is classified, chunked and embedded like any
+   upload. The call notes go in as meeting transcripts, so each is chunked and embedded, and not
+   classified. The loader asks the provider's health check first, and refuses at once if it fails.
+   With the default provider that check reaches Claude, not Voyage, so an embedding outage is found
+   at the first document instead, and fails the load there.
+3. Run:
+
+```powershell
+.venv/Scripts/python.exe manage.py load_demo_data --owner you@example.com
+```
+
+- **Everything belongs to that account.** Applications, contacts and numbers are its own (C-13).
+  The documents and meetings are visible to its role only, and linked to their applications
+  (C-15): each job ad as `job_ad`, the resume as `resume` on every application sent with it, and
+  each call log as a meeting holding its notes.
+- **Statuses are reached as the routes reach them.** Each application is created as a Draft, its
+  ad linked, then moved through Applied to its own status. An application with no ad goes straight
+  to its status.
+- **Dates are relative.** They are counted from the day of the load, in the server's time zone.
+- **One transaction.** A load that fails leaves no row, and the loader removes the files it had
+  stored under `MEDIA_ROOT`, naming in the log any it cannot remove. A load that is interrupted
+  instead, by Ctrl-C while a file is being ingested or a killed process, leaves no row but can
+  leave a stored file that nothing refers to; nothing serves it.
+- **The account's row is locked while the load runs.** Signing in to that account, from the web or
+  a phone, and changing its role, password or picture wait until the load has finished. When the
+  account is an Administrator, a role change or a lockout release for any account waits too. A
+  web session the account already has open is not stopped: an application it creates, or a
+  document it uploads, during the load is kept beside the demo set.
+- **Prep cards and match scores are not loaded.** The server has no model for them until S6-2 and
+  the Pro phase, and the output says so.
+- **An item the provider cannot index fails the load**, saying so. `--allow-unindexed` skips the
+  health check, loads it anyway and prints each item's status.
+- **It always loads the repository's own `demo-data/`.** There is no option for another folder:
+  the command is not a general importer, and only this folder is covered by the fiction-number
+  checks.
+
+The command writes into whatever database `DATABASE_URL` names. Unlike the summarise commands
+below, it does not refuse `kmp` or `callready`: loading the demo set into a local working database
+is its purpose.
+
+**To load it again,** delete the account's applications, the demo documents and meetings, and any
+device token signed in to the account, or start from a new database. Deleting an application leaves
+its documents and meetings. The platform keeps one copy of each document's bytes (FR-08), so while
+a document from the first load is stored, a second load, into any account, is refused when it
+reaches the same file. The exception is a document whose ingestion failed outright, which
+`--allow-unindexed` can leave stored as "Indexing failed": the platform clears its content hash,
+so it does not block a second load, which stores another copy of it. The rules behind all of this
+are in `apps/applications/demo_data.py`.
+
 ## Dependencies
 
 `requirements.in` lists the direct dependencies, pinned. `requirements.txt` is the compiled lock

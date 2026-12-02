@@ -15,9 +15,17 @@ and no scope: a caller that answers a client does that first, as the routes do.
 
 **Which callers pass the narrowed list.** The link routes read the caller's role once, at the top
 of the request, from the users row, and use that one value for the scoped lookup, the permission
-decision and the narrowed list, which they pass in as ``narrowed`` (the caller is always the
-owner). A caller with no request, such as S2-6's loader, leaves ``narrowed`` out, and it is derived
-from the owner's role, re-read from the owner's row then (``owner_scope``).
+decision and the narrowed list, which they pass in as ``owner_scope_just_read`` (the caller is
+always the owner). A caller with no request, such as S2-6's loader
+(``apps/applications/demo_data.py``), leaves it out, and it is derived from the owner's role,
+re-read from the owner's row then (``owner_scope``).
+
+**``owner_scope_just_read`` is keyword-only, and named for what it must be** (S2-6's first step;
+C-15's row for S2-6, ruled by Benjamin on 1 December 2026 after the second security review of
+S2-3b). It is the owner's role, as the caller has just read it from the owner's row. A caller that
+passed any other list could narrow an item out of its own owner's reach, so it can never be given
+by position, where a list meant for something else could land in it unnoticed.
+``apps/applications/tests/test_links.py`` pins that a positional list is a ``TypeError``.
 
 **Written through the model, so the chunks follow** (invariant 2). The narrowing is
 ``source.save(update_fields=["visible_to_roles"])`` on a ``Document`` or ``Meeting``, whose
@@ -108,13 +116,14 @@ def roles_gaining_read_access(current, narrowed) -> list[str]:
     return sorted(name for name in _existing_roles() if reads(name, narrowed) and not reads(name, current))
 
 
-def narrow_to_owner(application, source, narrowed=None) -> bool:
-    """Set ``source``'s ``visible_to_roles`` to ``narrowed``, the owner's role alone, through the
-    model, and make every chunk of it carry the same list. Returns whether the source row was
+def narrow_to_owner(application, source, *, owner_scope_just_read=None) -> bool:
+    """Set ``source``'s ``visible_to_roles`` to the narrowed list, the owner's role alone, through
+    the model, and make every chunk of it carry the same list. Returns whether the source row was
     written.
 
-    ``source`` is a ``Document`` or a ``Meeting``. ``narrowed`` is the routes' single role read (the
-    module docstring); left out, it is ``owner_scope(application)``. Under the source's row lock,
+    ``source`` is a ``Document`` or a ``Meeting``. ``owner_scope_just_read``, keyword-only, is the
+    routes' single role read (the module docstring); left out, the narrowed list is
+    ``owner_scope(application)``. Under the source's row lock,
     taken here (through the routes the same transaction holds it already), the stored list is read
     again and the narrowing refused, writing nothing, if it would widen
     (``NarrowingWouldWidenError``) or if the narrowed list's role would not read it
@@ -123,7 +132,7 @@ def narrow_to_owner(application, source, narrowed=None) -> bool:
     narrowed one already, the source is not saved and its chunks are re-stamped with
     ``restamp_chunks``, one UPDATE that changes nothing where they agree.
     """
-    narrowed = list(owner_scope(application) if narrowed is None else narrowed)
+    narrowed = list(owner_scope(application) if owner_scope_just_read is None else owner_scope_just_read)
     if len(narrowed) != 1 or not reads(narrowed[0], narrowed):
         raise OwnerCannotReadError("A link narrows to one role, which must read what it is narrowed to.")
     if isinstance(source, Document):
@@ -145,19 +154,19 @@ def narrow_to_owner(application, source, narrowed=None) -> bool:
         return True
 
 
-def link_document(application, document, kind, narrowed=None) -> ApplicationDocument:
+def link_document(application, document, kind, *, owner_scope_just_read=None) -> ApplicationDocument:
     """Narrow ``document`` to the owner's role and link it to ``application`` as ``kind``, in one
     transaction: if the link cannot be written, the narrowing and its chunk re-stamp roll back with
     it, and a refused narrowing writes no link. Checks nothing else: the scope, the permission, the
-    caps, the one-per-kind rule and the snapshot lock are the caller's (the routes check them
-    first). ``narrowed`` as ``narrow_to_owner``."""
+    caps, the one-per-kind rule, the snapshot lock and the kind itself are the caller's (the routes
+    check them first). ``owner_scope_just_read`` as ``narrow_to_owner``."""
     with transaction.atomic():
-        narrow_to_owner(application, document, narrowed)
+        narrow_to_owner(application, document, owner_scope_just_read=owner_scope_just_read)
         return ApplicationDocument.objects.create(application=application, document=document, kind=kind)
 
 
-def link_meeting(application, meeting, narrowed=None) -> ApplicationMeeting:
+def link_meeting(application, meeting, *, owner_scope_just_read=None) -> ApplicationMeeting:
     """``link_document`` for a meeting, which has no kind."""
     with transaction.atomic():
-        narrow_to_owner(application, meeting, narrowed)
+        narrow_to_owner(application, meeting, owner_scope_just_read=owner_scope_just_read)
         return ApplicationMeeting.objects.create(application=application, meeting=meeting)

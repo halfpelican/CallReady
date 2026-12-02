@@ -114,12 +114,13 @@
           "number": "(03) 7010 2481",
           "startedAt": { "day": -4, "time": "14:05" },
           "callType": "admin",
-          "whoCalled": "Alex Example, recruiter",
+          "whoCalled": "Alex Example, recruiter at Example Talent Partners, from the office line",
           "questionsAsked": [
             "Do you have full working rights in Australia?",
-            "When could you start, and how many days a week?"
+            "When could you start, and how many days a week?",
+            "Are you happy to work on site at the depot office two days a week?"
           ],
-          "outcome": "Recruiter is putting me forward to the hiring manager",
+          "outcome": "Recruiter is putting me forward to the hiring manager. The manager cares most about Excel, SQL and explaining numbers simply, so lead with the capstone dashboard",
           "nextStep": "Phone screen with the hiring manager",
           "nextStepDue": { "day": 1 }
         },
@@ -130,9 +131,10 @@
           "whoCalled": "Hiring manager's assistant (number withheld)",
           "questionsAsked": [
             "What interests you about freight and logistics data?",
-            "Which tools did you use for your last dashboard, and who used it?"
+            "Which tools did you use for your last dashboard, and who used it?",
+            "How would you explain a rise in late deliveries to a depot manager?"
           ],
-          "outcome": "Short pre-screen; the full phone screen is booked",
+          "outcome": "Short pre-screen of about ten minutes. The full phone screen with the hiring manager is booked, and I should be ready to walk through the capstone dashboard",
           "nextStep": "Phone screen with the hiring manager",
           "nextStepDue": { "day": 1 }
         }
@@ -256,7 +258,11 @@
           "startedAt": { "day": -8, "time": "15:30" },
           "callType": "other",
           "whoCalled": "Morgan Mockup, engineering manager",
-          "outcome": "Verbal offer; the written offer follows by email",
+          "questionsAsked": [
+            "Are you still happy with a February start?",
+            "Do you have any other offers or interviews in progress?"
+          ],
+          "outcome": "Verbal offer for the graduate developer role. The written offer follows by email with the salary, the start date and the mentoring plan. Morgan asked for a reply within a week",
           "nextStep": "Reply to the written offer",
           "nextStepDue": { "day": 6 }
         }
@@ -294,9 +300,10 @@
           "questionsAsked": [
             "How would you find duplicate customer records in a table?",
             "What is the difference between an inner join and a left join?",
-            "Why insurance?"
+            "Why insurance?",
+            "Have you used SQL on a real production database, or only on course data?"
           ],
-          "outcome": "Not progressed after the screen"
+          "outcome": "Not progressed after the screen. Alex passed on feedback that the team wanted more SQL used on real production data, not just course projects"
         }
       ]
     },

@@ -706,7 +706,7 @@ class ApplicationDocumentsView(ApplicationWriteView):
             # narrowing links.py refuses (one that would widen) is the scope's own 404, raised
             # inside this transaction, so it rolls back a hidden holder's removal above as well.
             try:
-                link = link_document(application, document, kind, narrowed)
+                link = link_document(application, document, kind, owner_scope_just_read=narrowed)
             except NarrowingRefusedError:
                 raise Http404(APPLICATION_NOT_FOUND_MESSAGE) from None
             return Response(LinkedDocumentSerializer(link).data, status=status.HTTP_201_CREATED)
@@ -774,7 +774,7 @@ class ApplicationMeetingsView(ApplicationWriteView):
             if ApplicationMeeting.objects.filter(application=application, meeting=meeting).exists():
                 return refused(MEETING_ALREADY_LINKED_MESSAGE, MEETING_ALREADY_LINKED_CODE)
             try:
-                link = link_meeting(application, meeting, narrowed)
+                link = link_meeting(application, meeting, owner_scope_just_read=narrowed)
             except NarrowingRefusedError:
                 raise Http404(APPLICATION_NOT_FOUND_MESSAGE) from None
             return Response(LinkedMeetingSerializer(link).data, status=status.HTTP_201_CREATED)

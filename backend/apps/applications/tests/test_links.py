@@ -209,21 +209,63 @@ def test_an_employee_owners_link_of_an_administrator_only_meeting_is_refused(emp
 
 
 def test_a_narrowed_list_passed_in_is_held_to_the_same_guard(administrator, employee):
-    """The routes pass their single role read as ``narrowed``; a list that would widen is refused
-    whoever passed it."""
+    """The routes pass their single role read as ``owner_scope_just_read``; a list that would widen
+    is refused whoever passed it."""
     document = make_document(employee, visible_to_roles=[ADMINISTRATOR_ROLE_NAME])
     before = snapshot_of(document)
     with pytest.raises(links.NarrowingWouldWidenError):
         links.link_document(make_application(administrator), document, APPLICATION_DOCUMENT_RESUME,
-                            [EMPLOYEE_ROLE_NAME])
+                            owner_scope_just_read=[EMPLOYEE_ROLE_NAME])
     assert snapshot_of(document) == before
 
 
 def test_a_narrowed_list_of_more_than_one_role_is_refused(administrator, employee):
     document = make_document(employee, visible_to_roles=BOTH)
     with pytest.raises(links.OwnerCannotReadError):
-        links.link_document(make_application(administrator), document, APPLICATION_DOCUMENT_RESUME, BOTH)
+        links.link_document(make_application(administrator), document, APPLICATION_DOCUMENT_RESUME,
+                            owner_scope_just_read=BOTH)
     assert Document.objects.get(pk=document.pk).visible_to_roles == BOTH
+
+
+@pytest.mark.parametrize("call", ["narrow_to_owner", "link_document", "link_meeting"])
+def test_the_owners_scope_cannot_be_passed_by_position(administrator, employee, call):
+    """S2-6's first step (C-15's row for S2-6): the list a caller passes is the owner's role as the
+    caller has just read it, and it is keyword-only, so a list given by position, meant for
+    something else, is a ``TypeError`` and writes nothing. The list here is one the guard would
+    accept, so only the position refuses it."""
+    application = make_application(administrator)
+    document = make_document(employee, visible_to_roles=BOTH)
+    meeting = make_meeting(visible_to_roles=BOTH)
+    positional = {
+        "narrow_to_owner": lambda: links.narrow_to_owner(application, document, [ADMINISTRATOR_ROLE_NAME]),
+        "link_document": lambda: links.link_document(application, document, APPLICATION_DOCUMENT_RESUME,
+                                                     [ADMINISTRATOR_ROLE_NAME]),
+        "link_meeting": lambda: links.link_meeting(application, meeting, [ADMINISTRATOR_ROLE_NAME]),
+    }
+    with pytest.raises(TypeError):
+        positional[call]()
+    assert Document.objects.get(pk=document.pk).visible_to_roles == BOTH
+    assert Meeting.objects.get(pk=meeting.pk).visible_to_roles == BOTH
+    assert not ApplicationDocument.objects.exists() and not ApplicationMeeting.objects.exists()
+
+
+@pytest.mark.parametrize("call", ["narrow_to_owner", "link_document", "link_meeting"])
+def test_the_owners_scope_given_by_name_is_used(administrator, employee, call):
+    """The mirror: the same list, named, narrows as the routes' does."""
+    application = make_application(administrator)
+    document = make_document(employee, visible_to_roles=BOTH)
+    meeting = make_meeting(visible_to_roles=BOTH)
+    named = {
+        "narrow_to_owner": lambda: links.narrow_to_owner(application, document,
+                                                         owner_scope_just_read=[ADMINISTRATOR_ROLE_NAME]),
+        "link_document": lambda: links.link_document(application, document, APPLICATION_DOCUMENT_RESUME,
+                                                     owner_scope_just_read=[ADMINISTRATOR_ROLE_NAME]),
+        "link_meeting": lambda: links.link_meeting(application, meeting,
+                                                   owner_scope_just_read=[ADMINISTRATOR_ROLE_NAME]),
+    }
+    named[call]()
+    source = Meeting.objects.get(pk=meeting.pk) if call == "link_meeting" else Document.objects.get(pk=document.pk)
+    assert source.visible_to_roles == [ADMINISTRATOR_ROLE_NAME]
 
 
 def test_the_comparison_is_with_the_stored_list_not_the_instances(administrator, employee):
@@ -355,7 +397,10 @@ def test_the_scan_covers_the_modules_it_should():
             # so follow the naming convention (C-15: a token is its owner and nothing more).
             "applications/device_tokens.py", "api/application_devices.py",
             # CR-06 (S2-5): the phone's sync, owner only, its links read through the role's scope.
-            "api/application_sync.py"} <= names
+            "api/application_sync.py",
+            # CR-13 (S2-6): the demo loader and its command, which create documents and meetings
+            # visible to the owner's role, read from the owner's row, and never name one.
+            "applications/demo_data.py", "applications/management/commands/load_demo_data.py"} <= names
     assert not any("/tests/" in name or "/migrations/" in name for name in names)
 
 

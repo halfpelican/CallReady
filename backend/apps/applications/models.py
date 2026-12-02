@@ -330,7 +330,8 @@ class Application(models.Model):
         (invariant 1). The owner is the only user who reaches an application through the routes,
         so the owner is every route's caller and every ``changed_by`` they pass. The owner is used
         rather than ``changed_by`` because it is always set, where ``changed_by`` may be ``None``
-        for a loader (S2-6).
+        for a caller with no user to name. S2-6's demo loader passes the owner
+        (``apps/applications/demo_data.py``).
         """
         readable = scoped_documents(role_name=permission_scope(self.owner))
         job_ad = (

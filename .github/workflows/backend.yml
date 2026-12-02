@@ -14,11 +14,16 @@ on:
     paths:
       - "backend/**"
       - "shared/**" # test cases the server's suite and the Android suite both read (C-12)
+      # The demo set, which the server's demo loader and its tests read since S2-6 (CR-13).
+      - "demo-data/**"
       # The phone files the tests in apps/applications/tests/ read, so a change to the phone's
-      # status list, source list, default region, libphonenumber version or fiction-number
-      # allow-list runs them.
+      # status list, source list, call types, demo-set format, default region, libphonenumber
+      # version or fiction-number allow-list runs them.
       - "android/app/src/main/java/au/com/callready/data/local/entity/ApplicationStatus.kt"
       - "android/app/src/main/java/au/com/callready/data/local/entity/ApplicationSource.kt"
+      - "android/app/src/main/java/au/com/callready/data/local/entity/CallType.kt"
+      - "android/app/src/main/java/au/com/callready/data/demo/DemoDataReader.kt"
+      - "android/app/src/main/java/au/com/callready/data/demo/DemoDataFormat.kt"
       - "android/app/src/main/java/au/com/callready/data/phone/LibPhoneNumberNormaliser.kt"
       - "android/gradle/libs.versions.toml"
       - "android/app/src/test/java/au/com/callready/testing/AcmaFictionNumbers.kt"
@@ -27,8 +32,12 @@ on:
     paths:
       - "backend/**"
       - "shared/**"
+      - "demo-data/**"
       - "android/app/src/main/java/au/com/callready/data/local/entity/ApplicationStatus.kt"
       - "android/app/src/main/java/au/com/callready/data/local/entity/ApplicationSource.kt"
+      - "android/app/src/main/java/au/com/callready/data/local/entity/CallType.kt"
+      - "android/app/src/main/java/au/com/callready/data/demo/DemoDataReader.kt"
+      - "android/app/src/main/java/au/com/callready/data/demo/DemoDataFormat.kt"
       - "android/app/src/main/java/au/com/callready/data/phone/LibPhoneNumberNormaliser.kt"
       - "android/gradle/libs.versions.toml"
       - "android/app/src/test/java/au/com/callready/testing/AcmaFictionNumbers.kt"

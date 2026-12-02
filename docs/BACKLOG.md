@@ -35,7 +35,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 - [x] S2-3c CR-02: the three per-kind already-linked refusal codes get named constants in `backend/apps/api/application_views.py` (`JOB_AD_ALREADY_LINKED_CODE`, `RESUME_ALREADY_LINKED_CODE`, `COVER_LETTER_ALREADY_LINKED_CODE`), with `KIND_ALREADY_LINKED_CODES` built from them and every value unchanged, so the web app's copies can be held equal to the server's by name (Benjamin's ruling of 2 December 2026). No reply changes. Done before S7-1d is taken into `main`
 - [x] S2-4 CR-06: device-token sign-in for the phone (C-02), token list and revoke; `security-reviewer` review
 - [x] S2-5 CR-06: one sync route returning every application with its contacts and numbers, and prep-card state for the live ones, for the signed-in user (C-12)
-- [ ] S2-6 CR-13: synthetic server-side demo corpus (job ads, resumes, call notes) and a loader command
+- [x] S2-6 CR-13: synthetic server-side demo corpus (job ads, resumes, call notes) and a loader command
 - [ ] S2-7 `requirements-auditor` on CR-01, CR-02 and the server side of CR-06
 
 ## Stage 3 — Hosting
