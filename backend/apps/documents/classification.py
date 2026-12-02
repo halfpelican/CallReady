@@ -275,8 +275,9 @@ def tag_scheme(document: Document) -> TagScheme:
       included: a held suggestion, or one a person removed, on a readable document is still a
       carrier. ``grown`` is set on a value a person's confirmation of a proposal creates or
       reactivates (``confirm_proposed_tag``), on a Topic a person's ``apply_tag`` name form creates
-      or reactivates (the lead's oracle review), and by ``documents 0011`` and the seed script's
-      linked mode on every tag carried only by material some role cannot read. The classifier sets
+      or reactivates (the lead's oracle review), and by ``documents 0011`` on every tag carried only
+      by material some role cannot read, as the seed script's linked mode also did until CallReady's
+      C-16 removed it. The classifier sets
       it on nothing: since D-129 it creates and reactivates no tag. (From D-128 until D-129 it set
       it on the values it created.) An active tag either person's path fetches keeps its value. An
       inactive one is reactivated only from a document every role reads (``_bring_into_use``;
@@ -585,8 +586,9 @@ def apply_classification(
           Discarding a long Topic is a literal departure from Objective 05's clause 3, which
           proposes every Topic outside the scheme. So is discarding a value that cannot be stored
           (D-129), although since #106 the parser refuses such a reply before it reaches this
-          function. ``scripts/objective05_verify.py`` counts a discarded Topic as a violation either
-          way, so a measurement would show it. The departure turns on the value's length alone,
+          function. ``scripts/objective05_verify.py`` counted a discarded Topic as a violation either
+          way, so a measurement showed it; the script is in git history since CallReady's C-16.
+          The departure turns on the value's length alone,
           never on what any Tag holds, so it discloses nothing (CLAUDE.md invariant 1).
 
        ``proposed_tags`` and ``discarded_suggestions`` are REPLACED by each run. Links this run

@@ -37,8 +37,9 @@ from apps.core.constants import (
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = REPOSITORY_ROOT / "scripts"
-THIRTY = REPOSITORY_ROOT / "corpus" / "objective-02" / "questions.json"
-MANIFEST = REPOSITORY_ROOT / "corpus" / "objective-02" / "manifest.json"
+# The question set the harness reads when it is given none. The capstone's thirty-question set
+# and its manifest left the working tree with CallReady's C-16: the tests that read the set read
+# this one instead, and the corpus gate's tests use invented titles (manifest_titles below).
 PLACEHOLDER = SCRIPTS / "citation_questions.json"
 ROLES = (ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME)
 GOOD_HASH = "a" * 64
@@ -126,7 +127,8 @@ def test_check_flm_still_exits_1_and_prints_the_version_on_its_own_line(scripts,
     assert check_flm.main() == 1
     lines = capsys.readouterr().out.splitlines()
     assert "  flm version     = unknown  (required v0.9.39, D-83)" in lines
-    # tests/load/run.ps1 reads these two prefixes; the version must never produce either.
+    # These two prefixes mark the verdict line (the runbook's step 2 reads it); the version
+    # must never produce either.
     assert [line for line in lines if line.startswith("RESULT: FAIL")]
     assert not [line for line in lines if line.startswith("RESULT: PASS")]
     assert [line for line in lines if line.startswith("RESULT")] == [
@@ -216,9 +218,25 @@ def test_a_database_name_must_be_a_plain_identifier(scripts):
         record.check_database_name("kmp; drop database kmp")
 
 
+@pytest.mark.parametrize("name", ["kmp", "callready"])
+def test_the_record_command_refuses_a_protected_database_before_asking_flm(
+    scripts, monkeypatch, capsys, tmp_path, name
+):
+    """C-10: measurement_record.py run on its own is a caller of the guard too. It refuses the
+    name, writes no record, and never imports check_flm, made unimportable here."""
+    record = scripts("measurement_record")
+    monkeypatch.setitem(sys.modules, "check_flm", None)  # an import of it would raise
+    out = tmp_path / "record.json"
+    monkeypatch.setattr(sys, "argv", ["measurement_record.py", "--dump-sha256", GOOD_HASH,
+                                      "--database", name, "--out", str(out)])
+    assert record.main() == 2
+    assert f"REFUSED: refusing to use the database '{name}': {name} stays as it is" in capsys.readouterr().out
+    assert not out.exists()
+
+
 def manifest_titles():
-    items = json.loads(MANIFEST.read_text(encoding="utf-8"))["items"]
-    return [item["title"] for item in items if item["kind"] in ("document", "transcript")]
+    """A manifest's source titles, as the harness passes them: three invented ones (C-16)."""
+    return ["Reading Room Hours", "Volunteer Roster Guide", "Branch Lease Renewal"]
 
 
 def corpus_check(record, indexed, orphans=0, other_model_chunks=0):
@@ -230,12 +248,12 @@ def corpus_check(record, indexed, orphans=0, other_model_chunks=0):
 
 def test_the_corpus_gate_passes_exactly_the_manifest(scripts):
     record = scripts("measurement_record")
-    assert len(manifest_titles()) == 25
     assert corpus_check(record, manifest_titles()) == []
 
 
 def test_the_corpus_gate_refuses_a_database_after_nfr09s_uploads(scripts):
-    """D-84: the questions run before the load test, or the snapshot is restored first."""
+    """D-84: a database holding sources its manifest does not list is refused until its snapshot
+    is restored. NFR-09's load test left such sources, until CallReady's C-16 removed it."""
     record = scripts("measurement_record")
     problems = corpus_check(record, [*manifest_titles(), "Kitchen roster 1", "Kitchen roster 2"])
     assert problems == ["2 indexed source(s) not in the manifest, e.g. ['Kitchen roster 1', 'Kitchen roster 2']"]
@@ -258,63 +276,7 @@ def test_p90_is_nearest_rank(scripts):
     assert record.nearest_rank_percentile([], 90) is None
 
 
-# --- question_set.py: the thirty-question set, and the placeholder set still works ---------
-
-
-def thirty_runs(question_set):
-    _, questions = question_set.load(THIRTY)
-    return questions, question_set.expand_runs(questions, ROLES)
-
-
-def test_the_thirty_question_set_validates(scripts):
-    question_set = scripts("question_set")
-    _, questions = question_set.load(THIRTY)
-    assert question_set.problems(
-        questions,
-        minimum_length=MINIMUM_QUESTION_LENGTH,
-        maximum_length=MAXIMUM_QUESTION_LENGTH,
-        roles=ROLES,
-    ) == []
-
-
-def test_the_thirty_question_set_has_d84s_proportions(scripts):
-    """22 ordinary, 4 scoped, 4 no-answer, and every scoped question asked by both roles."""
-    question_set = scripts("question_set")
-    questions, runs = thirty_runs(question_set)
-    kinds = [q["kind"] for q in questions]
-    assert (kinds.count("ordinary"), kinds.count("scoped"), kinds.count("no-answer")) == (22, 4, 4)
-    assert all(q["role"] == "both" for q in questions if q["kind"] == "scoped")
-    assert len(runs) == 34
-
-
-def test_every_scoped_question_expects_the_answer_for_the_administrator_and_none_for_the_employee(scripts):
-    question_set = scripts("question_set")
-    _, runs = thirty_runs(question_set)
-    scoped = [run for run in runs if run["kind"] == "scoped"]
-    administrator = [run for run in scoped if run["role"] == ADMINISTRATOR_ROLE_NAME]
-    employee = [run for run in scoped if run["role"] == EMPLOYEE_ROLE_NAME]
-    assert len(administrator) == len(employee) == 4
-    assert all(run["expects_answer"] and run["expected_answer"] for run in administrator)
-    assert all(not run["expects_answer"] and run["expected_answer"] is None for run in employee)
-    assert {run["run_id"] for run in employee} == {f"s0{n}@Employee" for n in range(1, 5)}
-
-
-def test_the_sources_are_the_manifest_and_cover_it(scripts):
-    """Every source is a valid manifest item, every valid item is a source, and each scoped
-    question's source is Administrator-only."""
-    question_set = scripts("question_set")
-    questions, _ = thirty_runs(question_set)
-    items = {i["id"]: i for i in json.loads(MANIFEST.read_text(encoding="utf-8"))["items"]}
-    valid = {i for i, item in items.items() if item["kind"] in ("document", "transcript")}
-    sources = {q["source"] for q in questions if q["kind"] != "no-answer"}
-    assert sources == valid
-    restricted = {i for i in valid if items[i]["visible_to_roles"] == [ADMINISTRATOR_ROLE_NAME]}
-    scoped_sources = {q["source"] for q in questions if q["kind"] == "scoped"}
-    assert scoped_sources < restricted
-    # An ordinary question on an Administrator-only item is asked as an Administrator.
-    for q in questions:
-        if q["kind"] == "ordinary" and q["source"] in restricted:
-            assert q["role"] == ADMINISTRATOR_ROLE_NAME
+# --- question_set.py: the placeholder set, and a malformed set is refused ------------------
 
 
 def test_the_placeholder_set_still_expands_as_it_always_measured(scripts):
@@ -348,7 +310,7 @@ def test_the_placeholder_set_still_expands_as_it_always_measured(scripts):
 )
 def test_a_malformed_question_is_refused(scripts, change, refused_because):
     question_set = scripts("question_set")
-    _, questions = question_set.load(THIRTY)
+    _, questions = question_set.load(PLACEHOLDER)
     by_id = {q["id"]: dict(q) for q in questions}
     by_id[change["id"]].update(change)
     problems = question_set.problems(
@@ -362,7 +324,7 @@ def test_a_malformed_question_is_refused(scripts, change, refused_because):
 
 def test_a_repeated_id_is_refused(scripts):
     question_set = scripts("question_set")
-    _, questions = question_set.load(THIRTY)
+    _, questions = question_set.load(PLACEHOLDER)
     problems = question_set.problems(
         [*questions, dict(questions[0])],
         minimum_length=MINIMUM_QUESTION_LENGTH,
@@ -383,7 +345,7 @@ def run_harness(*arguments):
 
 
 def test_the_harness_refuses_a_run_without_a_dump_hash_before_anything_else():
-    completed = run_harness("--questions", str(THIRTY))
+    completed = run_harness()  # the placeholder set, the harness's default
     assert completed.returncode == 2, completed.stdout + completed.stderr
     assert "REFUSED: a measured run needs --dump-sha256" in completed.stdout
     assert "No question was asked." in completed.stdout
@@ -391,7 +353,7 @@ def test_the_harness_refuses_a_run_without_a_dump_hash_before_anything_else():
 
 
 def test_the_harness_refuses_a_malformed_question_set(tmp_path):
-    questions = json.loads(THIRTY.read_text(encoding="utf-8"))
+    questions = json.loads(PLACEHOLDER.read_text(encoding="utf-8"))
     questions["questions"][0]["role"] = "both"  # an ordinary question asked by both roles
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps(questions), encoding="utf-8")
@@ -399,54 +361,6 @@ def test_the_harness_refuses_a_malformed_question_set(tmp_path):
     assert completed.returncode == 2, completed.stdout + completed.stderr
     assert "q01: role 'both' is for scoped questions only" in completed.stdout
     assert "FLM gate" not in completed.stdout
-
-
-# --- ingest_objective02.py: the 6 October evidence is never overwritten --------------------
-
-
-def test_a_full_ingestion_refuses_a_folder_that_holds_results(scripts, tmp_path):
-    ingest = scripts("ingest_objective02")
-    (tmp_path / "results.json").write_text("{}", encoding="utf-8")
-    assert "never overwrites earlier evidence" in ingest.output_dir_problem(tmp_path)
-    assert ingest.output_dir_problem(tmp_path / "runs" / "2026-10-27") is None
-
-
-def test_the_default_folder_is_refused_because_it_holds_the_6_october_results(scripts, monkeypatch, capsys):
-    ingest = scripts("ingest_objective02")
-    for name in ("KMP_CORPUS_ADMIN_EMAIL", "KMP_CORPUS_ADMIN_PASSWORD",
-                 "KMP_CORPUS_EMPLOYEE_EMAIL", "KMP_CORPUS_EMPLOYEE_PASSWORD"):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(sys, "argv", ["ingest_objective02.py"])
-    # Refused before credentials are read: none are set, and it does not ask for them.
-    assert ingest.main() == 2
-    assert "REFUSED:" in capsys.readouterr().out
-    assert (ingest.CORPUS / "results.json").is_file()
-
-
-def test_results_go_to_the_output_folder_with_the_record(scripts, tmp_path):
-    ingest = scripts("ingest_objective02")
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    outcome = {
-        "id": "D01", "kind": "document", "visible_to_roles": ["Employee"], "http_status": 201,
-        "document_status": "Indexed", "seconds": 1.0, "pages": 1, "chunks": 1, "search": {},
-        "misses": [],
-    }
-    record = {"commit_sha": "c" * 40, "uncommitted_tracked_changes": False, "database": "kmp_x",
-              "flm_version": {"cli": "v0.9.39", "server": "v0.9.39"}}
-    ingest.write_results(manifest, [outcome], "2026-10-27T09:00:00+11:00", "http://127.0.0.1:8000",
-                         output_dir=tmp_path / "run", record=record)
-    written = json.loads((tmp_path / "run" / "results.json").read_text(encoding="utf-8"))
-    assert written["record"] == record
-    text = (tmp_path / "run" / "results.md").read_text(encoding="utf-8")
-    assert "Commit `" + "c" * 40 + "`." in text and "FLM `v0.9.39`" in text
-
-
-def test_an_unread_chunk_count_is_a_miss_not_a_pass(scripts):
-    ingest = scripts("ingest_objective02")
-    item = next(i for i in json.loads(MANIFEST.read_text(encoding="utf-8"))["items"] if i["id"] == "I03")
-    outcome = {"http_status": 422, "document_status": "Extraction failed", "seconds": 0.1,
-               "source_id": "x", "chunks": None, "chunk_count_unread": True, "search": {}}
-    assert any("not in the database this script reads" in miss for miss in ingest.judge(item, outcome))
 
 
 # --- snapshot_measurement_db.py: refusals, before anything runs in the container ----------
@@ -488,7 +402,7 @@ def test_snapshot_refuses_callready(snapshot_module, tmp_path, monkeypatch, caps
 
 
 def test_snapshot_refuses_an_output_folder_inside_a_checkout(snapshot_module, tmp_path, capsys):
-    inside = REPOSITORY_ROOT / "corpus" / "objective-02" / "runs" / "never-created-by-this-test"
+    inside = REPOSITORY_ROOT / "never-created-by-this-test"
     code = snapshot_module.main(["snapshot", "--database", "kmp_obj02_test", "--media-root",
                                  str(tmp_path), "--out-dir", str(inside)])
     assert code == 2
@@ -1200,22 +1114,25 @@ def test_accepted_must_be_a_list_of_alternatives_beside_an_expected_answer(scrip
 
 
 def test_a_scoped_runs_alternatives_go_only_to_the_role_that_expects_the_answer(scripts):
+    """A role-"both" question is valid as written, and expands to one run per role: the
+    Administrator's expects the answer and carries it with its alternatives, the Employee's
+    expects none and carries neither. Since CallReady's C-16 this is the one test of the expansion;
+    the frozen thirty-question set showed it on four questions until then."""
     question_set = scripts("question_set")
+    roles = ("Employee", "Administrator")
     scoped = {"id": "s9", "kind": "scoped", "role": "both", "source": "D15",
               "question": "How much of each budget is held back?", "expected_answer": "ten percent",
               "accepted": ["10%"], "expected_by_role": {"Administrator": "answer", "Employee": "no-answer"}}
-    runs = {run["role"]: run for run in question_set.expand_runs([scoped], ("Employee", "Administrator"))}
-    assert runs["Administrator"]["accepted"] == ["10%"]
-    assert runs["Employee"]["accepted"] == [] and runs["Employee"]["expected_answer"] is None
+    assert question_set.problems([scoped], minimum_length=10, maximum_length=500, roles=roles) == []
 
-
-def test_the_frozen_set_gives_every_answerable_question_its_alternatives_and_validates(scripts):
-    question_set = scripts("question_set")
-    payload = json.loads((REPOSITORY_ROOT / "corpus" / "objective-02" / "questions.json").read_text(encoding="utf-8"))
-    assert payload["status"].startswith("FROZEN")
-    answerable = [q for q in payload["questions"] if q.get("expected_answer")]
-    assert len(answerable) == 26 and all(isinstance(q.get("accepted"), list) for q in answerable)
-    assert not question_set.problems(payload["questions"], minimum_length=10, maximum_length=500, roles=("Employee", "Administrator"))
+    runs = {run["role"]: run for run in question_set.expand_runs([scoped], roles)}
+    administrator, employee = runs["Administrator"], runs["Employee"]
+    assert (administrator["run_id"], administrator["expects_answer"], administrator["expected_answer"]) == (
+        "s9@Administrator", True, "ten percent")
+    assert administrator["accepted"] == ["10%"]
+    assert (employee["run_id"], employee["expects_answer"], employee["expected_answer"]) == (
+        "s9@Employee", False, None)
+    assert employee["accepted"] == []
 
 
 def test_a_thread_turns_alternatives_count_and_a_wrong_number_does_not(scripts):

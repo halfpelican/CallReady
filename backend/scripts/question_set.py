@@ -7,8 +7,9 @@ Two shapes are read.
 
 - ``scripts/citation_questions.json``, the 64-question placeholder set: every question has
   one role, and a scoped question is asked by the role that cannot see its answer.
-- ``corpus/objective-02/questions.json``, the thirty-question set (D-84 section 2). A scoped
-  question there has ``"role": "both"`` and
+- the shape of ``corpus/objective-02/questions.json``, the thirty-question set (D-84
+  section 2), which since CallReady's C-16 is in git history only, at ``08e8552``. The shape
+  is still read. A scoped question in it has ``"role": "both"`` and
   ``"expected_by_role": {"Administrator": "answer", "Employee": "no-answer"}``, and it is
   asked once per role. It shows scoping only if the Administrator gets the answer and the
   Employee gets the no-answer state.

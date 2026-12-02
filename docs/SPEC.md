@@ -74,7 +74,7 @@ Inherited decisions keep their `D-` numbers in `backend/docs/decisions.md`. Call
 - **CR-06 Phone sign-in and sync.** Token sign-in; pull of every application with its contacts and numbers, and the prep cards of live applications, into Room (C-12); outbox for writes made offline.
 - **CR-07 Hosting.** Internet-reachable over HTTPS, registration closed, secrets outside the repo, backups of the database and uploaded files.
 - **CR-08 Web app.** Applications list and detail pages in the React front end; navigation and wording changed from the capstone's to CallReady's.
-- **CR-13 Demo corpus.** Synthetic applications, ads, resumes and call notes replace the capstone corpus in the working tree.
+- **CR-13 Demo corpus.** Synthetic applications, ads, resumes and call notes replace the capstone corpus in the working tree. The capstone corpus and its k6 load tests are removed, with the scripts and the management command that only serve them and the tests of those (C-16); git history keeps them. A test of a property CallReady still needs is kept and re-pointed at synthetic inputs, or dropped where another kept test holds the property, and C-16 names, for each dropped test, the kept test that holds its property, by file and test name.
 
 ### v0.2 (Pro phase)
 

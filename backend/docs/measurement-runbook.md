@@ -1,5 +1,31 @@
 # Item 6 measurement runbook
 
+> **CallReady, 2 December 2026 (C-16): most of this runbook can no longer be followed from the
+> working tree.** The capstone corpus (`corpus/`), its k6 load tests (`tests/load/`), and the
+> scripts and the management command that only served them were removed. These steps cannot be
+> run as written:
+>
+> - the load-test accounts, `manage.py create_load_test_users` (steps 4 and 10);
+> - the corpus ingestion, `scripts/ingest_objective02.py`, and the Employee it signs in as
+>   (steps 6 and 7);
+> - the harness on the corpus's thirty questions and its threads, which are under
+>   `corpus/objective-02/` (steps 9 and 12a);
+> - the HTTP check, `scripts/conversation_http_check.py` (step 12b);
+> - both k6 runs, `tests/load/run.ps1` (steps 11 and 13);
+> - the server record, `scripts/server_record.py` (steps 0 and 5), which the ingestion, the HTTP
+>   check and `run.ps1` also called.
+>
+> What remains runs as written: FLM's gate (step 2), the fresh database (step 3), the server
+> itself (step 5, apart from its `server_record.py` check), the snapshot command (step 8's first
+> line), the restore (step 10, apart from its re-run of `create_load_test_users`), and the harness
+> on its placeholder question set or on a set of your own. One thing in those steps does not run
+> as written: step 1 sets `$runs` to a folder under the removed corpus, which only step 7
+> created, so step 8's second line (the `Copy-Item` into `$runs`) and any harness run's
+> `--out "$runs\..."` fail as written. Set `$runs` to a folder of your own, outside every
+> checkout, before step 8. Step 14 then has nothing in the checkout to commit. The rest is kept as the record of how each capstone measurement was made.
+> Every removed file is in git history at `08e8552`, and C-16, in the repository root's
+> `docs/decisions/`, says how to recover one.
+
 Stage 5 item 6, as D-83, D-84, D-85, D-86 and D-87 settle it. These are the exact steps, in
 order, for one measured run:
 

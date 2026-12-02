@@ -4,8 +4,11 @@ Standard library only, and no project import, like scripts/question_set.py: the 
 bounds, the role names and which items each role may read are passed in, so this module is
 tested without Django, FLM or a database.
 
-``corpus/objective-02/threads.json`` holds about eight two-turn threads. Each follow-up is
-run three ways (D-86 decision 3), with the same scoring rule for all three:
+A thread set holds two-turn threads. The capstone's frozen set,
+``corpus/objective-02/threads.json``, held nine; since CallReady's C-16 it is in git history
+only, at ``08e8552``, and the tests build a small synthetic set
+(apps/ai/tests/measurement_inputs.py). Each follow-up is run three ways (D-86 decision 3),
+with the same scoring rule for all three:
 
 - ``with-history``: the follow-up composed with the first turn's QUESTION, as ``POST
   /api/ask`` composes turn two (D-42: questions only, never the answer);
@@ -17,9 +20,11 @@ The first turn is run once (``first-turn``), as a thread's first turn is asked. 
 composition itself is not here: the harness calls ``apps.retrieval.conversation.compose``
 with each run's ``question`` and ``prior``, so it is the shipped code's.
 
-**The scoring rule is the one in threads.json**, frozen with the set. ``score`` and
-``summarise`` below implement it, and apps/ai/tests/test_fr13_measurement_scripts.py checks
-that the rule's text and this code say the same thing.
+**The scoring rule is the one written in the frozen threads.json** (version 2), frozen with
+that set; its text is at ``08e8552`` with it. ``score`` and ``summarise`` below implement it,
+and since C-16 they are its only statement in the working tree. No test reads the rule's text:
+apps/ai/tests/test_fr13_measurement_scripts.py checks the scoring behaviour, on hand-built runs
+and observations, and on the runs ``expand_runs`` makes from the synthetic set.
 """
 
 from __future__ import annotations

@@ -46,6 +46,8 @@ from apps.ai.classification import (
     classification_input,
     parse_classification,
 )
+from apps.applications.demo_data import MANIFEST as DEMO_MANIFEST
+from apps.applications.demo_data import default_data_directory
 from apps.core.constants import (
     CLASSIFICATION_INPUT_CHARACTERS,
     CLASSIFICATION_INPUT_TOKENS,
@@ -55,8 +57,8 @@ from apps.core.constants import (
     MAXIMUM_SUMMARY_CHARACTERS,
 )
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-MANIFEST = REPOSITORY_ROOT / "corpus" / "objective-02" / "manifest.json"
+# CallReady's synthetic demo set (CR-13), the folder the demo loader reads.
+DEMO_DATA = default_data_directory()
 
 
 def flat(text: str) -> str:
@@ -72,7 +74,8 @@ FLAT_PROMPT = flat(CLASSIFICATION_SYSTEM_PROMPT)
 # Comment markers stripped as well as line breaks: the lesson is a hard-wrapped block comment.
 MODULE_SOURCE = flat(Path(classification.__file__).read_text(encoding="utf-8").replace("#", ""))
 
-# A scheme as apps/documents builds one from the real corpus (corpus/objective-02/manifest.json).
+# A scheme in the shape apps/documents builds, with organisational values of the kind the capstone
+# corpus held. That corpus's manifest left the working tree with CallReady's C-16.
 SCHEME = TagScheme(
     doc_types=DOCUMENT_TYPES,
     departments=("Finance", "Human Resources", "Operations"),
@@ -435,18 +438,21 @@ def test_the_example_is_in_the_same_shape_as_a_real_user_turn():
 
 
 def test_the_example_values_appear_in_no_real_scheme():
-    """The departments and tags of the real corpus (corpus/objective-02/manifest.json) share nothing
-    with the example's, and the example's values are not in the scheme these tests use either."""
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    real_departments = {normalised(item["department"]) for item in manifest["items"] if item.get("department")}
-    real_tags = {normalised(v) for item in manifest["items"] for vs in (item.get("tags") or {}).values() for v in vs}
-    assert real_departments and real_tags  # the manifest really does hold a scheme
+    """The example's departments and tags share nothing with the scheme these tests use, nor with
+    what CallReady's demonstration documents are about: the employers and role types of the demo set
+    (demo-data/demo-set.json). Until C-16 the real values were the capstone corpus manifest's."""
+    applications = json.loads((DEMO_DATA / DEMO_MANIFEST).read_text(encoding="utf-8"))["applications"]
+    demo_values = {normalised(application[field]) for application in applications
+                   for field in ("employer", "roleType")}
+    assert demo_values  # the demo set really does hold values
+    real_departments = {normalised(d) for d in SCHEME.departments} | demo_values
+    real_tags = {normalised(v) for vs in SCHEME.tags.values() for v in vs} | demo_values
 
     example_departments = {normalised(d) for d in EXAMPLE_SCHEME.departments}
     example_tags = {normalised(v) for vs in EXAMPLE_SCHEME.tags.values() for v in vs}
-    assert example_departments.isdisjoint(real_departments | {normalised(d) for d in SCHEME.departments})
-    assert example_tags.isdisjoint(real_tags | {normalised(v) for vs in SCHEME.tags.values() for v in vs})
-    # No example word is a real tag or department either: "finance" in a value would be enough.
+    assert example_departments.isdisjoint(real_departments)
+    assert example_tags.isdisjoint(real_tags)
+    # No example word is a real value's word either: "finance" in a value would be enough.
     example_words = {w for value in example_departments | example_tags for w in value.split()}
     real_words = {w for value in real_departments | real_tags for w in value.split()}
     assert example_words.isdisjoint(real_words)

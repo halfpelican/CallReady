@@ -4,6 +4,12 @@ CLAUDE.md section 5 constants and the docs/schema-v1.md section 3 vocabularies l
 here and nowhere else. Application code imports the name; it never restates the
 value. Values marked PROVISIONAL are placeholders that a named later step settles;
 change them in this one place when that step runs.
+
+Comments below cite corpus/... files and scripts that are no longer in the working
+tree. They are the record of where each value came from. The capstone's run outputs
+resolve at ee5ba12 (C-11) and its inputs and scripts at 08e8552 (C-16), both in the
+repository root's docs/decisions/. No value measured on those cited corpus files can be
+re-derived from the working tree as it stands.
 """
 
 import string

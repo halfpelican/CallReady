@@ -514,6 +514,16 @@ and accounts, so do that only before the demonstration threads are built (D-40).
 
 ## Building the database (once)
 
+> **CallReady, 2 December 2026 (C-16): this section can no longer be followed from the working
+> tree.** Step 3 ingests the capstone corpus, step 4 runs `scripts/seed_objective02_tags.py`, and
+> both are gone, with the corpus itself; the folder step 3 names was already history under C-11.
+> The section is kept as the record of how the capstone alpha's database was built. Every removed
+> file is in git history (`08e8552` for the corpus and the script, `ee5ba12` for that folder), and
+> C-16, in the repository root's `docs/decisions/`, says how to recover one. A database built for
+> CallReady starts with no tags and no departments, since `documents 0015` seeds the department
+> list only from documents already stored. FR-10 classifies against that empty scheme, proposing
+> Topics for a person to confirm, and an Administrator adds values on the Tags page.
+
 `kmp_alpha_20261113` was built on 13 November 2026, with the user's approval, as
 `corpus/objective-02/runs/2026-11-13-alpha-anthropic/README.md` records step by step:
 

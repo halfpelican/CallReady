@@ -42,10 +42,8 @@ Every protected route here is sent requests from an Employee and an Administrato
 (CLAUDE.md section 8 item 2).
 """
 
-import importlib
 import re
 import socket
-import sys
 import threading
 import uuid
 from datetime import date
@@ -534,8 +532,10 @@ def test_a_wrong_csrf_token_is_403(session_client):
 @pytest.mark.django_db
 def test_a_token_in_a_form_field_is_not_accepted(session_client):
     """The one thing D-124 gives up: the ``csrfmiddlewaretoken`` form field as a second place for
-    the token. Nothing sends it there. The SPA, the measurement scripts and the load test all use
-    the header. The body carries the right token, and it is never looked at."""
+    the token. Nothing sends it there: the SPA uses the header. So did the two measurement scripts
+    that sent writes to the server, the corpus ingestion and the HTTP check (through the ingestion's
+    session), and the load test, all removed by CallReady's C-16. The body carries the right token,
+    and it is never looked at."""
     client, csrf = browser_session(session_client.user)
     token = csrf["HTTP_X_CSRFTOKEN"]
     content = (
@@ -622,25 +622,6 @@ def test_waitress_ceiling_sits_just_above_the_upload_ceiling_and_far_below_its_d
     assert MAX_REQUEST_BODY_BYTES < Adjustments.max_request_body_size  # 1 GB unless told otherwise
 
 
-def scripts_module(monkeypatch, name):
-    """A module from scripts/, imported afresh, as the measurement-script tests import them."""
-    monkeypatch.syspath_prepend(str(REPOSITORY_ROOT / "scripts"))
-    sys.modules.pop(name, None)
-    return importlib.import_module(name)
-
-
-def test_objective_02s_oversized_item_still_reaches_the_view(monkeypatch):
-    """The ingestion generates I02 ``OVERSIZE_EXTRA_BYTES`` past the upload ceiling, after a
-    one-line PDF header, and sends it with a title and the visibility fields. Its body must stay
-    under Waitress's ceiling, so that it is still refused by the view's JSON 413 as in every
-    recorded run. Over it, Waitress would refuse it at the headers while the script was still
-    sending, and on Windows the reset can arrive before the 413 does. 64 KiB is far more than the
-    header and the multipart framing take."""
-    ingestion = scripts_module(monkeypatch, "ingest_objective02")
-
-    assert MAX_UPLOAD_BYTES + ingestion.OVERSIZE_EXTRA_BYTES + 64 * 1024 < MAX_REQUEST_BODY_BYTES
-
-
 def exchange(port, request):
     """Send raw bytes to a local server and read until it closes the connection."""
     with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
@@ -699,21 +680,19 @@ def test_waitress_refuses_a_body_at_the_ceiling_before_reading_it():
 
 
 FLAG = f"--max-request-body-size={MAX_REQUEST_BODY_BYTES}"
-# Where a serve command is written for someone to run. decisions.md is not read: its entries
-# record what was decided when, and D-85's dated note points to D-124. Neither is corpus/: its
-# records say how each past run was served.
-SERVE_COMMAND_DOCUMENTS = ("docs/alpha-deployment.md", "docs/measurement-runbook.md",
-                           "tests/load/README.md")
+# Where a serve command is written for someone to run: the two runbooks under docs/. decisions.md
+# is not read: its entries record what was decided when, and D-85's dated note points to D-124.
+# The load tests' README, which also wrote one, left the working tree with CallReady's C-16.
+SERVE_COMMAND_DOCUMENTS = ("docs/alpha-deployment.md", "docs/measurement-runbook.md")
 # Waitress, by name or by the runbook's $waitress variable, then its --listen= option: a command,
 # not prose that mentions the option.
 SERVE_COMMAND = re.compile(r"waitress\S*\s+--listen=", re.IGNORECASE)
 
 
 def documented_serve_commands():
-    """Every line under docs/, tests/load/ and in README.md that starts Waitress."""
+    """Every line under docs/ and in README.md that starts Waitress."""
     paths = [REPOSITORY_ROOT / "README.md"]
     paths += sorted((REPOSITORY_ROOT / "docs").rglob("*.md"))
-    paths += sorted((REPOSITORY_ROOT / "tests" / "load").rglob("*.md"))
     found = []
     for path in paths:
         if path.name == "decisions.md":
@@ -730,13 +709,3 @@ def test_every_documented_serve_command_sets_waitress_ceiling():
     assert {path for path, _, _ in commands} >= set(SERVE_COMMAND_DOCUMENTS)
     missing = [f"{path}:{number}" for path, number, line in commands if FLAG not in line]
     assert not missing, f"serve commands without {FLAG}: {missing}"
-
-
-def test_the_measurement_scripts_tell_the_server_to_start_with_the_ceiling(monkeypatch):
-    """``server_record.D85_COMMAND`` is the command the scripts print when they refuse a server.
-    It is standard library only, so it holds its own copy of the value, tied here."""
-    server_record = scripts_module(monkeypatch, "server_record")
-
-    assert server_record.D85_MAX_REQUEST_BODY_BYTES == MAX_REQUEST_BODY_BYTES
-    assert FLAG in server_record.D85_COMMAND
-    assert FLAG in server_record.__doc__

@@ -93,7 +93,8 @@ def add_document(title, *, uploader, roles=None, department="", status=DOCUMENT_
 
 
 def tag(document, dimension, name):
-    """Link ``document`` to the tag ``name`` in ``dimension``, as D-74's seed script does."""
+    """Link ``document`` to the tag ``name`` in ``dimension``, as D-74's seed script did (it is in
+    git history since CallReady's C-16)."""
     tag_row, _ = Tag.objects.get_or_create(tag_name=name, dimension=dimension)
     ContentTag.objects.create(
         tag=tag_row,

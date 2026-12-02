@@ -724,7 +724,6 @@ def test_every_caller_in_the_application_passes_a_claim():
         root / "apps" / "meetings" / "summaries.py",
         root / "apps" / "meetings" / "summary_runner.py",
         root / "apps" / "meetings" / "management" / "commands" / "summarise_meetings.py",
-        root / "scripts" / "objective04_run.py",
     ]
     calls = []
     for path in callers:

@@ -2,8 +2,10 @@
 
 Date: 2026-11-30
 Decided by: Benjamin (plan approved 2026-11-29)
-Status: Settled
+Status: Settled; superseded in part by C-16 on 2026-12-02
 Affects: `backend/corpus/`, `backend/docs/`, `backend/README.md`, the root `.gitignore`
+
+**2 December 2026: superseded in part by C-16** (`2026-12-02-C-16-capstone-corpus-removed.md`). This note kept the corpus inputs, `backend/tests/load/` and all of `backend/scripts/`, because tests and scripts read them. C-16 removes the corpus inputs, the load tests, thirteen of the scripts and the management command that only served them, re-points or drops their tests, and takes the four corpus folders out of the root `.gitignore`'s exceptions. The last commit that holds those files is `08e8552`; the outputs this note removed still resolve at `ee5ba12`. The body below is left as written, as the record of what S1-9 decided. Its "What stays, and why" list, its list of citing files and its `.gitignore` section no longer describe the working tree.
 
 ## Decision
 

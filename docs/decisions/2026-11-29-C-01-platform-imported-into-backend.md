@@ -21,3 +21,7 @@ CallReady keeps its existing repository and history. The Organisational Knowledg
 - The platform's decisions keep their `D-nn` numbers in `backend/docs/decisions.md`. CallReady's decisions are `C-nn` notes in this folder.
 - The platform's tests read files by path from `backend/` (its `CLAUDE.md`, `.gitignore`, `.env.example`, `docs/alpha-deployment.md`, `docs/measurement-runbook.md`, `tests/load/`, `scripts/` and the corpus inputs), so those stay where they are.
 - The repository has no licence file yet. The README credit is written in S1-9 with the wording Benjamin agreed with the team.
+
+## Addition, 2026-12-02: C-16
+
+The third consequence above no longer holds in full. C-16 (`2026-12-02-C-16-capstone-corpus-removed.md`) removes `tests/load/`, the corpus inputs, thirteen of the scripts and the management command that only served them, with the tests that read them; git history keeps them at `08e8552`. The platform's tests still read `CLAUDE.md`, `.gitignore`, `.env.example`, both runbooks and nine of the ten files that stay in `scripts/`; the exception is `verify_schema_diagram.py`, which nothing reads and which serves the schema diagrams. The same ticket corrects the README credit: the load-test scripts and the Objective 02 corpus it credited are no longer in the working tree.

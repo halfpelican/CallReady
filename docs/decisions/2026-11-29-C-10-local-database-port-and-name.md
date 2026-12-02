@@ -92,3 +92,9 @@ Found by the S1-9 audit, outside that ticket's text, and not yet assigned to a t
 - **`backend/docs/alpha-deployment.md`, "Before you start", says `docker compose up -d` without a folder.** Run from the alpha worktree's `backend\`, whose `.env` has no `COMPOSE_PROJECT_NAME` or `CALLREADY_DB_PORT`, it would start a second Compose project on the default port instead of using the main checkout's container. It would fail or leave a stray container; it does not touch the other checkout's.
 
 Until the first is fixed, do not copy that address on a machine that has both checkouts.
+
+## Addition, 2026-12-02: C-16
+
+C-16 (`2026-12-02-C-16-capstone-corpus-removed.md`) removes `backend/scripts/seed_objective02_tags.py`, named above, with the capstone corpus and twelve other scripts. Seven of the thirteen called the guard: `ingest_objective02.py`, `conversation_http_check.py`, `seed_objective06_queries.py`, `objective04_run.py`, `objective05_verify.py`, `objective06_verify.py` and `exclusion_dev_check.py`.
+
+What stays: the guard itself (`PROTECTED_REASONS` and `refuse_protected_database` in `backend/scripts/measurement_record.py`), and every caller still in the tree, each with its tests: `measurement_record.py` itself, `citation_harness.py`, `snapshot_measurement_db.py` (snapshot, restore and create), and the `classify_documents`, `summarise_documents` and `summarise_meetings` commands. Two tests went with the HTTP check, the only removed caller that had refusal tests of its own: `test_the_http_check_refuses_kmp_even_unrecorded` and `test_the_http_check_refuses_callready_even_unrecorded`. C-16 lists the kept tests of the guard by name.

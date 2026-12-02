@@ -25,7 +25,9 @@ request carried the header.
 The check here is DRF's own, shown the request with an empty ``POST``, so it goes straight to the
 header and never reads the body. The only thing this gives up is the form field as a second place
 for the token, which nothing uses: the SPA sends the header on every unsafe request
-(``frontend/src/api/client.js``), and so do the measurement scripts and the load test. Everything
+(``frontend/src/api/client.js``), as the two measurement scripts that sent writes (the corpus
+ingestion, and the HTTP check through the ingestion's session) and the load test did until
+CallReady's C-16 removed them. Everything
 else Django checks is unchanged: the CSRF cookie, the token's match against it and the Origin
 header. ``apps/api/tests/test_request_body_bound.py`` tests both: the body is not read, and the
 check still refuses.

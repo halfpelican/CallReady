@@ -36,7 +36,8 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 - [x] S2-4 CR-06: device-token sign-in for the phone (C-02), token list and revoke; `security-reviewer` review
 - [x] S2-5 CR-06: one sync route returning every application with its contacts and numbers, and prep-card state for the live ones, for the signed-in user (C-12)
 - [x] S2-6 CR-13: synthetic server-side demo corpus (job ads, resumes, call notes) and a loader command
-- [ ] S2-7 `requirements-auditor` on CR-01, CR-02 and the server side of CR-06
+- [x] S2-6b CR-13: remove backend/corpus/ and backend/tests/load/ with the scripts and the management command that only serve them and the tests of those (C-16; history keeps them). Tests of a property CallReady still needs are re-pointed at synthetic inputs, or dropped only where another kept test holds the property, and C-16 names, for each dropped test, the kept test that holds its property, by file and test name. The root .gitignore loses its exceptions for the corpus folders. The README's team credit is corrected in the same commit. Decision note C-16 lists what went, every test removed or re-pointed with the reason, the suite's count before and after on this machine, and the last commit that holds it; C-11 gains a dated pointer to it
+- [ ] S2-7 `requirements-auditor` on CR-01, CR-02 and the server side of CR-06, and on S2-6b: nothing the platform's invariants, RBAC, scoping or dual-role tests, or C-10's database guards, rely on was removed
 
 ## Stage 3 — Hosting
 

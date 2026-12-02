@@ -33,14 +33,17 @@ version is read two ways, because they can differ:
 - ``GET {FLM_BASE_URL}/version``, the server's own answer: the process actually serving.
   A server started before an install keeps running the old binary.
 
-``flm_version()`` returns both, for the scripts that record them (the citation harness,
-the Objective 02 ingestion, the snapshot). Those scripts refuse a recorded run on any
-version but REQUIRED_FLM_VERSION, as ``tests/load/run.ps1`` does for k6. This script
-only reports it, and keeps its exit code about the three checks.
+``flm_version()`` returns both, for the scripts that record them (the citation harness
+and the snapshot). Those scripts refuse a recorded run on any version but
+REQUIRED_FLM_VERSION. This script only reports it, and keeps its exit code about the
+three checks.
 
-``tests/load/run.ps1`` reads this script's output. It requires a line starting
-``RESULT: PASS`` and no line starting ``RESULT: FAIL``, and it takes the URL after
-``against`` on the pass line. Change those lines only together with it.
+Its last line, ``RESULT: PASS`` naming the URL after ``against``, or ``RESULT: FAIL``, is
+read by a person following docs/measurement-runbook.md. apps/ai/tests/test_measurement_scripts.py
+pins part of that: on a run whose checks fail, a line starts ``RESULT: FAIL``, none starts
+``RESULT: PASS``, and no other line, the version lines included, starts with ``RESULT``. The
+PASS line's format is not pinned by any test. Until CallReady's C-16, ``tests/load/run.ps1``
+read the same lines.
 """
 
 from __future__ import annotations
@@ -63,11 +66,12 @@ DEFAULT_CHAT_MODEL = "gemma3:4b"
 DEFAULT_EMBED_MODEL = "embed-gemma"
 
 # D-83 decision 1. A different version is a decision and a full re-index first, not an
-# edit to this line. tests/load/run.ps1 holds the same value.
+# edit to this line.
 REQUIRED_FLM_VERSION = "v0.9.39"
 UNKNOWN_VERSION = "unknown"
 FLM_VERSION_TIMEOUT_SECONDS = 30
-# The pattern tests/load/run.ps1 reads `flm version` with, so the two read the same value.
+# How `flm version`'s output is read. Until CallReady's C-16, tests/load/run.ps1 read it
+# with the same pattern.
 VERSION_PATTERN = re.compile(r"\bv(\d+\.\d+\.\d+\S*)")
 
 # embed-gemma (embeddinggemma-300m) returns 768-dimensional vectors: docs/decisions.md D-03.
@@ -244,7 +248,7 @@ def flm_version(base_url: str | None = None, api_key: str | None = None) -> FlmV
 
 
 def print_version(version: FlmVersion) -> None:
-    """The version lines. None of them starts with RESULT, which run.ps1 reads."""
+    """The version lines. None of them starts with RESULT, which marks the verdict line."""
     print(f"  flm version     = {version.cli}  (required {REQUIRED_FLM_VERSION}, D-83)")
     print(f"  server version  = {version.server}  (GET /v1/version)")
     for note in version.notes:

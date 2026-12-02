@@ -9,8 +9,9 @@ Four things are worth asserting about this prompt.
 2. **Transcript text cannot forge a label.** A transcript is uploaded text, so ``[P3]`` inside one
    has its brackets turned round, as D-45 neutralises ``[chunk_id: ...]``, and nothing else changes.
 3. **The worked example can name no real passage and resembles no real meeting.** Its labels start
-   above the most passages a request carries, and its speakers and subject appear in no transcript
-   of the measurement corpora (the lesson apps/ai/prompting.py measured twice).
+   above the most passages a request carries, and its speakers and subject appear nowhere in
+   CallReady's synthetic demo data (the lesson apps/ai/prompting.py measured twice). Until
+   CallReady's C-16 the check read the capstone's measurement transcripts, which git history keeps.
 4. **The rules say what the parser enforces.** A number the prompt states is the constant's.
 
 No provider, no network, no database.
@@ -45,14 +46,15 @@ from apps.ai.summarisation import (
     passage_label,
 )
 from apps.ai.schema import SchemaViolation
+from apps.applications.demo_data import MANIFEST as DEMO_MANIFEST
+from apps.applications.demo_data import default_data_directory
 from apps.core.constants import CHUNK_SIZE, SUMMARY_INPUT_TOKENS
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-CORPUS = REPOSITORY_ROOT / "corpus"
-# Every transcript the summary prompt is measured or demonstrated on: Objective 04's candidates and
-# its development set, Objective 02's five, and the demonstration corpus's.
-TRANSCRIPT_DIRECTORIES = (CORPUS / "objective-04", CORPUS / "objective-02" / "transcripts", CORPUS / "demo")
-ROSTER = CORPUS / "objective-04" / "roster.json"
+# CallReady's synthetic demo data (CR-13), the folder the demo loader reads: every job ad and the
+# resume, the set's manifest, whose call logs become the call notes summarised as meetings (C-05),
+# and the prep cards. The capstone's transcripts and roster left the working tree with C-16.
+DEMO_DATA = default_data_directory()
+DEMO_TEXT_FILES = ("job-ads/*.txt", "resume/*.txt", DEMO_MANIFEST, "prep-cards/*.json")
 
 # A header as the prompt writes one: a line holding a label in square brackets and nothing else.
 HEADER_LINE = re.compile(r"(?m)^\[P(\d+)\]$")
@@ -366,54 +368,60 @@ def test_the_example_is_declared_to_be_an_example():
 # --- The worked example: it resembles no real meeting ---------------------------------------------
 
 
-def corpus_transcripts() -> dict[str, str]:
+def demo_texts() -> dict[str, str]:
+    """Each demo file's text, by its path under demo-data/."""
     return {
-        str(path.relative_to(CORPUS)): path.read_text(encoding="utf-8")
-        for directory in TRANSCRIPT_DIRECTORIES
-        for path in sorted(directory.rglob("*.txt"))
+        path.relative_to(DEMO_DATA).as_posix(): path.read_text(encoding="utf-8")
+        for pattern in DEMO_TEXT_FILES
+        for path in sorted(DEMO_DATA.glob(pattern))
     }
+
+
+def demo_contact_words() -> set[str]:
+    """Every word of each contact's name and each call's ``whoCalled`` in the demo set, lower case:
+    the people a demonstration's call notes and contacts name."""
+    applications = json.loads((DEMO_DATA / DEMO_MANIFEST).read_text(encoding="utf-8"))["applications"]
+    names = [contact["name"] for application in applications for contact in application.get("contacts", [])]
+    names += [call["whoCalled"] for application in applications for call in application.get("callLogs", [])
+              if call.get("whoCalled")]
+    return {word.lower() for name in names for word in re.findall(r"\w+", name)}
 
 
 def example_speakers() -> set[str]:
     return set(re.findall(r"(?m)^(\w+):", "\n".join(EXAMPLE_PASSAGES)))
 
 
-def test_the_corpus_transcripts_are_really_read():
-    """The next tests assert an absence, which a wrong path satisfies. Ten Objective 04
-    candidates, its two development transcripts, Objective 02's five and the demonstration one."""
-    transcripts = corpus_transcripts()
+def test_the_demo_texts_are_really_read():
+    """The next tests assert an absence, which a wrong path satisfies. Every job ad, the resume, the
+    demo set and its prep cards: nine files when C-16 was written, none of them empty."""
+    texts = demo_texts()
 
-    assert len(transcripts) >= 18
-    assert all(len(text.split()) > 200 for text in transcripts.values())
-    assert sum(name.startswith("objective-04") for name in transcripts) >= 12
-    assert any(name.startswith("demo") for name in transcripts)
+    assert len(texts) >= 9
+    assert all(text.strip() for text in texts.values())
+    assert {name.split("/")[0] for name in texts} >= {"job-ads", "resume", DEMO_MANIFEST, "prep-cards"}
 
 
-def test_the_examples_speakers_are_in_no_corpus_transcript_and_not_on_the_roster():
+def test_the_examples_speakers_are_in_no_demo_text_and_name_no_demo_contact():
     """A small model reaches into an example that resembles its input (apps/ai/prompting.py). A
-    speaker the example shares with a real transcript is how its owner would end up on a real
-    action item; one shared with the roster would then be matched to a real user."""
+    speaker the example shares with a demo text is how its owner would end up on a real action item,
+    and one shared with a contact's name would be read as that contact."""
     speakers = example_speakers()
     assert speakers == {"Wren", "Bastian", "Odile"}
 
-    for name, text in corpus_transcripts().items():
+    for name, text in demo_texts().items():
         for speaker in speakers:
             assert not re.search(rf"\b{speaker}\b", text, re.IGNORECASE), f"{speaker!r} is in {name}"
 
-    roster_words = {
-        word.lower()
-        for user in json.loads(ROSTER.read_text(encoding="utf-8"))["users"]
-        for word in user["name"].split()
-    }
-    assert roster_words  # the roster really does hold names
-    assert {speaker.lower() for speaker in speakers}.isdisjoint(roster_words)
+    contact_words = demo_contact_words()
+    assert contact_words  # the demo set really does name its contacts
+    assert {speaker.lower() for speaker in speakers}.isdisjoint(contact_words)
 
 
 @pytest.mark.parametrize("phrase", ["cider press", "cider", "plum", "netting", "orchard", "co-operative", "frost"])
-def test_the_examples_subject_matter_is_in_no_corpus_transcript(phrase):
+def test_the_examples_subject_matter_is_in_no_demo_text(phrase):
     assert phrase in f"{EXAMPLE_TITLE} {' '.join(EXAMPLE_PASSAGES)}".lower()  # it is the example's own word
 
-    for name, text in corpus_transcripts().items():
+    for name, text in demo_texts().items():
         assert not re.search(rf"\b{re.escape(phrase)}s?\b", text, re.IGNORECASE), f"{phrase!r} is in {name}"
 
 

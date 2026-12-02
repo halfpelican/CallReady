@@ -213,8 +213,9 @@ written down: NFR-19's fault-injection test asserts the provider was called exac
 times before the 503, and a measuring instrument must not be able to move the number it is
 measuring.
 
-**Nothing under `apps/` passes it.** The only callers in the repository are
-`scripts/citation_harness.py` and the copies of it kept with three runs under `corpus/`. The
+**Nothing under `apps/` passes it.** The only caller in the repository is
+`scripts/citation_harness.py`. Copies of it were kept with three runs under `corpus/`; they are
+in git history since CallReady's C-11. The
 harness needs per-attempt records to report schema conformance **per response**, with the
 first-attempt rate separately, the way `docs/flm-baseline.md` does. Without the observer the
 harness would have to run its own retry loop, and a second retry loop beside the shipped one is
@@ -659,8 +660,10 @@ had deferred them. A document too long for one request is summarised in sections
    listed values only and proposes no new Topic — a demonstrated invention would be copied onto
    every document. The only values it shares with a real prompt are the four fixed types.
    `apps/ai/tests/test_classification_prompt.py` asserts the example's values appear in no real
-   scheme (the corpus manifest) and in no real user turn. Since D-139 the example's reply also
-   holds a summary and three key points about its lighthouse text: one sentence, well under the
+   scheme (the test's own scheme, and the employers and role types of `demo-data/demo-set.json`;
+   until CallReady's C-16, the capstone corpus manifest) and in no real user turn. Since D-139 the
+   example's reply also holds a summary and three key points about its lighthouse text: one
+   sentence, well under the
    limits, and fewer key points than the cap, because a demonstrated count is copied too. Every
    word of them is a word of the example's text, but for three the test lists. The summary sets
    the text's statements side by side, as the text does, and gives no cause: until 21 November
@@ -864,9 +867,10 @@ draw, as every other request of the four draws did. Not measured on either provi
   anthropic only (the user's choice, D-139). Whether the final request's longer prompt fits
   `CLASSIFICATION_TIMEOUT_SECONDS` on the NPU is not known.
 
-`scripts/classification_dev_sweep.py` measures nothing of a long document. Its development
-documents are each within one request, at most 344 words, so it sends no section request, and it
-records each document's result rather than each request's attempts.
+`scripts/classification_dev_sweep.py` measured nothing of a long document. Its development
+documents were each within one request, at most 344 words, so it sent no section request, and it
+recorded each document's result rather than each request's attempts. The script and its
+documents are in git history since CallReady's C-16.
 
 ---
 

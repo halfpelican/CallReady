@@ -16,7 +16,9 @@ Usage, in PowerShell, with FLM running in another window
     .venv\\Scripts\\python.exe scripts\\citation_harness.py --with-history --unrecorded
 
 A MEASURED run (Stage 5 item 6, D-84) names the snapshot it starts from and keeps its
-record in a file; docs/measurement-runbook.md gives the exact commands::
+record in a file. docs/measurement-runbook.md records the capstone's measured runs. The
+thirty-question set they used, ``corpus/objective-02/questions.json``, is in git history
+only since CallReady's C-16, at ``08e8552``; its measured run was::
 
     .venv\\Scripts\\python.exe scripts\\citation_harness.py ^
         --questions corpus\\objective-02\\questions.json ^
@@ -26,8 +28,9 @@ record in a file; docs/measurement-runbook.md gives the exact commands::
 retrieval is held constant, so only the generation prompt changes. See the comment on
 CANNED_PRIOR_QUESTIONS for why, and why that is not FR-13 end to end.
 
-``--threads`` (Stage 5 item 6, D-86) IS FR-13 end to end, on the frozen two-turn threads
-of ``corpus/objective-02/threads.json``::
+``--threads`` (Stage 5 item 6, D-86) IS FR-13 end to end, on a thread set of two-turn
+threads. The capstone's frozen set, ``corpus/objective-02/threads.json``, is in git history
+only since CallReady's C-16, at ``08e8552``; its measured run was::
 
     .venv\\Scripts\\python.exe scripts\\citation_harness.py ^
         --threads corpus\\objective-02\\threads.json ^
@@ -43,8 +46,8 @@ lists, per follow-up and per way. The thread file's SHA-256 is recorded.
 
 Both modes run IN-PROCESS: the pipeline's functions are called here, and no HTTP server is
 involved. The record says so (D-85 decision 4 asks for the server beside every result;
-for this script, "none, in-process" is the true answer). scripts/conversation_http_check.py
-is the run that goes through the server.
+for this script, "none, in-process" is the true answer). No script in the working tree runs
+FR-13 through the server: scripts/conversation_http_check.py did, until CallReady's C-16.
 
 This script READS the database and never writes to it. It ingests nothing.
 
@@ -138,7 +141,6 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 import check_flm  # noqa: E402  scripts/check_flm.py, the D-83 gate
 import measurement_record  # noqa: E402  scripts/measurement_record.py
 import question_set  # noqa: E402  scripts/question_set.py
-import server_record  # noqa: E402  scripts/server_record.py, D-85's server record
 import thread_set  # noqa: E402  scripts/thread_set.py, D-86's threads and scoring rule
 
 import django  # noqa: E402
@@ -805,10 +807,10 @@ def report(results: list[QuestionResult], sources: SourceIndex | None = None) ->
     ordinary = [r for r in results if r.kind == "ordinary"]
     scoped = [r for r in results if r.kind == "scoped"]
     no_answer = [r for r in results if r.kind == "no-answer"]
-    # A scoped question asked by a role that can see its source expects an answer (the
-    # thirty-question set asks each scoped question as both roles). The placeholder set's
-    # scoped questions are all asked by the role that cannot, so for it the first list is
-    # empty and every number below means what it always meant.
+    # A scoped question asked by a role that can see its source expects an answer (a question
+    # with role "both", the capstone thirty-question set's shape, is asked by each role). The
+    # placeholder set's scoped questions are all asked by the role that cannot, so for it the
+    # first list is empty and every number below means what it always meant.
     scoped_answerable = [r for r in scoped if r.expects_answer]
     scoped_unanswerable = [r for r in scoped if not r.expects_answer]
 
@@ -1410,7 +1412,7 @@ def main() -> int:
         if recorded:
             return refuse([f"the run cannot be recorded: {exc}"])
         record = {"commit_sha": None, "error": str(exc), "flm_version": version.as_record()}
-    record.update({"recorded": recorded, "server": server_record.in_process("scripts/citation_harness.py")})
+    record.update({"recorded": recorded, "server": measurement_record.in_process("scripts/citation_harness.py")})
     if arguments.threads:
         record.update({
             "thread_set": str(set_path),

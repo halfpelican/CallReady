@@ -206,8 +206,9 @@ def test_a_backfilled_restricted_value_stays_out_of_an_employees_options_when_it
 
 def propose(document, name):
     """The machine proposes ``name`` for ``document`` while no Topic has it, as a classification run
-    before the seed script does: outside the scheme, a Topic goes to ``proposed_tags`` at any
-    confidence (D-129), here below the threshold."""
+    before the value is seeded does: outside the scheme, a Topic goes to ``proposed_tags`` at any
+    confidence (D-129), here below the threshold. (D-74's seed script was such a seed, until
+    CallReady's C-16 removed it.)"""
     apply_classification(
         document, classification(tags=[(TOPIC_DIMENSION, name, BELOW_THRESHOLD)]),
         scheme=tag_scheme(document),

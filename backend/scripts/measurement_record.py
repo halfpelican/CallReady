@@ -1,8 +1,10 @@
 """What a measurement run records, and the gates on it (D-83, D-84). Standard library only.
 
-Used by scripts/citation_harness.py, scripts/ingest_objective02.py and
-scripts/snapshot_measurement_db.py, so that the three record the same fields and refuse
-on the same rules:
+Used by scripts/citation_harness.py and scripts/snapshot_measurement_db.py, so that the
+two record the same fields and refuse on the same rules, and by the classify_documents,
+summarise_documents and summarise_meetings commands for the commit record and the guard on
+the database name. (Until CallReady's C-16, scripts/ingest_objective02.py and the other
+corpus scripts used it too.) What it records and refuses:
 
 - the commit SHA (``git rev-parse HEAD``), and whether tracked files have uncommitted
   changes, since a SHA names a commit and not a working tree;
@@ -74,8 +76,8 @@ def git_commit_sha(repository: Path = REPOSITORY_ROOT) -> str:
 def git_tracked_changes(repository: Path = REPOSITORY_ROOT) -> list[str]:
     """Tracked files with uncommitted changes. Untracked files are not counted.
 
-    The same rule as tests/load/run.ps1: a run writes untracked results files of its own,
-    and those must not make the next run look uncommitted.
+    A run writes untracked results files of its own, and those must not make the next run
+    look uncommitted. (tests/load/run.ps1 applied the same rule until CallReady's C-16.)
     """
     try:
         completed = subprocess.run(
@@ -203,6 +205,19 @@ def run_record(*, dump_sha256: str | None, database: str | None, flm: dict | Non
         "dump_sha256": normalise_sha256(dump_sha256) if dump_sha256 else None,
         "database": database,
         "flm_version": flm,
+    }
+
+
+# Moved here unchanged from scripts/server_record.py, which left the working tree with
+# CallReady's C-16. The harness records it as the server a run went through (D-85).
+def in_process(script: str) -> dict:
+    """The record for a run that went through no server: the harness calls the pipeline itself."""
+    return {
+        "via": "in-process",
+        "server": None,
+        "version": None,
+        "threads": None,
+        "note": f"{script} calls the pipeline's functions in its own process; no HTTP server is involved",
     }
 
 

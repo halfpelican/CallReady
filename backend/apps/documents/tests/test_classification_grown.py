@@ -121,8 +121,8 @@ def test_confirm_proposed_tag_grows_only_a_topic_it_creates_or_reactivates(
     existing = existing_topic(kind, restricted)
     # A hand-written scheme with no Topics, so the suggestion is proposed whatever exists (D-129: a
     # Topic outside the scheme is proposed at any confidence; below it here). For the vocabulary
-    # kinds that is a proposal made before the Topic existed, as when the seed script runs after a
-    # document was classified.
+    # kinds that is a proposal made before the Topic existed, as when a value is seeded after a
+    # document was classified (D-74's seed script did that, until CallReady's C-16 removed it).
     apply_classification(
         document, classification(tags=[(TOPIC_DIMENSION, NAME, BELOW_THRESHOLD)]), scheme=scheme()
     )

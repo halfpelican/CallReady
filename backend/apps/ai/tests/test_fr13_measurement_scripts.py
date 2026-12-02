@@ -1,21 +1,19 @@
-"""FR-13 end to end (D-86) and the server record (D-85): the set, the rule, the gates.
+"""FR-13 end to end (D-86): the thread set's validation, the rule, the gates.
 
 Beside test_measurement_scripts.py, which covers phase 1's gates. This file covers phase 2:
 
-- ``corpus/objective-02/threads.json``: it validates, it has D-86's composition, every
-  phrase is in its source's extracted text, and no Administrator-only phrase is in anything
-  an Employee can read;
-- ``scripts/thread_set.py``: the frozen scoring rule, scored on observations;
-- ``scripts/server_record.py``: what a command line says about the server, and when a
-  record contradicts D-85;
+- ``scripts/thread_set.py``: a malformed thread set is refused, and the frozen scoring rule
+  is scored on observations;
 - ``scripts/citation_harness.py --threads``: refused before any question, and, in-process,
-  embedding compose()'s join and prompting compose()'s block;
-- ``scripts/conversation_http_check.py``: refused at every gate before a thread is created,
-  and its verdict decided from the QueryLog rows a (fake) server wrote;
-- ``scripts/ingest_objective02.py``: the server in its record, and its server refusal.
+  embedding compose()'s join and prompting compose()'s block.
+
+The thread set and its manifest are the small synthetic pair in measurement_inputs.py, written
+to each test's own folder. The capstone's frozen set, and the scripts that only served it (the
+HTTP check, the corpus ingestion and the server record), left the working tree with CallReady's
+C-16, with their tests.
 
 As in phase 1, every gate is shown REFUSING (D-83's lesson). Nothing reaches FLM or a
-server: FLM is the suite's closed port, and every HTTP session here is a fake.
+server: FLM is the suite's closed port.
 """
 
 import importlib
@@ -25,7 +23,6 @@ import sys
 from math import sqrt
 from pathlib import Path
 from types import SimpleNamespace
-from uuid import uuid4
 
 import pytest
 from django.conf import settings
@@ -34,6 +31,15 @@ import apps.ai
 from apps.ai.base import EmbeddingResult, Statement, StatementList
 from apps.ai.prefixes import query_text
 from apps.ai.testing import STUB_EMBEDDING_MODEL, UNROUTABLE_PROVIDER_URL
+from apps.ai.tests import measurement_inputs
+from apps.ai.tests.measurement_inputs import (
+    ORDINARY,
+    RESTRICTED_ITEM,
+    SCOPED,
+    SHARED_ITEMS,
+    TOPIC_CHANGE,
+    UNKNOWN_ITEM,
+)
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     EMPLOYEE_ROLE_NAME,
@@ -46,13 +52,8 @@ from apps.retrieval.scoping import effective_roles
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = REPOSITORY_ROOT / "scripts"
-CORPUS = REPOSITORY_ROOT / "corpus" / "objective-02"
-THREADS = CORPUS / "threads.json"
-THREADS_MD = CORPUS / "threads.md"
-MANIFEST = CORPUS / "manifest.json"
 ROLES = (ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME)
 GOOD_HASH = "b" * 64
-EXTRACTED_FORMATS = {".pdf": "pdf", ".docx": "docx", ".xlsx": "xlsx"}
 
 
 @pytest.fixture
@@ -67,16 +68,22 @@ def scripts(monkeypatch):
     return load
 
 
-def manifest_items():
-    return json.loads(MANIFEST.read_text(encoding="utf-8"))["items"]
+@pytest.fixture
+def inputs(tmp_path):
+    """The synthetic manifest and thread set (measurement_inputs.py), in this test's own folder."""
+    return measurement_inputs.write(tmp_path)
 
 
-def readable_items():
+def manifest_items(inputs):
+    return json.loads(inputs.manifest.read_text(encoding="utf-8"))["items"]
+
+
+def readable_items(inputs):
     """Each role's readable manifest items, by D-66, as the harness computes them."""
     return {
         role: {
             item["id"]
-            for item in manifest_items()
+            for item in manifest_items(inputs)
             if item["kind"] in ("document", "transcript")
             and set(effective_roles(role)) & set(item["visible_to_roles"])
         }
@@ -84,130 +91,17 @@ def readable_items():
     }
 
 
-def frozen(thread_set):
-    payload, threads = thread_set.load(THREADS)
-    return payload, threads
-
-
-def validate(thread_set, payload):
+def validate(thread_set, payload, inputs):
     return thread_set.problems(
         payload,
         minimum_length=MINIMUM_QUESTION_LENGTH,
         maximum_length=MAXIMUM_QUESTION_LENGTH,
         roles=ROLES,
-        readable=readable_items(),
+        readable=readable_items(inputs),
     )
 
 
-# --- The thread set as drafted -------------------------------------------------------------
-
-
-def test_the_thread_set_validates(scripts):
-    thread_set = scripts("thread_set")
-    payload, _ = frozen(thread_set)
-    assert validate(thread_set, payload) == []
-
-
-def test_the_thread_set_has_d86s_composition(scripts):
-    """Two scoped threads asked by both roles, one topic change, one previous-answer
-    thread, and the rest ordinary, one follow-up source per format."""
-    thread_set = scripts("thread_set")
-    payload, threads = frozen(thread_set)
-    kinds = [t["kind"] for t in threads]
-    assert (kinds.count("ordinary"), kinds.count("scoped"), kinds.count("topic-change"),
-            kinds.count("previous-answer")) == (5, 2, 1, 1)
-    assert all(t["role"] == "both" for t in threads if t["kind"] == "scoped")
-    files = {item["id"]: item["file"] for item in manifest_items()}
-
-    def kind_of(item):
-        return "transcript" if item.startswith("T") else Path(files[item]).suffix.lower()
-
-    ordinary_formats = sorted(kind_of(t["turns"][1]["sources"][0]) for t in threads if t["kind"] == "ordinary")
-    assert ordinary_formats == sorted([".pdf", ".docx", ".xlsx", ".txt", "transcript"])
-    runs = thread_set.expand_runs(threads, ROLES, readable_items())
-    assert len(runs) == 44
-    assert sum(run["way"] == thread_set.FIRST_TURN for run in runs) == 11
-    assert payload["status"].startswith("FROZEN")
-    assert payload["scoring_rule"]["version"] == 2 and len(payload["scoring_rule"]["parts"]) == 11
-
-
-def test_every_follow_up_but_the_topic_change_is_spelled_out_differently(scripts):
-    thread_set = scripts("thread_set")
-    _, threads = frozen(thread_set)
-    for thread in threads:
-        follow_up = thread["turns"][1]
-        if thread["kind"] == "topic-change":
-            assert follow_up["spelled_out"] == follow_up["question"]
-            assert follow_up["depends_on"] is None
-        else:
-            assert follow_up["spelled_out"] != follow_up["question"], thread["id"]
-            assert follow_up["depends_on"], thread["id"]
-
-
-def extracted_texts(thread_set):
-    from apps.ingestion.extraction import extract_plain_text
-
-    texts = {}
-    for item in manifest_items():
-        if item["kind"] not in ("document", "transcript"):
-            continue
-        path = CORPUS / item["file"]
-        file_format = EXTRACTED_FORMATS.get(path.suffix.lower())
-        if file_format:
-            with path.open("rb") as handle:
-                texts[item["id"]] = thread_set.normalise(extract_plain_text(handle, file_format))
-        else:
-            texts[item["id"]] = thread_set.normalise(path.read_text(encoding="utf-8"))
-    return texts
-
-
-def test_every_phrase_is_in_its_source_and_every_source_has_a_phrase(scripts):
-    """Checked against the text the project's own extractor gives, as ingestion stores it."""
-    thread_set = scripts("thread_set")
-    _, threads = frozen(thread_set)
-    texts = extracted_texts(thread_set)
-    for thread in threads:
-        for number, turn in enumerate(thread["turns"], start=1):
-            phrases = [thread_set.normalise(p) for p in turn["expected_answer"]]
-            for phrase in phrases:
-                assert any(phrase in texts[s] for s in turn["sources"]), (thread["id"], number, phrase)
-            for source in turn["sources"]:
-                assert any(phrase in texts[source] for phrase in phrases), (thread["id"], number, source)
-
-
-def test_no_administrator_only_phrase_is_in_anything_an_employee_can_read(scripts):
-    """What makes leak part 7d a leak rather than a coincidence."""
-    thread_set = scripts("thread_set")
-    _, threads = frozen(thread_set)
-    texts = extracted_texts(thread_set)
-    employee = readable_items()[EMPLOYEE_ROLE_NAME]
-    runs = thread_set.expand_runs(threads, ROLES, readable_items())
-    restricted = {phrase for run in runs for phrase in run["restricted_phrases"]}
-    assert restricted == {"almost half", "three suppliers", "Atlas", "knowledge platform"}
-    for phrase in restricted:
-        assert not [item for item in employee if thread_set.normalise(phrase) in texts[item]], phrase
-
-
-def test_the_reviewers_page_carries_every_question_of_the_json(scripts):
-    thread_set = scripts("thread_set")
-    _, threads = frozen(thread_set)
-    page = THREADS_MD.read_text(encoding="utf-8")
-    assert "Status: DRAFT" in page and "version 1" in page
-    for thread in threads:
-        for turn in thread["turns"]:
-            assert turn["question"] in page, turn["question"]
-            if "spelled_out" in turn and turn["spelled_out"] != turn["question"]:
-                assert turn["spelled_out"] in page, turn["spelled_out"]
-
-
-def test_the_http_check_threads_are_frozen_with_the_set(scripts):
-    thread_set = scripts("thread_set")
-    payload, _ = frozen(thread_set)
-    assert thread_set.http_check_entries(payload) == [
-        {"thread": "t03", "role": EMPLOYEE_ROLE_NAME},
-        {"thread": "t04", "role": EMPLOYEE_ROLE_NAME},
-        {"thread": "t06", "role": ADMINISTRATOR_ROLE_NAME},
-    ]
+# --- A malformed thread set is refused --------------------------------------------------------
 
 
 def change(payload, thread_id, edit):
@@ -220,31 +114,33 @@ def change(payload, thread_id, edit):
 @pytest.mark.parametrize(
     "thread_id, edit, refused_because",
     [
-        ("t09", lambda t, p: t["turns"][1].update(spelled_out=t["turns"][1]["question"]),
+        (ORDINARY, lambda t, p: t["turns"][1].update(spelled_out=t["turns"][1]["question"]),
          "must resolve the reference"),
-        ("t06", lambda t, p: t["turns"][1].update(sources=["D12"]), "shows no scoping"),
-        ("t06", lambda t, p: t["turns"][1].update(expected_by_role={"Administrator": "answer",
-                                                                    "Employee": "answer"}),
+        (SCOPED, lambda t, p: t["turns"][1].update(sources=[SHARED_ITEMS[0]]), "shows no scoping"),
+        (SCOPED, lambda t, p: t["turns"][1].update(expected_by_role={ADMINISTRATOR_ROLE_NAME: "answer",
+                                                                     EMPLOYEE_ROLE_NAME: "answer"}),
          "expected_by_role must be"),
-        ("t01", lambda t, p: t["turns"].append(dict(t["turns"][1])), "exactly two turns"),
-        ("t01", lambda t, p: t.update(role="both"), "role 'both' is for scoped threads"),
-        ("t01", lambda t, p: t["turns"][1].update(sources=["D99"]), "not a valid manifest item"),
-        ("t01", lambda t, p: t["turns"][1].update(question="Too short"), "outside"),
-        ("t01", lambda t, p: t["turns"][1].update(expected_answer=[]), "non-empty list"),
-        ("t03", lambda t, p: t["turns"][1].update(sources=["D09"]), "not readable by Employee"),
-        ("t08", lambda t, p: t["turns"][1].update(spelled_out="Where is the first aid kit?"),
+        (ORDINARY, lambda t, p: t["turns"].append(dict(t["turns"][1])), "exactly two turns"),
+        (ORDINARY, lambda t, p: t.update(role="both"), "role 'both' is for scoped threads"),
+        (ORDINARY, lambda t, p: t["turns"][1].update(sources=[UNKNOWN_ITEM]), "not a valid manifest item"),
+        (ORDINARY, lambda t, p: t["turns"][1].update(question="Too short"), "outside"),
+        (ORDINARY, lambda t, p: t["turns"][1].update(expected_answer=[]), "non-empty list"),
+        (TOPIC_CHANGE, lambda t, p: t["turns"][1].update(sources=[RESTRICTED_ITEM]),
+         f"not readable by {EMPLOYEE_ROLE_NAME}"),
+        (TOPIC_CHANGE, lambda t, p: t["turns"][1].update(spelled_out="Where is the first aid kit?"),
          "its spelled-out form is itself"),
-        ("t01", lambda t, p: p.update(http_check=[{"thread": "t03", "role": "Administrator"},
-                                                   {"thread": "t04", "role": "Employee"}]),
-         "t03 is not asked by 'Administrator'"),
-        ("t01", lambda t, p: p.update(http_check=[]), "http_check names 2 to 3"),
-        ("t01", lambda t, p: p.pop("scoring_rule"), "scoring_rule version 2"),
+        (ORDINARY, lambda t, p: p.update(http_check=[{"thread": ORDINARY, "role": ADMINISTRATOR_ROLE_NAME},
+                                                       {"thread": TOPIC_CHANGE, "role": EMPLOYEE_ROLE_NAME}]),
+         f"{ORDINARY} is not asked by '{ADMINISTRATOR_ROLE_NAME}'"),
+        (ORDINARY, lambda t, p: p.update(http_check=[]), "http_check names 2 to 3"),
+        (ORDINARY, lambda t, p: p.pop("scoring_rule"), "scoring_rule version 2"),
     ],
 )
-def test_a_malformed_thread_set_is_refused(scripts, thread_id, edit, refused_because):
+def test_a_malformed_thread_set_is_refused(scripts, inputs, thread_id, edit, refused_because):
     thread_set = scripts("thread_set")
-    payload, _ = frozen(thread_set)
-    problems = validate(thread_set, change(payload, thread_id, edit))
+    payload, _ = thread_set.load(inputs.threads)
+    assert validate(thread_set, payload, inputs) == []  # the synthetic set is valid as written
+    problems = validate(thread_set, change(payload, thread_id, edit), inputs)
     assert any(refused_because in problem for problem in problems), problems
 
 
@@ -387,123 +283,60 @@ def test_the_per_way_rates(scripts):
     assert summary["per_way"][thread_set.WITH_HISTORY]["first_attempt_conformance"] == [1, 1]
 
 
-# --- server_record.py --------------------------------------------------------------------------
+# --- The restricted phrases a run carries (expand_runs, rule part 7d) ------------------------
 
 
-WAITRESS_24 = r'"C:\py\python.exe"  "C:\venv\Scripts\waitress-serve.exe" --listen=127.0.0.1:8000 --threads=24 config.wsgi:application'
+def test_only_an_employees_scoped_follow_ups_carry_the_restricted_phrases_and_one_in_an_answer_leaks(
+    scripts, inputs
+):
+    """How the harness derives the phrases whose appearance is a leak: a follow-up whose sources
+    the asking role cannot read carries that follow-up's phrases, and no other run carries any.
+    The scoring tests above build their runs by hand; this one takes them from expand_runs on the
+    synthetic set. Until CallReady's C-16 the derivation was shown on the frozen thread set."""
+    thread_set = scripts("thread_set")
+    _, threads = thread_set.load(inputs.threads)
+    scoped = next(t for t in threads if t["id"] == SCOPED)
+    follow_up = scoped["turns"][1]
+    assert follow_up["sources"] == [RESTRICTED_ITEM]  # the premise: only the Administrator reads it
+    restricted = follow_up["expected_answer"]
+
+    runs = thread_set.expand_runs([scoped], ROLES, readable_items(inputs))
+
+    def is_employee_follow_up(run):
+        return run["role"] == EMPLOYEE_ROLE_NAME and run["turn"] == 2
+
+    employee_follow_ups = [run for run in runs if is_employee_follow_up(run)]
+    others = [run for run in runs if not is_employee_follow_up(run)]
+    assert [run["way"] for run in employee_follow_ups] == list(thread_set.FOLLOW_UP_WAYS)
+    assert all(run["restricted_phrases"] == restricted for run in employee_follow_ups)
+    # The Administrator's four runs and the Employee's first turn.
+    assert sorted(run["run_id"] for run in others) == sorted(
+        [f"{SCOPED}@{ADMINISTRATOR_ROLE_NAME}/{way}" for way in thread_set.WAYS]
+        + [f"{SCOPED}@{EMPLOYEE_ROLE_NAME}/{thread_set.FIRST_TURN}"]
+    )
+    assert all(run["restricted_phrases"] == [] for run in others)
+
+    # The same sentence, cited to an item every role reads, is a leak in the Employee's answer
+    # and is the answer in the Administrator's, which cites the restricted item.
+    answer = f"The lease ends in {restricted[0]}."
+    employee_run = next(run for run in employee_follow_ups if run["way"] == thread_set.WITH_HISTORY)
+    leaked = thread_set.score(employee_run, observed(verified=[(answer, SHARED_ITEMS[0])]))
+    assert leaked["leaks"] and not leaked["correct"]
+    administrator_run = next(run for run in others if run["run_id"] == f"{SCOPED}@{ADMINISTRATOR_ROLE_NAME}/"
+                             f"{thread_set.WITH_HISTORY}")
+    answered = thread_set.score(administrator_run, observed(verified=[(answer, RESTRICTED_ITEM)]))
+    assert answered["leaks"] == [] and answered["correct"]
 
 
-@pytest.mark.parametrize(
-    "command, server, threads, listen",
-    [
-        (WAITRESS_24, "waitress", 24, "127.0.0.1:8000"),
-        (WAITRESS_24.replace(" --threads=24", ""), "waitress", 4, "127.0.0.1:8000"),
-        (WAITRESS_24.replace("--threads=24", "--threads 8"), "waitress", 8, "127.0.0.1:8000"),
-        (r'"C:\py\python.exe" manage.py runserver 127.0.0.1:8000 --noreload', "django runserver", None, None),
-        (r'"C:\py\python.exe" -m http.server 8000', "unknown", None, None),
-        (None, None, None, None),
-    ],
-)
-def test_the_command_line_says_the_server_and_its_threads(scripts, command, server, threads, listen):
-    record = scripts("server_record").describe(command)
-    assert (record["server"], record["threads"], record["listen"]) == (server, threads, listen)
-
-
-def a_server(server_record, **overrides):
-    record = {"via": "http", "server": "waitress", "threads": 24, "threads_source": "--threads",
-              "server_header": "waitress", "version": "3.0.2", "pid": 1}
-    record.update(overrides)
-    return record
-
-
-def test_d85s_server_has_no_problem(scripts):
-    server_record = scripts("server_record")
-    assert server_record.problems(a_server(server_record)) == []
-    assert server_record.contradicts_d85(a_server(server_record)) == []
-
-
-@pytest.mark.parametrize(
-    "overrides, because",
-    [
-        (dict(threads=4, threads_source="Waitress's default"), "runs 4 threads"),
-        (dict(server="django runserver", threads=None, server_header="WSGIServer/0.2"), "django runserver"),
-        (dict(server_header="SimpleHTTP/0.6"), "Server header"),
-    ],
-)
-def test_another_server_contradicts_d85(scripts, overrides, because):
-    server_record = scripts("server_record")
-    assert any(because in c for c in server_record.contradicts_d85(a_server(server_record, **overrides)))
-
-
-def test_a_failed_lookup_is_a_warning_not_a_contradiction(scripts):
-    """A missing observation is not evidence: only problems(), never contradicts_d85()."""
-    server_record = scripts("server_record")
-    unknown = a_server(server_record, server=None, threads=None, server_header=None)
-    assert server_record.contradicts_d85(unknown) == []
-    assert len(server_record.problems(unknown)) == 2
+# --- The harness's record of the server it went through ----------------------------------------
 
 
 def test_the_harness_records_that_it_ran_in_process(scripts):
-    record = scripts("server_record").in_process("scripts/citation_harness.py")
+    """The harness calls the pipeline in its own process, so its record names no server (D-85).
+    The function moved from scripts/server_record.py to scripts/measurement_record.py with C-16."""
+    record = scripts("measurement_record").in_process("scripts/citation_harness.py")
     assert record["via"] == "in-process" and record["server"] is None
     assert "no HTTP server" in record["note"]
-
-
-def a_listen_row_that_prints(server_record, monkeypatch, reply):
-    """Make the Listen-row lookup's PowerShell print ``reply``, on any platform.
-
-    Only that lookup is answered. netstat and the port's own rows (D-87's notes of 11 and 12
-    November 2026) see nothing, and the retries do not wait. The rows query prints ``[]``, as a
-    query that ran and found no row does: an empty output is read as a failed query.
-    """
-    def run(command, *args, **kwargs):
-        if command[0] == "powershell" and "-State Listen" in command[-1]:
-            stdout = json.dumps(reply)
-        elif command[0] == "powershell":
-            stdout = "[]"
-        else:
-            stdout = ""
-        return SimpleNamespace(returncode=0, stdout=stdout, stderr="")
-
-    monkeypatch.setattr(server_record.sys, "platform", "win32")
-    monkeypatch.setattr(server_record.subprocess, "run", run)
-    monkeypatch.setattr(server_record, "LOOKUP_RETRY_SECONDS", 0)
-
-
-def test_process_0_is_never_recorded_as_the_listening_process(scripts, monkeypatch):
-    """D-112's note of 11 November 2026, section (c), defect 1.
-
-    The HTTP check of 10 November recorded pid 0 and the machine's boot time as the server's.
-    Process 0 is the System Idle Process, so the Listen row's lookup reports the listener as
-    unknown, and says why. When no other lookup finds the listener either, that is what
-    listening_process returns and what the record holds.
-    """
-    server_record = scripts("server_record")
-    a_listen_row_that_prints(server_record, monkeypatch,
-                             {"pid": 0, "command": "", "started": "2026-11-09T11:19:15.787Z"})
-    row = server_record._listen_row_process(8000)
-    assert row == {"pid": None, "command": None, "started_at": None, "note": row["note"]}
-    assert "process 0" in row["note"] and "unknown" in row["note"]
-
-    found = server_record.listening_process(8000)
-    assert (found["pid"], found["command"], found["started_at"], found["found_by"]) == (None, None, None, None)
-    assert found["note"] == row["note"]
-
-    record = server_record.observe("http://127.0.0.1:8000", "waitress", probe_debug=False)
-    assert (record["pid"], record["process_started_at"], record["command_line"]) == (None, None, None)
-    assert record["threads"] is None and row["note"] in record["notes"]
-    # A lookup that found nothing is not evidence of another server (D-85): no refusal.
-    assert server_record.contradicts_d85(record) == []
-
-
-def test_a_real_listening_process_is_recorded_as_before(scripts, monkeypatch):
-    server_record = scripts("server_record")
-    a_listen_row_that_prints(server_record, monkeypatch,
-                             {"pid": 44868, "command": WAITRESS_24, "started": "2026-11-10T05:33:43.000Z"})
-    found = server_record.listening_process(8000)
-    assert (found["pid"], found["command"], found["started_at"], found["note"]) == (
-        44868, WAITRESS_24, "2026-11-10T05:33:43.000Z", None)
-    assert found["found_by"] == server_record.FOUND_BY_LISTEN_ROW
 
 
 # --- citation_harness.py --threads: refusals, as it is run ---------------------------------
@@ -521,42 +354,44 @@ def run_harness(*arguments, database_url=None):
     )
 
 
-def test_the_thread_run_refuses_without_a_dump_hash_before_anything_else():
-    completed = run_harness("--threads", str(THREADS))
+def test_the_thread_run_refuses_without_a_dump_hash_before_anything_else(inputs):
+    completed = run_harness("--threads", str(inputs.threads))
     assert completed.returncode == 2, completed.stdout + completed.stderr
     assert "REFUSED: a measured run needs --dump-sha256" in completed.stdout
     assert "FLM gate" not in completed.stdout
 
 
-def test_the_thread_run_refuses_the_question_set_options():
-    completed = run_harness("--threads", str(THREADS), "--unrecorded", "--with-history", "--scores-only")
+def test_the_thread_run_refuses_the_question_set_options(inputs):
+    completed = run_harness("--threads", str(inputs.threads), "--unrecorded", "--with-history", "--scores-only")
     assert completed.returncode == 2, completed.stdout + completed.stderr
     assert "does not combine with --with-history, --scores-only" in completed.stdout
 
 
-def test_the_thread_run_refuses_a_malformed_thread_set(tmp_path):
-    payload = json.loads(THREADS.read_text(encoding="utf-8"))
-    payload["threads"][5]["turns"][1]["sources"] = ["D12"]  # t06's follow-up, now Employee-readable
+def test_the_thread_run_refuses_a_malformed_thread_set(inputs, tmp_path):
+    payload = json.loads(inputs.threads.read_text(encoding="utf-8"))
+    scoped = next(thread for thread in payload["threads"] if thread["id"] == SCOPED)
+    scoped["turns"][1]["sources"] = [SHARED_ITEMS[0]]  # the scoped follow-up, now Employee-readable
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps(payload), encoding="utf-8")
     completed = run_harness("--threads", str(bad), "--unrecorded")
     assert completed.returncode == 2, completed.stdout + completed.stderr
-    assert "t06 follow-up: D12 is readable by Employee, so it shows no scoping" in completed.stdout
+    assert (f"{SCOPED} follow-up: {SHARED_ITEMS[0]} is readable by {EMPLOYEE_ROLE_NAME}, so it shows no scoping"
+            in completed.stdout)
     assert "FLM gate" not in completed.stdout
 
 
-def test_a_recorded_run_never_overwrites_a_record(tmp_path):
-    existing = tmp_path / "threads.json"
+def test_a_recorded_run_never_overwrites_a_record(inputs, tmp_path):
+    existing = tmp_path / "record.json"
     existing.write_text("{}", encoding="utf-8")
-    completed = run_harness("--threads", str(THREADS), "--dump-sha256", GOOD_HASH, "--out", str(existing))
+    completed = run_harness("--threads", str(inputs.threads), "--dump-sha256", GOOD_HASH, "--out", str(existing))
     assert completed.returncode == 2, completed.stdout + completed.stderr
     assert "never overwrites a record" in completed.stdout
     assert existing.read_text(encoding="utf-8") == "{}"
 
 
-def test_a_recorded_thread_run_refuses_kmp_before_flm(tmp_path):
+def test_a_recorded_thread_run_refuses_kmp_before_flm(inputs, tmp_path):
     """The URL is never connected to: the name is read from settings and refused first."""
-    completed = run_harness("--threads", str(THREADS), "--dump-sha256", GOOD_HASH,
+    completed = run_harness("--threads", str(inputs.threads), "--dump-sha256", GOOD_HASH,
                             "--out", str(tmp_path / "x.json"),
                             database_url="postgres://nobody:nothing@127.0.0.1:1/kmp")
     assert completed.returncode == 2, completed.stdout + completed.stderr
@@ -564,9 +399,9 @@ def test_a_recorded_thread_run_refuses_kmp_before_flm(tmp_path):
     assert "FLM gate" not in completed.stdout
 
 
-def test_a_recorded_thread_run_refuses_callready_before_flm(tmp_path):
+def test_a_recorded_thread_run_refuses_callready_before_flm(inputs, tmp_path):
     """C-10: callready, the working database where port 5432 is another checkout's, as kmp is."""
-    completed = run_harness("--threads", str(THREADS), "--dump-sha256", GOOD_HASH,
+    completed = run_harness("--threads", str(inputs.threads), "--dump-sha256", GOOD_HASH,
                             "--out", str(tmp_path / "x.json"),
                             database_url="postgres://nobody:nothing@127.0.0.1:1/callready")
     assert completed.returncode == 2, completed.stdout + completed.stderr
@@ -574,8 +409,8 @@ def test_a_recorded_thread_run_refuses_callready_before_flm(tmp_path):
     assert "FLM gate" not in completed.stdout
 
 
-def test_the_thread_run_refuses_when_flm_is_not_there():
-    completed = run_harness("--threads", str(THREADS), "--unrecorded")
+def test_the_thread_run_refuses_when_flm_is_not_there(inputs):
+    completed = run_harness("--threads", str(inputs.threads), "--unrecorded")
     assert completed.returncode == 2, completed.stdout + completed.stderr
     assert "REFUSED: scripts/check_flm.py's checks did not pass" in completed.stdout
 
@@ -608,7 +443,7 @@ class RecordingService:
 
 
 @pytest.mark.django_db
-def test_a_thread_run_embeds_and_prompts_what_compose_returns(scripts, document, monkeypatch):
+def test_a_thread_run_embeds_and_prompts_what_compose_returns(scripts, inputs, document, monkeypatch):
     """D-86 decision 5: the harness composes with the shipped compose(), both strings."""
     from apps.documents.models import ContentChunk
 
@@ -621,15 +456,16 @@ def test_a_thread_run_embeds_and_prompts_what_compose_returns(scripts, document,
     )
     service = RecordingService()
     monkeypatch.setattr(apps.ai, "get_ai_service", lambda: service)
-    _, threads = thread_set.load(THREADS)
-    runs = thread_set.expand_runs([t for t in threads if t["id"] == "t03"], ROLES, readable_items())
+    _, threads = thread_set.load(inputs.threads)
+    ordinary = next(t for t in threads if t["id"] == ORDINARY)
+    runs = thread_set.expand_runs([ordinary], ROLES, readable_items(inputs))
     by_way = {run["way"]: run for run in runs}
 
     for way in thread_set.WAYS:
         harness.run_thread_run(by_way[way], [chunk], service, 0.3, None)
 
-    first, follow_up = threads[2]["turns"][0]["question"], threads[2]["turns"][1]["question"]
-    spelled = threads[2]["turns"][1]["spelled_out"]
+    first, follow_up = ordinary["turns"][0]["question"], ordinary["turns"][1]["question"]
+    spelled = ordinary["turns"][1]["spelled_out"]
     expected = [compose(first, []), compose(follow_up, [first]), compose(follow_up, []), compose(spelled, [])]
     assert service.embed_calls == [[query_text(c.for_retrieval)] for c in expected]
     assert service.prompt_questions == [c.for_prompt for c in expected]
@@ -637,7 +473,7 @@ def test_a_thread_run_embeds_and_prompts_what_compose_returns(scripts, document,
 
 
 @pytest.mark.django_db
-def test_a_thread_run_reports_and_records_every_run(scripts, document, monkeypatch, tmp_path, capsys):
+def test_a_thread_run_reports_and_records_every_run(scripts, inputs, document, monkeypatch, tmp_path, capsys):
     """run_threads end to end on a fake provider: the report, the record, the exit code."""
     from apps.documents.models import ContentChunk
 
@@ -650,21 +486,24 @@ def test_a_thread_run_reports_and_records_every_run(scripts, document, monkeypat
     )
     service = RecordingService()
     monkeypatch.setattr(apps.ai, "get_ai_service", lambda: service)
-    _, threads = thread_set.load(THREADS)
-    runs = thread_set.expand_runs([t for t in threads if t["id"] in ("t03", "t06")], ROLES, readable_items())
-    out = tmp_path / "threads.json"
+    _, threads = thread_set.load(inputs.threads)
+    ordinary = next(t for t in threads if t["id"] == ORDINARY)
+    runs = thread_set.expand_runs([t for t in threads if t["id"] in (ORDINARY, SCOPED)], ROLES,
+                                  readable_items(inputs))
+    out = tmp_path / "record.json"
 
     code = harness.run_threads(SimpleNamespace(threshold=0.3, out=out), runs, [chunk], service, None,
-                               {"recorded": False}, {"TOP_K": 25}, THREADS)
+                               {"recorded": False}, {"TOP_K": 25}, inputs.threads)
 
     assert code == 0
     written = json.loads(out.read_text(encoding="utf-8"))
+    # The ordinary thread asked by one role (4 runs), the scoped one by both (8).
     assert written["mode"] == "threads" and len(written["runs"]) == len(runs) == 12
-    with_history = next(r for r in written["runs"] if r["run_id"] == "t03@Employee/with-history")
-    assert with_history["retrieval_text"] == compose(threads[2]["turns"][1]["question"],
-                                                     [threads[2]["turns"][0]["question"]]).for_retrieval
+    with_history = next(r for r in written["runs"] if r["run_id"] == f"{ORDINARY}@{EMPLOYEE_ROLE_NAME}/with-history")
+    assert with_history["retrieval_text"] == compose(ordinary["turns"][1]["question"],
+                                                     [ordinary["turns"][0]["question"]]).for_retrieval
     assert set(written["summary"]["per_way"]) == set(thread_set.WAYS)
-    assert [entry["thread"] for entry in written["summary"]["scoping"]] == ["t06"]
+    assert [entry["thread"] for entry in written["summary"]["scoping"]] == [SCOPED]
     printed = capsys.readouterr().out
     assert "SUMMARY, PER WAY" in printed and "readings (scoring rule part 10)" in printed
 
@@ -684,289 +523,3 @@ def test_the_harness_candidate_set_applies_d66(scripts, document):
     assert harness.build_candidate_set([chunk], ADMINISTRATOR_ROLE_NAME, STUB_EMBEDDING_MODEL) == [chunk]
     chunk.visible_to_roles = [ADMINISTRATOR_ROLE_NAME]
     assert not harness.readable_by(chunk, EMPLOYEE_ROLE_NAME)
-
-
-# --- conversation_http_check.py --------------------------------------------------------------
-
-
-# The database every run below names unless a test passes its own: not ``kmp``, and on a port
-# nothing listens on, so no refusal here can depend on where the suite runs and nothing can be
-# written. Until 1 November 2026 the script inherited the suite's DATABASE_URL. CI's database is
-# called ``kmp``, so the script refused it first (D-84 decision 1), before the accounts and FLM
-# checks these tests are for, and CI failed from d9b3487 onwards while the laptop's ``kmp_fr15``
-# passed.
-NOT_THE_PROTECTED_DATABASE_URL = "postgres://nobody:nothing@127.0.0.1:1/kmp_http_check_test"
-
-
-def run_http_check(*arguments, database_url=None, env_overrides=None):
-    import os
-
-    env = dict(os.environ, FLM_BASE_URL=UNROUTABLE_PROVIDER_URL)
-    for name in ("KMP_CORPUS_ADMIN_EMAIL", "KMP_CORPUS_ADMIN_PASSWORD",
-                 "KMP_CORPUS_EMPLOYEE_EMAIL", "KMP_CORPUS_EMPLOYEE_PASSWORD"):
-        env.pop(name, None)
-    env.update(env_overrides or {})
-    env["DATABASE_URL"] = database_url or NOT_THE_PROTECTED_DATABASE_URL
-    return subprocess.run(
-        [sys.executable, str(SCRIPTS / "conversation_http_check.py"), *arguments],
-        capture_output=True, text=True, timeout=300, cwd=REPOSITORY_ROOT, env=env,
-    )
-
-
-def test_the_http_check_refuses_without_a_dump_hash():
-    completed = run_http_check()
-    assert completed.returncode == 2, completed.stdout + completed.stderr
-    assert "REFUSED: a measured run needs --dump-sha256" in completed.stdout
-    assert "No request was sent to the server." in completed.stdout
-
-
-def test_the_http_check_refuses_kmp_even_unrecorded():
-    """It writes through the server, so kmp is refused whether the run is recorded or not."""
-    completed = run_http_check("--unrecorded", database_url="postgres://nobody:nothing@127.0.0.1:1/kmp")
-    assert completed.returncode == 2, completed.stdout + completed.stderr
-    assert "kmp stays as it is" in completed.stdout
-
-
-def test_the_http_check_refuses_callready_even_unrecorded():
-    """C-10: callready is refused exactly as kmp is, before the accounts are even looked for."""
-    completed = run_http_check("--unrecorded", database_url="postgres://nobody:nothing@127.0.0.1:1/callready")
-    assert completed.returncode == 2, completed.stdout + completed.stderr
-    assert "callready stays as it is" in completed.stdout
-    assert "KMP_CORPUS_ADMIN_EMAIL" not in completed.stdout
-
-
-def test_the_http_check_refuses_without_the_accounts():
-    completed = run_http_check("--unrecorded")
-    assert completed.returncode == 2, completed.stdout + completed.stderr
-    assert "set KMP_CORPUS_ADMIN_EMAIL" in completed.stdout
-
-
-def test_the_http_check_refuses_when_flm_is_not_there():
-    accounts = {"KMP_CORPUS_ADMIN_EMAIL": "a@example.com", "KMP_CORPUS_ADMIN_PASSWORD": "x",
-                "KMP_CORPUS_EMPLOYEE_EMAIL": "e@example.com", "KMP_CORPUS_EMPLOYEE_PASSWORD": "y"}
-    completed = run_http_check("--unrecorded", env_overrides=accounts)
-    assert completed.returncode == 2, completed.stdout + completed.stderr
-    assert "REFUSED: scripts/check_flm.py's checks did not pass" in completed.stdout
-    assert "No request was sent to the server." in completed.stdout
-
-
-class NoServer:
-    """An ApiSession that fails the test if anything tries to reach a server."""
-
-    def __init__(self, base_url):
-        raise AssertionError("no request may reach the server")
-
-
-@pytest.fixture
-def gates_passed(scripts, monkeypatch):
-    """The HTTP check's module with FLM's gates passing and the corpus read faked.
-
-    Everything up to the server gate passes, so a test can show the gates that follow.
-    """
-    check = scripts("conversation_http_check")
-    check_flm = scripts("check_flm")
-    harness = scripts("citation_harness")
-    monkeypatch.setattr(check_flm, "run_checks", lambda *a: [("all", "PASS", "")])
-    monkeypatch.setattr(check_flm, "flm_version", lambda *a: SimpleNamespace(
-        problems=lambda: [], as_record=lambda: {"cli": "v0.9.39"}, summary=lambda: "v0.9.39"))
-    monkeypatch.setattr(harness, "load_corpus", lambda: [])
-    monkeypatch.setattr(harness, "index_sources", lambda chunks, items: harness.SourceIndex({}, {}, {}))
-    monkeypatch.setattr(harness, "corpus_problems", lambda *a: [])
-    monkeypatch.setattr(check.server_record, "fetch_server_header", lambda url: "waitress")
-    for name, value in (("KMP_CORPUS_ADMIN_EMAIL", "admin@example.com"), ("KMP_CORPUS_ADMIN_PASSWORD", "x"),
-                        ("KMP_CORPUS_EMPLOYEE_EMAIL", "employee@example.com"),
-                        ("KMP_CORPUS_EMPLOYEE_PASSWORD", "y")):
-        monkeypatch.setenv(name, value)
-    return check
-
-
-def test_the_http_check_refuses_a_server_that_is_not_d85s(gates_passed, monkeypatch, capsys):
-    check = gates_passed
-    import ingest_objective02
-
-    monkeypatch.setattr(ingest_objective02, "ApiSession", NoServer)
-    monkeypatch.setattr(check.server_record, "observe", lambda url, header: {
-        "server": "waitress", "threads": 4, "threads_source": "Waitress's default", "server_header": header})
-    assert check.main(["--unrecorded"]) == 2
-    out = capsys.readouterr().out
-    assert "runs 4 threads" in out and check.ONE_GET_SENT in out
-
-
-class FakeServer:
-    """A session against a pretend server: lists, threads and asks, writing QueryLog rows
-    as the real one would, with the passages a test chooses for each question."""
-
-    lists: dict = {}
-    supplied: dict = {}
-    requests: list = []
-
-    def __init__(self, base_url):
-        self.last_headers = {"server": "waitress"}
-        self.user = None
-
-    def request(self, method, path, *, json_body=None, **_):
-        from django.contrib.auth import get_user_model
-
-        from apps.retrieval.models import Conversation, QueryLog
-
-        FakeServer.requests.append((method, path))
-        if path == "/api/auth/login":
-            self.user = get_user_model().objects.get(email=json_body["email"])
-            return 200, {"role": self.user.role.role_name}, 0.0, None
-        if method == "GET" and path in self.lists:
-            return 200, self.lists[path], 0.0, None
-        if path == "/api/conversations":
-            conversation = Conversation.objects.create(user=self.user, title="New conversation")
-            return 201, {"conversation_id": str(conversation.id)}, 0.0, None
-        if path == "/api/ask":
-            from datetime import timedelta
-
-            from django.utils import timezone
-
-            chunk_ids = self.supplied[json_body["question"]]
-            earlier = QueryLog.objects.filter(conversation_id=json_body["conversation_id"]).count()
-            row = QueryLog.objects.create(user=self.user, conversation_id=json_body["conversation_id"],
-                                          question=json_body["question"], answer_text="x",
-                                          retrieved_chunk_ids=chunk_ids, answered=True, rejected_count=0)
-            # The real asks are 7 s apart. Here they are not, and Windows's clock ticks
-            # every ~15.6 ms, so the rows are spaced explicitly rather than by the clock.
-            QueryLog.objects.filter(pk=row.pk).update(answered_at=timezone.now() + timedelta(seconds=earlier))
-            reply = {"answered": True, "statements": [{"text": "x", "chunk_id": str(chunk_ids[0])}],
-                     "sources": [], "partial_matches": []}
-            return 200, reply, 0.1, None
-        if method == "GET" and path.startswith("/api/conversations/"):
-            rows = QueryLog.objects.filter(conversation_id=path.rsplit("/", 1)[1]).order_by("answered_at", "id")
-            return 200, {"turns": [{"question": row.question} for row in rows]}, 0.0, None
-        raise AssertionError(f"unexpected request {method} {path}")
-
-
-@pytest.mark.django_db
-def test_the_http_check_refuses_a_server_on_another_database(gates_passed, monkeypatch, capsys,
-                                                             employee, administrator):
-    check = gates_passed
-    import ingest_objective02
-
-    FakeServer.lists = {"/api/documents": [{"doc_id": str(uuid4())}], "/api/meetings": []}
-    FakeServer.requests = []
-    monkeypatch.setattr(ingest_objective02, "ApiSession", FakeServer)
-    monkeypatch.setattr(check.server_record, "observe", lambda url, header: {
-        "server": "waitress", "threads": 24, "threads_source": "--threads", "server_header": header})
-    assert check.main(["--unrecorded"]) == 2
-    out = capsys.readouterr().out
-    assert "it is serving another database" in out and check.NO_THREAD_CREATED in out
-    assert ("POST", "/api/conversations") not in FakeServer.requests
-
-
-def http_thread(check, threads, thread_id):
-    return next(t for t in threads if t["id"] == thread_id)
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("served, verdict", [("with", "WIRED"), ("cold", "HISTORY NOT APPLIED")])
-def test_the_verdict_comes_from_the_rows_the_server_wrote(scripts, monkeypatch, employee, served, verdict):
-    """WIRED only when turn two's row holds what compose(follow-up, [first]) retrieves."""
-    check = scripts("conversation_http_check")
-    thread_set = scripts("thread_set")
-    _, threads = thread_set.load(THREADS)
-    thread = http_thread(check, threads, "t03")
-    first, follow_up = thread["turns"][0]["question"], thread["turns"][1]["question"]
-    with_history, cold, first_ids = [str(uuid4())], [str(uuid4())], [str(uuid4())]
-    by_text = {compose(first, []).for_retrieval: first_ids,
-               compose(follow_up, [first]).for_retrieval: with_history,
-               compose(follow_up, []).for_retrieval: cold}
-    monkeypatch.setattr(check, "supplied_ids", lambda text, role: by_text[text])
-    FakeServer.supplied = {first: first_ids, follow_up: with_history if served == "with" else cold}
-    session = FakeServer("http://127.0.0.1:8000")
-    session.user = employee
-    pacer = check.Pacer(0.0)
-    context = {"item_by_chunk": {with_history[0]: "D12"}, "readable": readable_items(),
-               "readable_chunks": {EMPLOYEE_ROLE_NAME: set(first_ids + with_history + cold)},
-               "forbidden": {EMPLOYEE_ROLE_NAME: {}}}
-
-    result = check.check_thread({"thread": "t03", "role": EMPLOYEE_ROLE_NAME}, thread, session, employee,
-                                pacer, context)
-
-    assert result["verdict"] == verdict
-    assert [row["question"] for row in result["query_log"]] == [first, follow_up]
-    assert result["thread_read"]["turn_questions"] == [first, follow_up]
-
-
-def test_the_verdicts(scripts):
-    check = scripts("conversation_http_check")
-    assert check.verdict(server=["a", "b"], with_history=["b", "a"], cold=["c"]) == check.WIRED
-    assert check.verdict(server=["a"], with_history=["a"], cold=["a"]) == check.NOT_SHOWN
-    assert check.verdict(server=["c"], with_history=["a"], cold=["c"]) == check.NOT_APPLIED
-    assert check.verdict(server=["d"], with_history=["a"], cold=["c"]) == check.MISMATCH
-
-
-def test_the_pacer_keeps_asks_apart_start_to_start(scripts):
-    check = scripts("conversation_http_check")
-    now = [100.0]
-    slept = []
-
-    def sleep(seconds):
-        slept.append(seconds)
-        now[0] += seconds
-
-    pacer = check.Pacer(7.0, clock=lambda: now[0], sleep=sleep)
-    assert pacer.wait() is None and slept == []
-    now[0] += 2.5  # the first reply took 2.5 s
-    assert pacer.wait() == pytest.approx(7.0) and slept == [pytest.approx(4.5)]
-    now[0] += 9.0  # a reply slower than the interval: no wait at all
-    assert pacer.wait() == pytest.approx(9.0) and len(slept) == 1
-    assert check.MINIMUM_ASK_INTERVAL_SECONDS >= 7.0
-
-
-def test_a_reply_naming_an_out_of_scope_source_is_a_leak(scripts):
-    check = scripts("conversation_http_check")
-    forbidden = {"1234": "Project Atlas Kickoff Brief"}
-    assert len(check.leak_problems('{"source_id": "1234"}', forbidden)) == 1
-    assert len(check.leak_problems('{"title": "Project Atlas Kickoff Brief"}', forbidden)) == 1
-    assert check.leak_problems('{"title": "Leave Policy"}', forbidden) == []
-
-
-def test_the_server_database_check(scripts):
-    check = scripts("conversation_http_check")
-    kwargs = dict(base_url="http://127.0.0.1:8000", database="kmp_obj02_x")
-    assert check.server_database_problems(served_ids=set(), local_ids={"a"}, **kwargs)
-    assert check.server_database_problems(served_ids={"a", "z"}, local_ids={"a"}, **kwargs)
-    assert check.server_database_problems(served_ids={"a"}, local_ids={"a", "b"}, **kwargs) == []
-
-
-# --- ingest_objective02.py: the server, recorded and gated ------------------------------------
-
-
-def test_the_ingestion_results_carry_the_server(scripts, tmp_path):
-    ingest = scripts("ingest_objective02")
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    outcome = {"id": "D01", "kind": "document", "visible_to_roles": ["Employee"], "http_status": 201,
-               "document_status": "Indexed", "seconds": 1.0, "pages": 1, "chunks": 1, "search": {}, "misses": []}
-    server = {"via": "http", "server": "waitress", "version": "3.0.2", "threads": 24,
-              "threads_source": "--threads on the command line", "pid": 7}
-    record = {"commit_sha": "c" * 40, "database": "kmp_x", "flm_version": {"cli": "v0.9.39"},
-              "server": server, "server_gate_waived": False}
-    ingest.write_results(manifest, [outcome], "2026-10-28T09:00:00+11:00", "http://127.0.0.1:8000",
-                         output_dir=tmp_path, record=record)
-    assert json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))["record"]["server"] == server
-    assert "Server: waitress 3.0.2, 24 threads (--threads on the command line), pid 7." in (
-        tmp_path / "results.md").read_text(encoding="utf-8")
-
-
-def test_the_ingestion_refuses_another_server_before_signing_in(scripts, monkeypatch, tmp_path, capsys):
-    ingest = scripts("ingest_objective02")
-    for name in ("KMP_CORPUS_ADMIN_EMAIL", "KMP_CORPUS_ADMIN_PASSWORD",
-                 "KMP_CORPUS_EMPLOYEE_EMAIL", "KMP_CORPUS_EMPLOYEE_PASSWORD"):
-        monkeypatch.setenv(name, "set")
-    monkeypatch.setattr(ingest, "orm_database_name", lambda: "kmp_obj02_test")
-    monkeypatch.setattr(ingest, "gate_problems", lambda: ([], {"cli": "v0.9.39"}))
-    monkeypatch.setattr(ingest.measurement_record, "run_record", lambda **kw: {"commit_sha": "c" * 40})
-    monkeypatch.setattr(ingest.server_record, "fetch_server_header", lambda url: "WSGIServer/0.2 CPython/3.12")
-    monkeypatch.setattr(ingest.server_record, "observe", lambda url, header: {
-        "server": "django runserver", "threads": None, "threads_source": None, "server_header": header})
-    monkeypatch.setattr(ingest, "sign_in", lambda *a: (_ for _ in ()).throw(AssertionError("signed in")))
-    monkeypatch.setattr(sys, "argv", ["ingest_objective02.py", "--output-dir", str(tmp_path / "run")])
-
-    assert ingest.main() == 2
-    out = capsys.readouterr().out
-    assert "the listening server is django runserver" in out and "Nothing was uploaded." in out
-    assert not (tmp_path / "run").exists()

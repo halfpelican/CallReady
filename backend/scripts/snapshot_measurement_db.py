@@ -2,8 +2,9 @@
 
 D-84: "Right after ingestion, before anything is measured, the database is dumped and its
 media copied. The dump's hash is recorded with the commit SHA and the FLM version." And the
-thirty questions run before the load test, or the dump is restored first. This script is
-both halves, and it makes the fresh database they start from.
+thirty questions ran before the load test, or the dump was restored first (both are in git
+history since CallReady's C-16). This script is both halves, and it makes the fresh database
+they start from.
 
     create --database NAME
         createdb NAME, empty, for ``manage.py migrate``. Fails if NAME already exists, so

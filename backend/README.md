@@ -15,8 +15,9 @@ Read `CLAUDE.md` before changing anything. The other documents you will reach fo
 - **`docs/schema-v1.md`** defines every table and the fixed vocabularies.
 - **`docs/ai-provider.md`** defines the contract every AI provider must meet.
 - **`docs/alpha-deployment.md`** is the runbook for the deployed alpha.
-- **`docs/measurement-runbook.md`** gives the exact steps for one measured run (Objectives 02 and
-  03).
+- **`docs/measurement-runbook.md`** is the record of the exact steps of one capstone measured run
+  (Objectives 02 and 03). Most of it can no longer be run: the corpus, the load tests and the
+  scripts it uses left the working tree with CallReady's C-16, and git history keeps them.
 - **`M6-BUILD-PROMPT.md`** is Stage 5's brief for the M6 gate. Its closing audits are D-140 and
   D-141, and the briefs of earlier stages are in its git history.
 - **`frontend/README.md`** holds the front end's own notes.
@@ -212,8 +213,10 @@ only.
 3. run `migrate`;
 4. ingest the content again through the API.
 
-The alpha's database was built that way on 13 November 2026
-(`corpus/objective-02/runs/2026-11-13-alpha-anthropic/`).
+The capstone alpha's database was built that way on 13 November 2026, from the capstone corpus
+(`corpus/objective-02/runs/2026-11-13-alpha-anthropic/`). The run's record left the working tree
+with C-11 and the corpus with C-16 (both in the repository root's `docs/decisions/`), and git
+history keeps both.
 
 ## Running the application
 

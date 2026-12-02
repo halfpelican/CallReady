@@ -34,25 +34,13 @@ private/
 *.xlsx
 *.xls
 
-# The one exception: the platform's synthetic test fixtures and corpus inputs,
-# which its tests and scripts read. Allowed by extension, in these five folders
-# only and not in folders under them. .doc and .xls stay blocked here too: the
-# platform has no parser for them (D-15).
+# The one exception: the platform's synthetic ingestion test fixtures, which its
+# tests read. Allowed by extension, in this one folder only and not in folders
+# under it. .doc and .xls stay blocked here too: the platform has no parser for
+# them (D-15). The capstone corpus's four folders were allowed here until C-16.
 !/backend/apps/ingestion/tests/fixtures/*.pdf
 !/backend/apps/ingestion/tests/fixtures/*.docx
 !/backend/apps/ingestion/tests/fixtures/*.xlsx
-!/backend/corpus/objective-02/documents/*.pdf
-!/backend/corpus/objective-02/documents/*.docx
-!/backend/corpus/objective-02/documents/*.xlsx
-!/backend/corpus/objective-02/invalid/*.pdf
-!/backend/corpus/objective-02/invalid/*.docx
-!/backend/corpus/objective-02/invalid/*.xlsx
-!/backend/corpus/objective-05/dev-documents/*.pdf
-!/backend/corpus/objective-05/dev-documents/*.docx
-!/backend/corpus/objective-05/dev-documents/*.xlsx
-!/backend/corpus/demo/*.pdf
-!/backend/corpus/demo/*.docx
-!/backend/corpus/demo/*.xlsx
 
 # --- Database dumps and backups ---
 # A dump of a real database holds everything in it.

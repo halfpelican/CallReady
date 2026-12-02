@@ -222,6 +222,12 @@ restates some of them in `frontend/src/constants.js`, and
 `apps/api/tests/test_front_end_constants_agreement.py` fails when a copy drifts. Values
 marked *tune* are set during evaluation, not guessed in a code review.
 
+> **CallReady, 2 December 2026 (C-16).** The capstone corpus and the development sets these
+> values were tuned on are no longer in the working tree. Each value stands as measured, and its
+> evidence is in git history (C-11, C-16). No value measured on them is changed until it can be
+> re-derived, which needs a development set built from CallReady's own synthetic data, or the
+> capstone's restored from history.
+
 | Constant | Value |
 |---|---|
 | `CHUNK_SIZE` | 500 tokens |

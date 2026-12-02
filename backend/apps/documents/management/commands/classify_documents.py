@@ -30,7 +30,8 @@ each with its dimension (D-129). It was ``proposed_topics``, without the dimensi
 before D-128. A Project or Process value outside the scheme is recorded in
 ``discarded_suggestions``. From 12 to 13 November 2026, D-128 created and linked a value outside the
 scheme at or above the threshold, and held one in any dimension below it. Records made then show
-that, and ``scripts/objective05_verify.py`` counts it as a departure from clause 3.
+that, and ``scripts/objective05_verify.py`` counted it as a departure from clause 3 (the script is
+in git history since CallReady's C-16).
 """
 
 import json

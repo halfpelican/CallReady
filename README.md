@@ -66,9 +66,8 @@ unit tests and lint, the server's `pytest` suite and the front-end suite.
 
 The server in `backend/` is a fork of the Organisational Knowledge Management
 Platform, built by Benjamin Morovan as his team's project for the VU IT Capstone
-(NIT3003 / NIT3004). Two teammates contributed code that is still here:
-Haseeb wrote the k6 load-test scripts in `backend/tests/load/` and the
-Objective 02 test corpus, and Sagarika restyled several of the front-end pages.
+(NIT3003 / NIT3004). A teammate contributed code that is still here: Sagarika
+restyled several of the front-end pages.
 The Android app and all CallReady work in this repository are by Benjamin Morovan.
 
 ## Licence

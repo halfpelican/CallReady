@@ -55,10 +55,11 @@ _, MEETING_SOURCE_TYPE = SOURCE_TYPES
 # passage, then one per advance of the chunker's step.
 WHOLE_PASSAGES = SUMMARY_INPUT_TOKENS // CHUNK_SIZE
 EXACTLY_FULL = CHUNK_SIZE + (WHOLE_PASSAGES - 1) * (CHUNK_SIZE - CHUNK_OVERLAP)
-# The meeting transcripts in this repository run 5.7 to 6.3 characters a word, counting the space
-# and line breaks (corpus/objective-04's ten and its development pair, objective-02's five and the
-# demo's, measured on 12 November 2026). A transcript of real speech that fills SUMMARY_INPUT_TOKENS
-# is therefore about 63,000 characters at most, and SUMMARY_INPUT_CHARACTERS never binds on it.
+# The capstone's meeting transcripts ran 5.7 to 6.3 characters a word, counting the space and line
+# breaks (corpus/objective-04's ten and its development pair, objective-02's five and the demo's,
+# measured on 12 November 2026; in this repository until CallReady's C-16, now in git history). A
+# transcript of real speech that fills SUMMARY_INPUT_TOKENS is therefore about 63,000 characters at
+# most, and SUMMARY_INPUT_CHARACTERS never binds on it.
 SPEECH_CHARACTERS_PER_WORD = 6.3
 
 

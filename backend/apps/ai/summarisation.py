@@ -346,7 +346,10 @@ def _passage_block(passages: list[str], first: int = 1) -> str:
 # - Its CONTENT is an orchard co-operative's harvest meeting, with speakers named Wren, Bastian
 #   and Odile: no organisation's meeting is about cider presses and plum netting, and the names are
 #   chosen to appear in no real transcript. apps/ai/tests/test_summarisation_prompt.py asserts the
-#   example's words appear in no Objective 04 or demonstration transcript.
+#   example's speakers and subject words appear nowhere in CallReady's demo data (the job ads, the
+#   resume, demo-set.json and the prep cards), and that no speaker is a word of a demo contact's
+#   name or of a call's whoCalled. Until CallReady's C-16 it checked the capstone's Objective 04
+#   and demonstration transcripts.
 # - Its IDENTIFIERS start at EXAMPLE_FIRST_PASSAGE, above MAXIMUM_PASSAGES, the most any real
 #   request carries. A label copied from the example therefore names no passage that was sent, and
 #   verification drops it, where a copied "P1" would silently cite the real first passage.

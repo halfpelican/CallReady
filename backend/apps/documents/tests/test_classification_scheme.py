@@ -22,7 +22,6 @@ document carrying it, a carrier a reader could plant through FR-08's free-text d
 """
 
 import datetime
-import sys
 
 import pytest
 
@@ -83,9 +82,10 @@ def administrator_document(administrator):
 
 @pytest.fixture
 def corpus(employee_document, administrator_document):
-    # A value only restricted material carries is grown, as documents 0011's backfill and the seed's
-    # linked mode mark it (D-105's dated note of 10 November 2026, night: the security review); one
-    # that is not grown is vocabulary and in every scheme, whatever its links.
+    # A value only restricted material carries is grown, as documents 0011's backfill marks it, and
+    # as the seed's linked mode did until CallReady's C-16 removed it (D-105's dated note of 10
+    # November 2026, night: the security review); one that is not grown is vocabulary and in every
+    # scheme, whatever its links.
     restricted = Tag.objects.create(tag_name=RESTRICTED_PROJECT, dimension=PROJECT_DIMENSION, grown=True)
     link(restricted, DOCUMENT_SOURCE_TYPE, administrator_document.pk)
     shared = Tag.objects.create(tag_name=SHARED_PROCESS, dimension=PROCESS_DIMENSION)
@@ -169,7 +169,8 @@ def test_a_tag_linked_only_to_a_restricted_meeting_is_withheld_the_table_admits_
         title="Board meeting", meeting_date=datetime.date(2026, 11, 2),
         transcript_text="Minutes.", visible_to_roles=[ADMINISTRATOR_ROLE_NAME],
     )
-    # Only restricted material carries it: grown, as documents 0011 and the seed mark it.
+    # Only restricted material carries it: grown, as documents 0011 marks it (and the seed did, until
+    # CallReady's C-16 removed it).
     board = Tag.objects.create(tag_name=BOARD_TOPIC, dimension=TOPIC_DIMENSION, grown=True)
     link(board, MEETING_SOURCE_TYPE, meeting.pk)
     assert BOARD_TOPIC not in tag_scheme(employee_document).tags[TOPIC_DIMENSION]
@@ -213,34 +214,6 @@ def test_an_unlinked_grown_topic_is_in_no_scheme_but_an_empty_audiences(
     # The empty-audience branch is unchanged: nobody reads that document, so nobody is protected.
     nobody = make_document(employee, "Orphaned", [])
     assert "night shifts" in tag_scheme(nobody).tags[TOPIC_DIMENSION]
-
-
-def test_the_objective_05_scheme_only_seed_puts_all_its_topics_in_the_scheme(
-    employee_document, administrator_document, monkeypatch
-):
-    """Objective 05 was measured on a database seeded by ``seed_objective02_tags.py --scheme-only``:
-    the manifest's fourteen values as Tags rows and no links (D-106; the run record's "before the
-    run"). The seed is run here as it ran there, and every value, its six Topics included, is in
-    the scheme of a document of either audience, as it was when the runs began."""
-    import django
-
-    from scripts import seed_objective02_tags as seed
-
-    monkeypatch.setattr(sys, "argv", ["seed_objective02_tags.py", "--scheme-only"])
-    monkeypatch.setattr(sys, "path", list(sys.path))  # the script inserts the repository root
-    monkeypatch.setattr(django, "setup", lambda: None)  # pytest has set Django up already
-
-    assert seed.main() == 0
-
-    assert not ContentTag.objects.exists()
-    assert not Tag.objects.filter(grown=True).exists()
-    seeded = set(Tag.objects.values_list("dimension", "tag_name"))
-    topics = {name for dimension, name in seeded if dimension == TOPIC_DIMENSION}
-    assert len(topics) == 6  # compliance, finance, people, safety, technology, workplace
-    for document in (employee_document, administrator_document):
-        the_scheme = tag_scheme(document)
-        assert set(the_scheme.tags[TOPIC_DIMENSION]) == topics
-        assert {(dimension, name) for dimension, names in the_scheme.tags.items() for name in names} == seeded
 
 
 def test_unlinked_project_and_process_tags_are_still_vocabulary(employee_document, administrator_document):

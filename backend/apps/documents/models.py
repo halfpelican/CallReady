@@ -171,9 +171,9 @@ class Tag(models.Model):
     # creates and reactivates no tag (from D-128 until D-129 it did). An active tag either path
     # fetches keeps its value, and an inactive one is reactivated only from a document every role
     # reads, else left retired (``_bring_into_use``; D-128's security review, finding 1). Also set by
-    # ``documents 0011`` and the seed script's linked mode on every tag that only material some role
-    # cannot read carries. A value an Administrator adds (``POST /api/tags``, D-128) is created not
-    # grown: vocabulary. Never unset.
+    # ``documents 0011`` on every tag that only material some role cannot read carries, as the seed
+    # script's linked mode also did until CallReady's C-16 removed it. A value an Administrator adds
+    # (``POST /api/tags``, D-128) is created not grown: vocabulary. Never unset.
     grown = models.BooleanField(default=False)
 
     class Meta:
