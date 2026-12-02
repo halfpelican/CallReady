@@ -1,8 +1,11 @@
+import { ApiError } from '../api/client.js'
 import {
   APPLICATION_NEXT_STEP_MAX_LENGTH,
   APPLICATION_NOTES_MAX_LENGTH,
+  APPLICATION_SOURCE_VALUES,
   APPLICATION_STATUS_VALUES,
   LIVE_APPLICATION_STATUSES,
+  TEXT,
   VALIDATION,
 } from '../constants.js'
 
@@ -175,4 +178,211 @@ export function validateApplicationCreate(values) {
     errors.notes = VALIDATION.applicationNotesTooLong
   }
   return errors
+}
+
+/** Editable application fields accepted by PATCH /api/applications/{id} (never status). */
+export const APPLICATION_EDITABLE_FIELDS = [
+  'role_title',
+  'employer',
+  'role_type',
+  'source',
+  'source_url',
+  'applied_on',
+  'closes_on',
+  'next_step',
+  'next_step_due',
+  'resume_version_label',
+  'notes',
+]
+
+function normaliseDateValue(value) {
+  return value ? String(value).trim() || null : null
+}
+
+/**
+ * Normalises application form values with the exact trimming rules shared by
+ * createApplication and PATCH change detection.
+ */
+export function normaliseApplicationFields(values) {
+  const input = values ?? {}
+  return {
+    role_title: String(input.role_title ?? '').trim(),
+    employer: String(input.employer ?? '').trim(),
+    role_type: String(input.role_type ?? '').trim(),
+    source: typeof input.source === 'string' ? input.source : '',
+    source_url: String(input.source_url ?? '').trim(),
+    applied_on: normaliseDateValue(input.applied_on),
+    closes_on: normaliseDateValue(input.closes_on),
+    next_step: typeof input.next_step === 'string' ? input.next_step : '',
+    next_step_due: normaliseDateValue(input.next_step_due),
+    resume_version_label: String(input.resume_version_label ?? '').trim(),
+    notes: typeof input.notes === 'string' ? input.notes : '',
+  }
+}
+
+/**
+ * Returns only the editable application fields whose post-normalisation value
+ * differs between the loaded record and the draft form.
+ */
+export function diffApplicationFields(loaded, draft) {
+  const before = normaliseApplicationFields(loaded)
+  const after = normaliseApplicationFields(draft)
+  const changes = {}
+  for (const field of APPLICATION_EDITABLE_FIELDS) {
+    if (before[field] !== after[field]) {
+      changes[field] = after[field]
+    }
+  }
+  return changes
+}
+
+/**
+ * Returns true only when `value` parses as an `http:` or `https:` URL (C-13 S7-1).
+ * Any other scheme (`ftp:`, `ftps:`, `javascript:`, etc.) or malformed string renders as plain text.
+ */
+export function isSafeHttpUrl(value) {
+  const trimmed = String(value ?? '').trim()
+  if (!trimmed) return false
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+/** Sorts application status events strictly by server `sequence` ascending. */
+export function sortStatusEvents(events) {
+  const list = Array.isArray(events) ? events : []
+  return [...list].sort((a, b) => Number(a?.sequence ?? 0) - Number(b?.sequence ?? 0))
+}
+
+/** Editable contact text fields. */
+export const CONTACT_SCALAR_FIELDS = ['name', 'organisation', 'role', 'email']
+
+/** Trims contact scalar fields consistently across create and PATCH diffing. */
+export function normaliseContactScalarFields(values) {
+  const input = values ?? {}
+  return {
+    name: String(input.name ?? '').trim(),
+    organisation: String(input.organisation ?? '').trim(),
+    role: String(input.role ?? '').trim(),
+    email: String(input.email ?? '').trim(),
+  }
+}
+
+/** Converts loaded server phone objects (`e164`, `label`) into form row shape. */
+export function loadedPhoneRows(phoneNumbers) {
+  const list = Array.isArray(phoneNumbers) ? phoneNumbers : []
+  return list.map((row) => ({
+    number: String(row?.e164 ?? row?.number ?? '').trim(),
+    label: String(row?.label ?? '').trim(),
+  }))
+}
+
+/**
+ * Normalises editable phone rows for submission, keeping rows 1-to-1 with the
+ * screen (including blank rows) so 0-based server errors land on the right row.
+ */
+export function normalisePhoneRows(rows) {
+  const list = Array.isArray(rows) ? rows : []
+  return list.map((row) => ({
+    number: String(row?.number ?? '').trim(),
+    label: String(row?.label ?? '').trim(),
+  }))
+}
+
+/**
+ * Compares normalised draft phone rows against the loaded contact's phone numbers
+ * by value so editing and reverting a row leaves `phone_numbers` out of PATCH.
+ */
+export function phoneRowsChanged(loadedPhoneNumbers, draftRows) {
+  const before = loadedPhoneRows(loadedPhoneNumbers)
+  const after = normalisePhoneRows(draftRows)
+  if (before.length !== after.length) return true
+  for (let index = 0; index < before.length; index += 1) {
+    if (before[index].number !== after[index].number || before[index].label !== after[index].label) {
+      return true
+    }
+  }
+  return false
+}
+
+/** Computes changed contact fields, omitting `phone_numbers` when unchanged. */
+export function diffContactFields(loadedContact, draftScalars, draftPhoneRows) {
+  const before = normaliseContactScalarFields(loadedContact)
+  const after = normaliseContactScalarFields(draftScalars)
+  const changes = {}
+  for (const field of CONTACT_SCALAR_FIELDS) {
+    if (before[field] !== after[field]) {
+      changes[field] = after[field]
+    }
+  }
+  if (phoneRowsChanged(loadedContact?.phone_numbers, draftPhoneRows)) {
+    changes.phone_numbers = normalisePhoneRows(draftPhoneRows)
+  }
+  return changes
+}
+
+function firstString(value) {
+  if (!Array.isArray(value)) return null
+  return value.find((item) => typeof item === 'string' && item.length > 0) ?? null
+}
+
+/**
+ * Extracts `phone_numbers` validation errors across all three DRF shapes in the contract:
+ * 1. Top-level array (`["This field may not be null."]`) -> `groupError`
+ * 2. Object with `non_field_errors` (`{"non_field_errors": [...]}`) -> `groupError`
+ * 3. Index-keyed object (`{"0": {"number": [...]}, "1": {"label": [...]}}`) -> `rowErrors[index]`
+ */
+export function extractPhoneNumberErrors(error) {
+  const empty = { groupError: null, rowErrors: {}, hasErrors: false }
+  if (!(error instanceof ApiError) || error.status !== 400) return empty
+
+  const raw = error.details?.phone_numbers
+  if (!raw) return empty
+
+  let groupError = null
+  const rowErrors = {}
+
+  if (Array.isArray(raw)) {
+    groupError = firstString(raw)
+  } else if (typeof raw === 'object') {
+    groupError = firstString(raw.non_field_errors)
+    for (const [key, entry] of Object.entries(raw)) {
+      if (!/^\d+$/.test(key) || !entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+      const numberError = firstString(entry.number)
+      const labelError = firstString(entry.label)
+      if (numberError || labelError) {
+        rowErrors[Number(key)] = {
+          ...(numberError ? { number: numberError } : {}),
+          ...(labelError ? { label: labelError } : {}),
+        }
+      }
+    }
+  }
+
+  return {
+    groupError,
+    rowErrors,
+    hasErrors: Boolean(groupError) || Object.keys(rowErrors).length > 0,
+  }
+}
+
+/** Shared status pill class names for the applications list and detail pages. */
+export function applicationStatusClass(status) {
+  if (LIVE_APPLICATION_STATUSES.includes(status)) return 'application-status application-status--live'
+  if (status === 'Offer') return 'application-status application-status--offer'
+  return 'application-status application-status--neutral'
+}
+
+/** Shared select options for application source choices. */
+export function applicationSourceOptions() {
+  return [
+    { value: '', label: TEXT.applicationSourceNone },
+    ...APPLICATION_SOURCE_VALUES.map((value) => ({
+      value,
+      label: TEXT.applicationSourceLabels[value] ?? value,
+    })),
+  ]
 }

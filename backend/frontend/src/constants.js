@@ -465,9 +465,10 @@ export const EVIDENCE_MAP_RELATIONSHIP = {
 export const MEETING_SUMMARY_POLL_MS = 3000
 
 /**
- * Applications constants (CR-01 / CR-08, S7-1b), mirroring apps/core/constants.py.
+ * Applications constants (CR-01 / CR-08, S7-1b & S7-1c), mirroring apps/core/constants.py.
  * Statuses are in pipeline order (`APPLICATION_STATUS_VALUES`); `LIVE_APPLICATION_STATUSES`
- * are the active stages; `APPLICATION_SOURCE_VALUES` are the stored source choices.
+ * are the active stages; `APPLICATION_SOURCE_VALUES` are the stored source choices;
+ * `MAXIMUM_PHONE_NUMBERS_PER_CONTACT` and `DEFAULT_CONTACT_NAME` apply to contacts.
  * `apps/api/tests/test_front_end_constants_agreement.py` should hold these equal to the server.
  */
 export const APPLICATION_STATUS_VALUES = ['Draft', 'Applied', 'Contacted', 'Interview', 'Offer', 'Rejected', 'Withdrawn', 'Closed']
@@ -475,6 +476,8 @@ export const LIVE_APPLICATION_STATUSES = ['Applied', 'Contacted', 'Interview']
 export const APPLICATION_SOURCE_VALUES = ['Seek', 'LinkedIn', 'direct', 'uni', 'other']
 export const APPLICATION_NEXT_STEP_MAX_LENGTH = 1_000
 export const APPLICATION_NOTES_MAX_LENGTH = 10_000
+export const MAXIMUM_PHONE_NUMBERS_PER_CONTACT = 10
+export const DEFAULT_CONTACT_NAME = 'Hiring Panel'
 
 /**
  * A whole number as a sentence writes it, thousands grouped: 1,024. Read by
@@ -2268,4 +2271,104 @@ export const TEXT = {
   applicationRateLimited: (when) =>
     `You have made too many changes to applications in a short time, so this application was not saved. What you entered is still in the form, and you can try again ${when}.`,
   applicationCreateRejected: 'This application could not be saved. Check the form and try again.',
+  // Applications detail, editing, status, contacts and delete (CR-08, S7-1c)
+  applicationViewLink: 'View application',
+  applicationsDeleted: (title) => `“${title}” was deleted.`,
+  applicationDetailHeading: 'Application',
+  loadingApplication: 'Loading application…',
+  applicationLoadFailed: 'Could not load application',
+  applicationNotFoundTitle: 'Not found',
+  applicationNotFound: 'That application could not be found.',
+  applicationBackToList: 'Back to applications',
+  applicationFieldCreated: 'Created',
+  applicationFieldUpdated: 'Last updated',
+  applicationFieldEmployer: 'Employer',
+  applicationFieldRoleType: 'Role type',
+  applicationFieldSource: 'Source',
+  applicationFieldSourceUrl: 'Link to the job ad',
+  applicationFieldAppliedOn: 'Applied on',
+  applicationFieldClosesOn: 'Closes on',
+  applicationFieldNextStep: 'Next step',
+  applicationFieldNextStepDue: 'Next step due',
+  applicationFieldResumeVersion: 'Resume version',
+  applicationFieldNotes: 'Notes',
+  applicationEditHeading: 'Details',
+  applicationEditOpen: 'Edit details',
+  applicationEditCancel: 'Cancel',
+  applicationEditNote: 'Edit the application fields below. Use the Status section to record a status change.',
+  applicationSave: 'Save changes',
+  applicationSaved: 'Changes saved.',
+  applicationUnchanged: 'Nothing was changed.',
+  applicationSaveFailedTitle: 'Could not save changes',
+  applicationUseStatusRoute: 'Status changes cannot be saved here. Use the status controls below.',
+  applicationSaveRejected: 'These changes could not be saved. Check the form and try again.',
+  applicationStatusHeading: 'Status',
+  applicationStatusLabel: 'Status',
+  applicationStatusAppliedHint: 'Marking an application as Applied requires a linked job ad with extracted text.',
+  applicationStatusSubmit: 'Update status',
+  applicationStatusUpdating: 'Updating…',
+  applicationStatusUpdated: (status) => `Status updated to ${status}.`,
+  applicationStatusUnchanged: (status) => `Status is already ${status}.`,
+  applicationStatusFailedTitle: 'Could not update status',
+  applicationStatusAtLimit:
+    'This application has reached the maximum number of status changes, so its status cannot be changed again. You can still edit its details or delete it.',
+  applicationStatusJobAdRequired:
+    'Marking this application as Applied requires a linked job ad with extracted text. Linking documents to an application is not available in the web app yet. Nothing was changed.',
+  applicationStatusRateLimited: (when) =>
+    `You have made too many changes to applications in a short time, so the status was not changed. You can try again ${when}.`,
+  applicationStatusUpdateRejected: 'Could not update the status. Try again.',
+  applicationHistoryHeading: 'Status history',
+  applicationHistoryCreated: (to) => `Created as ${to}`,
+  applicationHistoryChanged: (from, to) => `${from} to ${to}`,
+  applicationContactsHeading: 'Contacts',
+  applicationNoContacts: 'No contacts have been added yet.',
+  applicationContactAddOpen: 'Add contact',
+  applicationContactAddHeading: 'Add a contact',
+  applicationContactEditHeading: 'Edit contact',
+  applicationContactEdit: 'Edit',
+  applicationContactEditLabel: (name) => `Edit contact ${name}`,
+  applicationContactDelete: 'Delete',
+  applicationContactDeleteLabel: (name) => `Delete contact ${name}`,
+  applicationContactNameLabel: 'Name (optional)',
+  applicationContactNameHint: `Leave blank to save this contact as “${DEFAULT_CONTACT_NAME}”.`,
+  applicationContactOrgLabel: 'Organisation (optional)',
+  applicationContactRoleLabel: 'Role (optional)',
+  applicationContactEmailLabel: 'Email (optional)',
+  applicationPhonesLegend: 'Phone numbers',
+  applicationPhoneNumberRowLabel: (n) => `Phone number ${n}`,
+  applicationPhoneLabelRowLabel: (n) => `Label for phone number ${n}`,
+  applicationPhoneRemove: 'Remove',
+  applicationPhoneRemoveLabel: (n) => `Remove phone number ${n}`,
+  applicationPhoneAdd: 'Add phone number',
+  applicationPhoneLimitNote: 'Maximum number of phone numbers reached for this contact.',
+  applicationPhoneInvalidWarning: 'May be incomplete. Check this number before relying on it to match an incoming call.',
+  applicationContactSubmit: 'Save contact',
+  applicationContactSave: 'Save changes',
+  applicationContactSaving: 'Saving…',
+  applicationContactSaved: 'Contact saved.',
+  applicationContactAdded: 'Contact added.',
+  applicationContactUnchanged: 'Nothing was changed.',
+  applicationContactFailedTitle: 'Could not save contact',
+  applicationContactsAtLimit: 'No more contacts can be added to this application. Delete one to add another.',
+  applicationContactNotFound: 'That contact or application could not be found.',
+  applicationContactSaveRateLimited: (when) =>
+    `You have made too many changes to applications in a short time, so this contact was not saved. What you entered is still in the form, and you can try again ${when}.`,
+  applicationContactRejected: 'This contact could not be saved. Check the form and try again.',
+  applicationContactDeleteConfirm: (name) => `Delete “${name}”?`,
+  applicationContactDeleteBody: 'This contact and all of its phone numbers are removed from this application. This cannot be undone.',
+  applicationContactDeleteConfirmLabel: 'Delete contact',
+  applicationContactDeleting: 'Deleting…',
+  applicationContactDeleted: (name) => `Removed “${name}”.`,
+  applicationContactDeleteRateLimited: (when) =>
+    `You have made too many changes to applications in a short time, so this contact was not deleted. You can try again ${when}.`,
+  applicationContactDeleteFailed: 'Could not delete contact',
+  applicationDelete: 'Delete application',
+  applicationDeleteConfirm: (title) => `Delete “${title}”?`,
+  applicationDeleteBody:
+    'The application, its contacts, their phone numbers and its status history are removed permanently. Documents, calls and interviews linked to it are kept. This cannot be undone.',
+  applicationDeleting: 'Deleting…',
+  applicationDeleteCancel: 'Cancel',
+  applicationDeleteRateLimited: (when) =>
+    `You have made too many changes to applications in a short time, so this application was not deleted. You can try again ${when}.`,
+  applicationDeleteFailed: 'Could not delete application',
 }

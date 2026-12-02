@@ -157,7 +157,7 @@ const BUILT = [
   { name: 'Home page for a visitor not signed in, with sign-in and registration (FR-01, FR-02)', paths: ['/'] },
   { name: 'Forgotten password, and the reset page its email links to (FR-02, D-137)', paths: ['/forgot-password', '/reset-password'] },
   { name: 'Profile: the password change and the profile picture (FR-01, FR-04, D-137)', paths: ['/profile'] },
-  { name: 'Applications list and creation (CR-08)', paths: ['/applications'] },
+  { name: 'Applications list, creation and detail (CR-08)', paths: ['/applications', '/applications/:applicationId'] },
 ]
 
 /* Fixture for the FR-20 section below: a map object in the contract's own shape

@@ -71,6 +71,15 @@ copies a value of ``apps/core/constants.py``:
   offer, sort or filter by; one the server does not hold is a filter option that matches nothing,
   a status the page calls live that the phone's caller alert does not count, or a source the server
   refuses with 400.
+- ``MAXIMUM_PHONE_NUMBERS_PER_CONTACT`` (since 2 December 2026, S7-1c, CR-08): the most phone numbers
+  one contact holds. The application detail page's contact form offers no more number rows than
+  this, and at it disables "Add phone number" and says the limit is reached. A copy below the
+  server's keeps the user from adding a number the server would take; one above it offers a row
+  the server refuses with 400.
+- ``DEFAULT_CONTACT_NAME`` (since 2 December 2026, S7-1c, CR-08): the name the server gives a contact
+  saved without one. The contact form's name hint tells the user a blank name is saved as it, so a
+  drifted copy promises a name the server does not give. Held equal as a string, character for
+  character, and read only as a single-quoted string on its line (``_exported_string``).
 
 **What it does not hold.** ``TEXT.noAnswerFallback`` and ``TEXT.provenanceRemovedFallback``
 are held by the front-end suite, which reads ``apps/core/constants.py`` itself
@@ -83,7 +92,15 @@ Neither is tied here. Nor is the literal "50 MB" in ``apps/api/views.py``
 of its own. Nor are the Applications page's own words for a status:
 ``TEXT.applicationFormDraftNote`` and ``TEXT.applicationCreated`` name Draft, the server's
 ``DEFAULT_APPLICATION_STATUS``; ``TEXT.applicationsFilterStatusLive`` names the three live
-statuses; and ``pages/Applications.jsx`` picks the Offer badge by the literal ``'Offer'``.
+statuses; ``utils/applications.js`` ``applicationStatusClass``, which both Applications pages use
+since S7-1c (it was ``pages/Applications.jsx``'s until then), picks the Offer badge by the literal
+``'Offer'``; and the application detail page's ``TEXT.applicationStatusAppliedHint`` and
+``TEXT.applicationStatusJobAdRequired`` name Applied, the server's ``APPLICATION_APPLIED``, the
+status CR-02's job-ad rule guards. Nor are the field lists in ``utils/applications.js``,
+``APPLICATION_EDITABLE_FIELDS`` and ``CONTACT_SCALAR_FIELDS``, which restate the writable fields of
+``apps/api/application_serializers.py`` ``ApplicationEditSerializer`` and
+``ContactWriteSerializer``: they are the contract's field names, not values of
+``apps/core/constants.py``.
 ``LOCKOUT_WARNING_REMAINING`` is the sign-in page's own rule (Benjamin's decision 2,
 D-130) and has no server value to equal. The minutes in ``TEXT.accountMayBeLocked`` come from
 the fetched policy. ``PICTURE_EXTENSIONS`` has no server value to equal either: the server reads a
@@ -126,6 +143,17 @@ BOUNDS = [
     # sending them.
     ("APPLICATION_NEXT_STEP_MAX_LENGTH", "APPLICATION_NEXT_STEP_MAX_LENGTH"),
     ("APPLICATION_NOTES_MAX_LENGTH", "APPLICATION_NOTES_MAX_LENGTH"),
+    # CR-08's application detail page (S7-1c): the contact form offers no more number rows than
+    # this, and at it disables "Add phone number" and says so.
+    ("MAXIMUM_PHONE_NUMBERS_PER_CONTACT", "MAXIMUM_PHONE_NUMBERS_PER_CONTACT"),
+]
+
+# (the client's export, the server string it copies), each a single-quoted string on one line, held
+# equal character for character.
+STRINGS = [
+    # CR-08's application detail page (S7-1c): the contact form's name hint names the name a contact
+    # saved without one is given.
+    ("DEFAULT_CONTACT_NAME", "DEFAULT_CONTACT_NAME"),
 ]
 
 # (the client's export, the column width in apps/core/models.py it copies). The new Topic
@@ -237,6 +265,18 @@ def _exported_array(source: str, name: str) -> list[str]:
     return [_javascript_string(element) for element in re.findall(STRING_LITERAL, literal)]
 
 
+def _exported_string(source: str, name: str) -> str:
+    """`export const <name> = 'text'`, a single-quoted string alone on its line, decoded. A right-hand
+    side that is anything else fails here rather than being read in part: a template literal, a
+    double-quoted string, a string joined from parts or continued onto another line, a semicolon or a
+    comment after it. So a value written some other way cannot drop out of the comparison unseen."""
+    literal = _exported(source, name)
+    assert re.fullmatch(STRING_LITERAL, literal), (
+        f"{name} is not a one-line single-quoted string, which is all this test reads: {literal}"
+    )
+    return _javascript_string(literal)
+
+
 @pytest.mark.parametrize(("client_name", "server_name"), BOUNDS, ids=[client for client, _ in BOUNDS])
 def test_the_clients_copy_of_each_bound_equals_the_server_constant(client_source, client_name, server_name):
     client = _javascript_integer(_exported(client_source, client_name))
@@ -256,6 +296,17 @@ def test_the_clients_copy_of_each_column_width_equals_the_model_constant(client_
     assert client == server, (
         f"constants.js has {client_name} = {client}, and apps/core/models.py has "
         f"{server_name} = {server}. The screen would refuse, or allow, what the server does not."
+    )
+
+
+@pytest.mark.parametrize(("client_name", "server_name"), STRINGS, ids=[client for client, _ in STRINGS])
+def test_the_clients_copy_of_each_string_equals_the_server_constant(client_source, client_name, server_name):
+    client = _exported_string(client_source, client_name)
+    server = getattr(constants, server_name)
+    assert isinstance(server, str), f"apps/core/constants.py has {server_name} = {server!r}, not a string"
+    assert client == server, (
+        f"constants.js has {client_name} = {client!r}, and apps/core/constants.py has "
+        f"{server_name} = {server!r}. The screen would name a value the server does not use."
     )
 
 

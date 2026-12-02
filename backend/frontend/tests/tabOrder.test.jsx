@@ -363,6 +363,101 @@ describe('tab order, screen by screen', () => {
     ])
   })
 
+  it('application detail: header actions, Edit details form, status controls and contact actions follow reading order', async () => {
+    signedIn({
+      'GET /api/applications/app-1': {
+        body: {
+          application_id: 'app-1',
+          role_title: 'Graduate Data Analyst',
+          employer: 'Example Logistics Pty Ltd',
+          role_type: 'Graduate',
+          source: 'Seek',
+          source_url: 'https://jobs.example.com/1',
+          status: 'Applied',
+          applied_on: '2026-11-20',
+          closes_on: null,
+          next_step: 'Phone screen with the recruiter.',
+          next_step_due: '2026-12-05',
+          resume_version_label: '',
+          notes: '',
+          created_at: '2026-11-20T09:15:00+11:00',
+          updated_at: '2026-11-21T14:02:11+11:00',
+          status_events: [
+            {
+              status_event_id: 'event-1',
+              sequence: 1,
+              from_status: '',
+              to_status: 'Draft',
+              changed_at: '2026-11-20T09:15:00+11:00',
+            },
+          ],
+          contacts: [
+            {
+              contact_id: 'contact-1',
+              name: 'Pat Placeholder',
+              organisation: 'Example Talent Partners',
+              role: 'Recruiter',
+              email: 'pat.placeholder@example.com',
+              phone_numbers: [
+                {
+                  phone_number_id: 'phone-1',
+                  e164: '+61491570156',
+                  label: 'Mobile',
+                  valid: true,
+                },
+              ],
+            },
+          ],
+          documents: [],
+          meetings: [],
+        },
+      },
+    })
+    renderApp('/applications/app-1')
+    await screen.findByRole('heading', { level: 1, name: 'Graduate Data Analyst' })
+
+    const stopsRead = walk()
+    expectOrder(stopsRead, [
+      'Skip to content',
+      TEXT.searchFieldLabel,
+      TEXT.dashboardHeading,
+      TEXT.applicationsHeading,
+      TEXT.repositoryHeading,
+      'Log out',
+      TEXT.applicationBackToList,
+      TEXT.applicationDelete,
+      TEXT.applicationEditOpen,
+      'https://jobs.example.com/1',
+      TEXT.applicationStatusLabel,
+      TEXT.applicationStatusSubmit,
+      TEXT.applicationContactAddOpen,
+      TEXT.applicationContactEditLabel('Pat Placeholder'),
+      TEXT.applicationContactDeleteLabel('Pat Placeholder'),
+    ])
+
+    fireEvent.click(screen.getByRole('button', { name: TEXT.applicationEditOpen }))
+    const roleTitleInput = await screen.findByLabelText(TEXT.applicationRoleTitleLabel)
+    await waitFor(() => expect(document.activeElement).toBe(roleTitleInput))
+
+    const stopsEdit = walk()
+    expectOrder(stopsEdit, [
+      TEXT.applicationRoleTitleLabel,
+      TEXT.applicationEmployerLabel,
+      TEXT.applicationRoleTypeLabel,
+      TEXT.applicationSourceLabel,
+      TEXT.applicationSourceUrlLabel,
+      TEXT.applicationAppliedOnLabel,
+      TEXT.applicationClosesOnLabel,
+      TEXT.applicationNextStepDueLabel,
+      TEXT.applicationResumeVersionLabel,
+      TEXT.applicationNextStepLabel,
+      TEXT.applicationNotesLabel,
+      TEXT.applicationSave,
+      TEXT.applicationEditCancel,
+      TEXT.applicationStatusLabel,
+    ])
+  })
+
   it('upload: the file picker is reachable first in the form, then the queue options, then the action', async () => {
     signedIn({})
     renderApp('/upload')

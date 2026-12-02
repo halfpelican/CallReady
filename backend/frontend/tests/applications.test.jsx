@@ -5,7 +5,7 @@
  * Exercises the full App shell, routing and auth provider against `serveApi`
  * (mocked at fetch) using synthetic contract examples only.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useLayoutEffect } from 'react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
@@ -259,8 +259,11 @@ describe('CR-08 / S7-1b: /applications list and create', () => {
         expect(within(table).getByRole('columnheader', { name: heading })).toBeTruthy()
       }
 
-      // Role titles are plain text in S7-1b (no links inside the table).
-      expect(within(table).queryByRole('link')).toBeNull()
+      // Each row's Role cell links to its application detail page.
+      for (const record of records) {
+        const link = within(table).getByRole('link', { name: record.role_title })
+        expect(link.getAttribute('href')).toBe(`/applications/${encodeURIComponent(record.application_id)}`)
+      }
 
       // Every exact status string appears verbatim.
       for (const status of APPLICATION_STATUS_VALUES) {
@@ -548,6 +551,8 @@ describe('CR-08 / S7-1b: /applications list and create', () => {
 
       expect(await screen.findByText(TEXT.applicationCreatedTitle)).toBeTruthy()
       expect(screen.getByText(TEXT.applicationCreated('Security Graduate', 'Example Rail Pty Ltd'))).toBeTruthy()
+      const viewLink = screen.getByRole('link', { name: TEXT.applicationViewLink })
+      expect(viewLink.getAttribute('href')).toBe('/applications/app-new')
       expect(await screen.findByRole('rowheader', { name: 'Security Graduate' })).toBeTruthy()
       await waitFor(() =>
         expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: TEXT.applicationsHeading })),
@@ -787,6 +792,42 @@ describe('CR-08 / S7-1b: /applications list and create', () => {
       fireEvent.click(within(form).getByRole('button', { name: TEXT.applicationSubmit }))
       expect(await screen.findByText(TEXT.sessionExpired)).toBeTruthy()
       await waitFor(() => expect(LOCATION.current.pathname).toBe('/login'))
+    })
+
+    it('preserves list query state in table links and announces deletion when returning from detail', async () => {
+      const record = makeApplication({ application_id: 'app-7', role_title: 'Platform Engineer' })
+      serveApi({
+        'GET /api/auth/me': { body: EMPLOYEE },
+        'GET /api/applications': { body: [record] },
+        'GET /api/applications/app-7': {
+          body: {
+            ...record,
+            status_events: [],
+            contacts: [],
+            documents: [],
+            meetings: [],
+          },
+        },
+      })
+      renderApplications('/applications?status=live&q=platform')
+
+      const link = await screen.findByRole('link', { name: 'Platform Engineer' })
+      expect(link.getAttribute('href')).toBe('/applications/app-7')
+      fireEvent.click(link)
+      await waitFor(() => expect(LOCATION.current.pathname).toBe('/applications/app-7'))
+      expect(LOCATION.current.state).toEqual({ from: '?status=live&q=platform' })
+
+      cleanup()
+      serveApi({
+        'GET /api/auth/me': { body: EMPLOYEE },
+        'GET /api/applications': { body: [] },
+      })
+      renderApplications({ pathname: '/applications', search: '?status=live', state: { deleted: 'Platform Engineer' } })
+
+      expect(await screen.findByText(TEXT.applicationsDeleted('Platform Engineer'))).toBeTruthy()
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: TEXT.applicationsHeading })),
+      )
     })
   })
 })

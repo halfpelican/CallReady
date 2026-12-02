@@ -393,9 +393,8 @@ describe('S7-1a: CallReady branding, navigation and wording', () => {
     })
 
     const totalsPanel = await screen.findByRole('region', { name: 'Indexed items' })
-    expect(within(totalsPanel).getByRole('link', { name: 'Calls and interviews' }).getAttribute('href')).toBe(
-      '/meetings',
-    )
+    const callsLink = await within(totalsPanel).findByRole('link', { name: 'Calls and interviews' })
+    expect(callsLink.getAttribute('href')).toBe('/meetings')
     expect(
       within(totalsPanel).getByText('Documents, calls and interviews whose status is Indexed, within the active filters.'),
     ).toBeTruthy()

@@ -191,6 +191,32 @@ const APPLICATIONS = {
   },
 }
 
+const APPLICATION_DETAIL = {
+  api: {
+    [`GET /api/applications/${APPLICATION.application_id}`]: {
+      body: {
+        ...APPLICATION,
+        status_events: [
+          {
+            status_event_id: 'event-1',
+            sequence: 1,
+            from_status: '',
+            to_status: APPLICATION.status ?? 'Draft',
+            changed_at: APPLICATION.created_at ?? '2026-11-20T09:15:00+11:00',
+          },
+        ],
+        contacts: [],
+        documents: [],
+        meetings: [],
+      },
+    },
+  },
+  async settled() {
+    await pageHeading(APPLICATION.role_title)
+    await screen.findByRole('heading', { level: 2, name: TEXT.applicationContactsHeading })
+  },
+}
+
 const UPLOAD = {
   api: {},
   settled: () => pageHeading('Upload documents'),
@@ -434,6 +460,7 @@ export const WALK = [
   ...asEachRole('/dashboard', DASHBOARD),
   ...asEachRole('/admin', DASHBOARD),
   ...asEachRole('/applications', APPLICATIONS),
+  ...asEachRole(`/applications/${APPLICATION.application_id}`, APPLICATION_DETAIL),
   ...asEachRole('/upload', UPLOAD),
   ...asEachRole('/documents', DOCUMENTS),
   ...asEachRole(`/documents/${DOCUMENT.doc_id}`, DOCUMENT_DETAIL),

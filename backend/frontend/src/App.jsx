@@ -13,6 +13,7 @@ import Notice from './components/Notice.jsx'
 import SearchField from './components/SearchField.jsx'
 import { APP_TITLE, dashboardPathForRole, ROLES, TEXT } from './constants.js'
 import AccessDenied from './pages/AccessDenied.jsx'
+import ApplicationDetail from './pages/ApplicationDetail.jsx'
 import Applications from './pages/Applications.jsx'
 import Ask from './pages/Ask.jsx'
 import Dashboard from './pages/Dashboard.jsx'
@@ -208,6 +209,7 @@ export default function App() {
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="admin" element={<Dashboard />} />
             <Route path="applications" element={<Applications />} />
+            <Route path="applications/:applicationId" element={<ApplicationDetail />} />
             <Route path="profile" element={<Profile />} />
             {/* FR-08 upload; FR-15's repository, with its filters and sort in
                 the query string; FR-09 transcript ingestion and the full stored

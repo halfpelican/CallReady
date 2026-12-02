@@ -20,15 +20,17 @@ passes on a machine with nothing but Python.
 **Where the server's constants are.** The platform's codes that the client copies are constants of
 ``apps/api/views.py``. CallReady's application routes (CR-01, S2-2) send theirs from
 ``apps/api/application_views.py``, which lives apart from ``views.py`` so that a later merge of
-the platform's code does not meet CallReady's in the same file. ``SERVER_MODULES`` names those
-two, and no other module is searched. A code is found in the module whose own source assigns it
-at the top level, and in exactly one of them. None means the client copies a code the server does
-not define, or one renamed under it; two would let a screen equal one value while a route sends
-the other. A module that only imports a code does not hold it here: ``application_views.py`` sends
-``JOB_AD_REQUIRED_CODE``, which it imports from ``apps/applications/models.py``, so to this test
-that code is the model's and not the view's. The value compared is the imported module's, the one
-the views send, not the text of its source. Each module named must define a code the client
-exports, so the list does not keep a module that holds none.
+the platform's code does not meet CallReady's in the same file, and one from
+``apps/applications/models.py``: ``JOB_AD_REQUIRED_CODE``, the code of the model's own refusal of
+Applied (CR-02, S2-3), which ``application_views.py`` imports and sends. ``SERVER_MODULES`` names
+those three, and no other module is searched. A code is found in the module whose own source
+assigns it at the top level, and in exactly one of them. None means the client copies a code the
+server does not define, or one renamed under it; two would let a screen equal one value while a
+route sends the other. A module that only imports a code does not hold it here, so to this test
+``JOB_AD_REQUIRED_CODE`` is the model's and not the view's, and the models module has been listed
+for it since the client first copied it (S7-1c, 2 December 2026). The value compared is the
+imported module's, the one the views send, not the text of its source. Each module named must
+define a code the client exports, so the list does not keep a module that holds none.
 
 Beyond the copies listed in ``CLIENT_COPIES``, every ``*_CODE`` the client exports must be a
 constant of one of those modules with the same value, so a new copy is held to the same rule from
@@ -48,6 +50,40 @@ from any other 409. A drifted copy reads the cap as an ordinary refusal: the pag
 check the form, which cannot help, and never says to delete an application to add another. Its
 server constant is in ``apps/api/application_views.py``. It is listed in ``CLIENT_COPIES`` for the
 reason ``ACCOUNT_LOCKED_CODE`` is.
+
+**CR-08 (S7-1c, 2 December 2026) adds four, on the application detail page**, each in
+``frontend/src/api/applications.js`` and each listed in ``CLIENT_COPIES`` for the reason
+``ACCOUNT_LOCKED_CODE`` is.
+
+- ``STATUS_ROUTE_CODE`` is how the details form tells the 400 that ``PATCH /api/applications/{id}``
+  answers a body naming ``status`` from a 400 of field errors. The page's own edit never sends
+  ``status``, so it meets the code only if that changes. A drifted copy reads the refusal as a
+  field-error 400 naming no field, and the page says to check the form rather than that the status
+  has its own control. Its server constant is in ``apps/api/application_views.py``.
+- ``TOO_MANY_STATUS_CHANGES_CODE`` is how the status section tells the 409 that
+  ``POST /api/applications/{id}/status`` answers an application whose history holds
+  ``MAXIMUM_STATUS_EVENTS_PER_APPLICATION`` events from that route's other 409, the job ad's. A
+  drifted copy says to try again, which cannot help, and never says that the status cannot change
+  again while the details can still be edited. Its server constant is in
+  ``apps/api/application_views.py``.
+- ``JOB_AD_REQUIRED_CODE`` is how the status section tells the same route's 409 for Applied without
+  a job ad's text from the history cap's. A drifted copy says to try again, for a refusal no retry
+  clears, and never names the job ad. Its server constant is in ``apps/applications/models.py``
+  (above). ``POST /api/applications`` sends the same code with a 400 for an application created as
+  Applied; the Applications page's add form sends no status, and does not branch on it.
+- ``TOO_MANY_CONTACTS_CODE`` is how the contact form tells the 409 that
+  ``POST /api/applications/{id}/contacts`` answers an application holding
+  ``MAXIMUM_CONTACTS_PER_APPLICATION`` contacts from any other 409. A drifted copy asks the user to
+  check the form, which cannot help, and never says to delete a contact to add another. Its server
+  constant is in ``apps/api/application_views.py``.
+
+**What this file does not hold: the status a code comes with.** Every screen branches on the status
+first and on the code inside it (``use_status_route`` inside the 400 arm, the other three inside the
+409 arm), so a route that kept its code and changed its status would be read by the wrong arm while
+this test still passed. Each status is pinned on the server by the route's own tests
+(``test_cr01_applications.py``, ``test_cr01_status.py``, ``test_cr01_contacts.py`` and
+``test_cr02_applied.py``), and the front-end fixtures pair each code with its status as
+``docs/api-contract.md`` does; nothing ties the two sides' pairings to each other.
 """
 
 from __future__ import annotations
@@ -61,6 +97,7 @@ import pytest
 from django.conf import settings
 
 from apps.api import application_views, views
+from apps.applications import models as application_models
 
 FRONTEND_SOURCE = Path(settings.BASE_DIR) / "frontend" / "src"
 
@@ -69,6 +106,7 @@ FRONTEND_SOURCE = Path(settings.BASE_DIR) / "frontend" / "src"
 SERVER_MODULES = [
     views,  # the platform's routes
     application_views,  # CallReady's application routes (CR-01, CR-02)
+    application_models,  # CR-02's rule for Applied: JOB_AD_REQUIRED_CODE, which application_views imports
 ]
 
 # The client's copies the screens branch on, and the file each one is exported from. The server
@@ -88,6 +126,13 @@ CLIENT_COPIES = [
     # CR-08 (S7-1b): the Applications page tells the create's 409 for an account at its cap from
     # any other 409 by this, and only then says to delete an application to add another.
     ("TOO_MANY_APPLICATIONS_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
+    # CR-08 (S7-1c): the application detail page tells the edit's 400 for a body naming `status`,
+    # the status route's two 409s (its history cap, and Applied without the job ad's text) and the
+    # contact cap's 409 each from any other refusal of its status by these.
+    ("STATUS_ROUTE_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
+    ("TOO_MANY_STATUS_CHANGES_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
+    ("JOB_AD_REQUIRED_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
+    ("TOO_MANY_CONTACTS_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
 ]
 
 # `export const NAME_CODE = '...'`, a single-quoted string on one line, as both files write it.
@@ -166,8 +211,8 @@ def test_the_clients_copy_of_each_in_flight_code_equals_the_one_the_server_sends
     assert client[name] == server, (
         f"{path.name} has {name} = {client[name]!r}, and {module} sends {server!r}. The screen "
         "would not tell the reply that carries it from another of the same status: an in-flight "
-        "429 from the rate limit's, or the locked account's 403 or the application cap's 409 from "
-        "any other."
+        "429 from the rate limit's, or a coded 400, 403 or 409 (the locked account, a cap, the "
+        "status route, the job ad rule) from any other."
     )
 
 

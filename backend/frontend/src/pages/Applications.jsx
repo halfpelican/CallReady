@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { createApplication, listApplications, TOO_MANY_APPLICATIONS_CODE } from '../api/applications.js'
 import { ApiError } from '../api/client.js'
 import { ActiveFilterList, SortHeader } from '../components/Browse.jsx'
@@ -10,9 +10,7 @@ import SelectInput from '../components/SelectInput.jsx'
 import TextAreaInput from '../components/TextAreaInput.jsx'
 import TextInput from '../components/TextInput.jsx'
 import {
-  APPLICATION_SOURCE_VALUES,
   APPLICATION_STATUS_VALUES,
-  LIVE_APPLICATION_STATUSES,
   TEXT,
 } from '../constants.js'
 import useApiResource from '../hooks/useApiResource.js'
@@ -21,6 +19,8 @@ import {
   APPLICATION_STATUS_LIVE,
   applicationListParamsFromState,
   applicationListStateFromParams,
+  applicationSourceOptions,
+  applicationStatusClass,
   filterApplications,
   sortApplications,
   validateApplicationCreate,
@@ -60,13 +60,7 @@ const EMPTY_FORM = {
   notes: '',
 }
 
-const SOURCE_OPTIONS = [
-  { value: '', label: TEXT.applicationSourceNone },
-  ...APPLICATION_SOURCE_VALUES.map((value) => ({
-    value,
-    label: TEXT.applicationSourceLabels[value] ?? value,
-  })),
-]
+const SOURCE_OPTIONS = applicationSourceOptions()
 
 const STATUS_FILTER_OPTIONS = [
   { value: '', label: TEXT.applicationsFilterStatusAll },
@@ -82,12 +76,6 @@ const COLUMNS = [
   { field: 'closes_on', label: TEXT.applicationsColumnCloses },
   { field: 'next_step_due', label: TEXT.applicationsColumnNextStep },
 ]
-
-function statusBadgeClass(status) {
-  if (LIVE_APPLICATION_STATUSES.includes(status)) return 'application-status application-status--live'
-  if (status === 'Offer') return 'application-status application-status--offer'
-  return 'application-status application-status--neutral'
-}
 
 function formatOptionalDate(isoDate) {
   if (!isoDate) return ''
@@ -147,7 +135,7 @@ function SearchFilterForm({ applied, onApply }) {
  * The applications list table as a pure view. All values come from the caller's
  * own applications and are rendered strictly as text.
  */
-export function ApplicationsTable({ applications, sort, onSort }) {
+export function ApplicationsTable({ applications, sort, onSort, linkState }) {
   return (
     <div className="table-scroll" role="region" aria-labelledby="applications-list-heading" tabIndex={0}>
       <table className="data-table">
@@ -173,11 +161,16 @@ export function ApplicationsTable({ applications, sort, onSort }) {
             return (
               <tr key={application.application_id}>
                 <th scope="row" className="data-table__title">
-                  {application.role_title}
+                  <Link
+                    to={`/applications/${encodeURIComponent(application.application_id)}`}
+                    state={linkState}
+                  >
+                    {application.role_title}
+                  </Link>
                 </th>
                 <td>{application.employer}</td>
                 <td className="data-table__status">
-                  <span className={statusBadgeClass(application.status)}>{application.status}</span>
+                  <span className={applicationStatusClass(application.status)}>{application.status}</span>
                 </td>
                 <td className="data-table__meta">
                   <DateCell isoDate={application.applied_on} />
@@ -214,9 +207,11 @@ export function ApplicationsTable({ applications, sort, onSort }) {
  */
 export default function Applications() {
   useDocumentTitle(TEXT.applicationsHeading)
+  const location = useLocation()
   const [params, setParams] = useSearchParams()
   const applied = applicationListStateFromParams(params)
   const query = applicationListParamsFromState(applied).toString()
+  const deletedTitle = typeof location.state?.deleted === 'string' ? location.state.deleted : null
 
   const applicationsResource = useApiResource(listApplications)
   const applications = applicationsResource.data ?? []
@@ -235,6 +230,10 @@ export default function Applications() {
   const roleTitleRef = useRef(null)
   const errorSummaryRef = useRef(null)
   const listHeadingRef = useRef(null)
+
+  useEffect(() => {
+    if (deletedTitle) headingRef.current?.focus()
+  }, [deletedTitle])
 
   useEffect(() => {
     if (!focusRequest) return
@@ -337,7 +336,10 @@ export default function Applications() {
       setFieldErrors({})
       setFormError(null)
       setFormOpen(false)
-      setCreatedNotice(TEXT.applicationCreated(roleTitle, employer))
+      setCreatedNotice({
+        message: TEXT.applicationCreated(roleTitle, employer),
+        applicationId: created?.application_id ?? null,
+      })
       setFocusRequest({ target: 'heading' })
       applicationsResource.reload()
     } catch (error) {
@@ -397,6 +399,7 @@ export default function Applications() {
       <ApplicationsTable
         applications={visible}
         sort={applied.sort}
+        linkState={{ from: location.search }}
         onSort={(next) => updateParams({ sort: next })}
       />
     )
@@ -409,9 +412,25 @@ export default function Applications() {
       </h1>
       <p className="repository-page__intro">{TEXT.applicationsIntro}</p>
 
+      {deletedTitle && !createdNotice ? (
+        <Notice variant="info">
+          <p>{TEXT.applicationsDeleted(deletedTitle)}</p>
+        </Notice>
+      ) : null}
+
       {createdNotice ? (
         <Notice variant="info" title={TEXT.applicationCreatedTitle}>
-          {createdNotice}
+          <p>{createdNotice.message}</p>
+          {createdNotice.applicationId ? (
+            <p>
+              <Link
+                to={`/applications/${encodeURIComponent(createdNotice.applicationId)}`}
+                state={{ from: location.search }}
+              >
+                {TEXT.applicationViewLink}
+              </Link>
+            </p>
+          ) : null}
         </Notice>
       ) : null}
 
