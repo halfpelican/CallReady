@@ -593,13 +593,17 @@ The reply, not answered:
 
 ```json
 {"answered": false,
- "message": "This question cannot be answered from the available knowledge base.",
+ "message": "This question cannot be answered from the available documents, calls and interviews.",
  "result_count": 0, "statements": [], "sources": [],
  "partial_matches": [{"source_type": "document", "source_id": "uuid",
                       "title": "Parental leave guidance",
                       "date": "2026-07-14T11:30:00+10:00"}],
  "conversation": null}
 ```
+
+`message` is `NO_ANSWER_MESSAGE` (`apps/core/constants.py`), fixed text defined once (D-27). Its
+words are CallReady's since S7-1e (C-17, in the repository root's `docs/decisions/`), which replaced
+D-27's wording and kept its rule.
 
 **The key set is the same on every exit**, so the two shapes above are one shape with
 different contents. That is one branch in the front end rather than two response formats,
@@ -875,7 +879,7 @@ with fresh identifiers, so the passage still exists word for word under a new id
 reprocess that fails leaves none at all**, because it deletes the chunks before running the
 pipeline and a decided failure commits, and FR-15's deletion removes the material for good. The turn carries no statements
 (invariant 6) and its own message, because `NO_ANSWER_MESSAGE` would tell the reader their
-question cannot be answered from the knowledge base, which asserts a corpus state that is false on a failed
+question cannot be answered from the available documents, calls and interviews, which asserts a corpus state that is false on a failed
 reprocess and on FR-15's deletion. Its own message promises nothing about the corpus for that
 reason. **No count of what was lost**, in either state. The response shape did not change
 with D-67: no field carries `chunk_uuid`, and no passage text is stored to return. Since D-78 a
@@ -2394,9 +2398,9 @@ address.
   as typed:
 
   ```text
-  Subject: Reset your Organisational Knowledge Platform password
+  Subject: Reset your CallReady password
 
-  Someone asked to reset the password of your Organisational Knowledge Platform account.
+  Someone asked to reset the password of your CallReady account.
 
   To choose a new password, open this link:
 
@@ -2407,6 +2411,8 @@ address.
   If you did not ask, you can ignore this email: your password is unchanged.
   ```
 
+  - The email names CallReady (`PLATFORM_NAME` in `apps/accounts/password_reset.py`), the web app's
+    page title, since S7-1e (C-17). Until then it named the Organisational Knowledge Platform.
   - `uid` is the account's id, URL-safe base64 with no padding; `token` is a Django password reset
     token whose time is read in UTC (`apps.accounts.password_reset.token_generator`). The page at
     `/reset-password` posts both, with the new password, to `confirm`.

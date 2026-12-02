@@ -51,14 +51,15 @@ outcomes carry the same tuple.
 carries ``source_type`` and ``source_id``; the presentation layer resolves a title and a
 date onto them (``apps/api/answers.py``) and nothing resolves a snippet, because there is
 no field for one to go in. A fragment of source text sitting underneath a message that has
-just said the question cannot be answered from the knowledge base reads as a partial
-answer — an uncited factual statement in everything but name, which is CLAUDE.md invariant
-6 arriving through a side door, and FR-12's own "does not present a speculative answer" in
-the same breath as the sentence this module implements. A title, a type and a date are not
-a claim about the organisation: they are an offer to go and read something, which is what
-the clause asks for. Keeping the text unreachable from the object the view holds is the
-same guarantee ``RetrievalOutcome`` makes by carrying no rejected statements — a structure
-that cannot leak beats a view that chose not to.
+just said the question cannot be answered from the available documents, calls and
+interviews reads as a partial answer — an uncited factual statement in everything but
+name, which is CLAUDE.md invariant 6 arriving through a side door, and FR-12's own "does
+not present a speculative answer" in the same breath as the sentence this module
+implements. A title, a type and a date are not a claim about the organisation: they are
+an offer to go and read something, which is what the clause asks for. Keeping the text
+unreachable from the object the view holds is the same guarantee ``RetrievalOutcome``
+makes by carrying no rejected statements — a structure that cannot leak beats a view that
+chose not to.
 
 **One entry per source, not one per chunk.** ``search.py`` settled the same question the
 same way and its argument carries over: a document with five near-miss chunks would be

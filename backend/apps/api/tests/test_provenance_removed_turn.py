@@ -30,7 +30,8 @@ was re-scoped would disclose exactly that.
 **What state 3 must not say, and what it must not stay silent about.** No statements —
 invariant 6 stands, and a statement without its citation is what it forbids. But not
 NO_ANSWER_MESSAGE either: that text says the question cannot be answered from the available
-knowledge base, which is false of a turn that WAS answered from material still in the corpus.
+documents, calls and interviews, which is false of a turn that WAS answered from material still
+in the corpus.
 The interface stating something untrue about the corpus is not a security measure, it is a
 lie, and a user who acts on it stops asking a question the system can answer.
 
@@ -199,9 +200,9 @@ def test_a_turn_whose_cited_chunks_were_deleted_says_so_instead_of_no_answer(
     row, and now leaves it with ``chunk_id`` NULL. The rendering asserted is the same.)
 
     The reader is told the answer's sources are no longer on record. They are NOT told the
-    question cannot be answered from the knowledge base, which is what the turn said before
-    this change and which is false: the material is still there, re-embedded, under new
-    identifiers.
+    question cannot be answered from the available documents, calls and interviews, which is
+    what the turn said before this change and which is false: the material is still there,
+    re-embedded, under new identifiers.
     """
     user = session_client.user
     document, chunk = make_indexed_document(

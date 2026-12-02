@@ -122,9 +122,10 @@ CONTRACT_REFUSED_LINK = {
     "detail": "This password reset link does not work. It may have expired or been used already; ask "
     "for a new one."
 }
-CONTRACT_SUBJECT = "Reset your Organisational Knowledge Platform password"
+# The email has named CallReady since S7-1e (C-17).
+CONTRACT_SUBJECT = "Reset your CallReady password"
 CONTRACT_EMAIL_TEXT = (
-    "Someone asked to reset the password of your Organisational Knowledge Platform account.\n"
+    "Someone asked to reset the password of your CallReady account.\n"
     "\n"
     "To choose a new password, open this link:\n"
     "\n"

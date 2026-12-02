@@ -91,8 +91,8 @@ THREAD_NAME = "password-reset-email"
 # The SPA's page for a reset link: it reads uid and token from the address and posts them, with the
 # new password, to POST /api/auth/password-reset/confirm. config.spa.index serves it like any page.
 RESET_PAGE_PATH = "/reset-password"
-# What the email calls the platform: frontend/index.html's <title>.
-PLATFORM_NAME = "Organisational Knowledge Platform"
+# What the email calls the platform: frontend/index.html's <title>. CallReady since S7-1e (C-17).
+PLATFORM_NAME = "CallReady"
 EMAIL_SUBJECT = f"Reset your {PLATFORM_NAME} password"
 
 # The reset email threads this process has started and not yet finished. Read and changed only

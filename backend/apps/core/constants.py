@@ -623,8 +623,9 @@ CACHE_MAX_ENTRIES = 100_000
 ASK_IN_FLIGHT_MARGIN_SECONDS = MAXIMUM_EMBED_ATTEMPTS * (5 + 600) + 60  # 1,875 s
 
 # --- No-answer response (FR-12; CLAUDE.md invariants 6 and 7) ------------------------
-# replace it with the proposal's text when the coordinator has it. Defined once.
-NO_ANSWER_MESSAGE = "This question cannot be answered from the available knowledge base."
+# Fixed text, defined once (D-27). The words are CallReady's since S7-1e (C-17), which replaced
+# D-27's wording and kept its rule. frontend/tests/fakeApi.js reads this line (serverText).
+NO_ANSWER_MESSAGE = "This question cannot be answered from the available documents, calls and interviews."
 
 # What a STORED turn says when none of its citation rows still points at an existing chunk
 # (Stage 4 item 1c; the condition restated by D-67, Stage 5 item 1a).
@@ -637,9 +638,9 @@ NO_ANSWER_MESSAGE = "This question cannot be answered from the available knowled
 # ``chunk_uuid`` kept for FR-12's traceability record, and the serializer reads a NULL-chunk
 # row exactly as a destroyed one. A turn in that state was answered, and nothing about the
 # knowledge base has stopped being able to answer it — so telling the reader their question
-# "cannot be answered from the available knowledge base" is the interface stating something
-# untrue about the corpus. ``apps/api/tests/test_fr12_traceability_survives_reprocess.py``
-# records what happens to the rows.
+# "cannot be answered from the available documents, calls and interviews" is the interface
+# stating something untrue about the corpus.
+# ``apps/api/tests/test_fr12_traceability_survives_reprocess.py`` records what happens to the rows.
 #
 # **What it may and may not say.** It says the answer's own sources are no longer on record.
 # It does not mention permissions, withholding or restriction in any form: this state says
@@ -650,8 +651,8 @@ NO_ANSWER_MESSAGE = "This question cannot be answered from the available knowled
 # existing chunk, before any scoping. No count of anything removed, for the same reason.
 # Shown for a turn that WAS answered and none of whose AnswerCitation rows still points at a
 # chunk. It is a second fixed text rather than a reuse of NO_ANSWER_MESSAGE, because that one
-# says the question cannot be answered from the available knowledge base, which is a claim about
-# the corpus and is not what happened here.
+# says the question cannot be answered from the available documents, calls and interviews, which
+# is a claim about the corpus and is not what happened here.
 #
 # The second sentence deliberately promises NOTHING about what asking again will return. An
 # earlier version said "for an answer from the current material", and that was false on two of

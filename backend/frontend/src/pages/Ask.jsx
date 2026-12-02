@@ -120,7 +120,7 @@ const FIELDS = ['question', 'conversation_id']
  *   the turn was answered and none of its citations still points at a chunk: a
  *   reprocess, a re-index or FR-15's deletion removed them, and since D-67 each
  *   survives only as a record whose chunk is NULL. No statements, and not the no-answer
- *   copy either, because "this cannot be answered from the knowledge base" is a
+ *   copy either, because "this cannot be answered from the available documents, calls and interviews" is a
  *   claim about the corpus, and this state makes none: a re-index or a successful
  *   reprocess leaves the material indexed, while a failed reprocess and FR-15's
  *   deletion leave none of it. See the paths enumerated at

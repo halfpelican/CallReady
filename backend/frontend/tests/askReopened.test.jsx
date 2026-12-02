@@ -191,7 +191,7 @@ describe('Stage 4 item 1c: the provenance-removed state', () => {
     expect(within(turn).queryByRole('region', { name: TEXT.sourcesHeading })).toBeNull()
     expect(turn.textContent).not.toContain(LEAVE_POLICY.title)
 
-    // Not "this cannot be answered from the knowledge base", which is a claim about
+    // Not "this cannot be answered from the available documents, calls and interviews", which is a claim about
     // the corpus this state does not make.
     expect(turn.textContent).not.toContain(TEXT.noAnswerTitle)
     expect(turn.textContent).not.toContain(NO_ANSWER_MESSAGE)

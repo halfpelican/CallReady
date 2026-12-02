@@ -438,6 +438,7 @@ describe('S7-1a: CallReady branding, navigation and wording', () => {
     expect(await screen.findByText('This cannot be answered from the available material')).toBeTruthy()
     expect(screen.getByText('No answer could be found in the available material.')).toBeTruthy()
     expect(screen.getByText(NO_ANSWER_MESSAGE)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/knowledge base/i)
     const matchLink = screen.getByRole('link', { name: MEETING.title })
     expect(matchLink.closest('li').textContent).toContain('Type: Call or interview')
   })

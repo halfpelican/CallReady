@@ -304,9 +304,9 @@ export function PartialMatches({ idPrefix, results }) {
  *   count.
  *
  * The provenance state is NOT given the no-answer copy, which says the question
- * cannot be answered from the available knowledge base. That sentence is false of a
- * turn whose material is still indexed, and a reader who believes it stops asking a
- * question the system can answer.
+ * cannot be answered from the available documents, calls and interviews. That
+ * sentence is false of a turn whose material is still indexed, and a reader who
+ * believes it stops asking a question the system can answer.
  *
  * Rendered here rather than inline in the Ask screen so that the three states can
  * be exercised on their own. Before D-62 this layer had no test runner, and these

@@ -75,6 +75,13 @@ MEETING_PASSAGE_TEXT = "The group agreed the leave embargo ends in March."
 RESTRICTED_TITLE = "Board remuneration review"
 RESTRICTED_PASSAGE_TEXT = "Directors accrue leave at twice the ordinary rate."
 
+# docs/api-contract.md's not-answered reply quotes the sentence word for word, in CallReady's
+# words since S7-1e (C-17). The tests that compare with NO_ANSWER_MESSAGE would pass a rewording,
+# which changes both.
+CONTRACT_NO_ANSWER_MESSAGE = (
+    "This question cannot be answered from the available documents, calls and interviews."
+)
+
 BELOW = 0.10
 ABOVE = 0.80
 assert BELOW < RELEVANCE_THRESHOLD < ABOVE
@@ -420,6 +427,16 @@ def test_no_answer_path_a_returns_the_fixed_message_and_no_passages(
     assert body["result_count"] == 0
     assert body["statements"] == [] and body["sources"] == []
     assert service.generate_calls == []
+
+
+def test_the_no_answer_message_is_the_contracts_words(session_client, service, unanswerable):
+    """The not-answered reply's message, from both roles, is the sentence the contract quotes
+    (C-17). The two paths return one reply byte for byte (below), so path A stands for both."""
+    response = ask(session_client.client)
+
+    assert response.status_code == 200
+    assert response.json()["message"] == CONTRACT_NO_ANSWER_MESSAGE
+    assert NO_ANSWER_MESSAGE == CONTRACT_NO_ANSWER_MESSAGE
 
 
 def test_no_answer_path_b_returns_the_same_reply_from_both_roles(

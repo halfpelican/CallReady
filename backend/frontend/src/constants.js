@@ -1626,11 +1626,11 @@ export const TEXT = {
   noAnswerTitle: 'This cannot be answered from the available material',
   // The server sends the fixed text; this is the copy used only if a reply
   // somehow carries none, so the state always says something plain.
-  noAnswerFallback: 'This question cannot be answered from the available knowledge base.',
+  noAnswerFallback: 'This question cannot be answered from the available documents, calls and interviews.',
   // A stored turn that WAS answered and none of whose citations still points at a
   // chunk — `provenance_removed` on the turn (Stage 4 item 1c, D-67). Not the
   // no-answer copy above, which would tell the reader their question cannot be
-  // answered from the knowledge base. That is a claim about the corpus, and this
+  // answered from the available documents, calls and interviews. That is a claim about the corpus, and this
   // state makes none: after a re-index or a successful reprocess the material is
   // still indexed under new identifiers, and a user who believed the no-answer
   // sentence would stop asking a question the system can answer; after a failed

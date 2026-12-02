@@ -1482,8 +1482,8 @@ class ConversationTurnSerializer(serializers.Serializer):
     citation is exactly what it forbids; a NULL-chunk row's ``statement_text`` is never read
     into a body. No sources either, even where a passage the turn consulted but did not cite
     is still in the corpus: a panel under a turn with no answer is the panel of nothing. But
-    **not** NO_ANSWER_MESSAGE, which says the question cannot be answered
-    from the available knowledge base: that is untrue of a turn that was answered from
+    **not** NO_ANSWER_MESSAGE, which says the question cannot be answered from the
+    available documents, calls and interviews: that is untrue of a turn that was answered from
     material a re-index left in the corpus, and a false statement about the corpus is the
     interface lying to the user rather than protecting them.
     ``PROVENANCE_REMOVED_MESSAGE`` says what happened to the record, and
@@ -1574,9 +1574,10 @@ class ConversationTurnSerializer(serializers.Serializer):
             return None
         if self.get_provenance_removed(turn):
             # NO_ANSWER_MESSAGE here would tell the reader their question cannot be answered
-            # from the knowledge base, which is a claim about the corpus: it was answered, and
-            # what is gone is the chunks it cited. See PROVENANCE_REMOVED_MESSAGE for the
-            # paths that reach this state and why the message promises nothing about them.
+            # from the available documents, calls and interviews, which is a claim about the
+            # corpus: it was answered, and what is gone is the chunks it cited. See
+            # PROVENANCE_REMOVED_MESSAGE for the paths that reach this state and why the
+            # message promises nothing about them.
             return PROVENANCE_REMOVED_MESSAGE
         return NO_ANSWER_MESSAGE
 

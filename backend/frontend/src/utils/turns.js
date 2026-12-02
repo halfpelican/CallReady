@@ -31,7 +31,7 @@ import { TEXT } from '../constants.js'
  *   shown. The server sends `provenance_removed: true` on that turn, with its own
  *   message, no statements and `sources: []`, and this screen shows no statements —
  *   invariant 6 — but it does NOT say the question cannot be answered from the
- *   knowledge base, because that is untrue and a user would act on it.
+ *   available documents, calls and interviews, because that is untrue and a user would act on it.
  *
  * **The flag is present on a turn only when it is true**, which is the server's
  * guarantee that a re-scoped turn's body is byte-for-byte a never-answered one
