@@ -38,6 +38,10 @@ Gemini works in a second worktree of this repository, a sibling folder named `Ca
 
 The steps are in the root `CLAUDE.md`, "Gemini builds the front end".
 
+## Addition, 2026-12-02: the devices page is Gemini's too
+
+Decided by Benjamin on 2026-12-02. S7-1f, the devices page of CR-06, named no builder. Gemini builds it as one more slice, after S7-1d, by the same steps. So where the addition above says "S7-1a to S7-1d", read "S7-1a to S7-1d and S7-1f", and the branch and its folder are removed after S7-1f is committed, not after S7-1d. S7-1e stays with `django-backend`. Because S7-1f lists and revokes device tokens, its intake goes to `security-reviewer` as well as `requirements-auditor`.
+
 ## Notes
 
 - Scope and order come from `docs/SPEC.md` and `docs/BACKLOG.md`, not from the M6 gate or `backend/M6-BUILD-PROMPT.md`.

@@ -7,7 +7,7 @@ description: "What the future hiring-panel feature means for work done now: buil
 
 ## Today
 
-One person uses each deployment and registration is closed. Everything CallReady creates (applications, contacts, phone numbers, status history, call records, prep cards) is visible to its owner only. Sharing, when it exists, will always be an explicit act by the owner.
+One person uses each deployment, and registration will be closed on any server reachable from the internet. Everything CallReady creates (applications, contacts, phone numbers, status history, call records, prep cards) is visible to its owner only. Sharing, when it exists, will always be an explicit act by the owner.
 
 ## Later, and not designed yet
 

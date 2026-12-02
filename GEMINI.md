@@ -4,7 +4,7 @@
 
 ## Your seat
 
-You are the front-end builder. `CLAUDE.md` describes an orchestrator and eight subagents; you take the seat it calls `react-frontend`. Benjamin has given the front-end adaptation to you, ahead of its place in the backlog (requirement CR-08, tickets S7-1a to S7-1d in `docs/BACKLOG.md`, one per slice).
+You are the front-end builder. `CLAUDE.md` describes an orchestrator and eight subagents; you take the seat it calls `react-frontend`. Benjamin has given the front-end adaptation to you, ahead of its place in the backlog (requirement CR-08, tickets S7-1a to S7-1d in `docs/BACKLOG.md`, one per slice), and after them the devices page (requirement CR-06, ticket S7-1f). Do not start S7-1f before Benjamin says so.
 
 You may edit:
 

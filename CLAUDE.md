@@ -82,18 +82,18 @@ When to stop:
 
 Parallel work: `android/` and `backend/` may run in parallel. Inside `backend/`, one agent at a time unless their files do not overlap and no migration is involved. Subagents do not run git commands that change state; only the orchestrator commits.
 
-Gemini builds the front end (Benjamin's rulings of 1 December 2026; C-09's addition of that date):
+Gemini builds the front end (Benjamin's rulings of 1 and 2 December 2026; C-09's additions of those dates):
 
-- Gemini, running in Antigravity, builds CR-08 in `backend/frontend/`, ahead of its place in the backlog. Its rules are `AGENTS.md`, `GEMINI.md` and `.agents/rules/`. Benjamin drives it and approves its plan and each slice. Do not delegate front-end work to `react-frontend` unless he says so.
-- Each slice is its own ticket, S7-1a to S7-1d in `docs/BACKLOG.md`, one commit each on `main`.
+- Gemini, running in Antigravity, builds CR-08, and the devices page of CR-06 (S7-1f), in `backend/frontend/`, ahead of its place in the backlog. Its rules are `AGENTS.md`, `GEMINI.md` and `.agents/rules/`. Benjamin drives it and approves its plan and each slice. Do not delegate front-end work to `react-frontend` unless he says so.
+- Each slice is its own ticket, S7-1a to S7-1d and then S7-1f in `docs/BACKLOG.md`, one commit each on `main`. S7-1e is `django-backend`'s.
 - Gemini works in its own worktree, the sibling folder `..\CallReady-frontend`, on the local branch `gemini/frontend`. There it edits only `backend/frontend/`, and it never runs a git command that changes state, `pytest`, Docker, Gradle or a database command. Do not edit files in that folder. In this folder, `backend/frontend/` changes only through the steps below.
 - When Benjamin says a slice is ready, and this folder has no ticket in progress (tree clean, nothing staged):
   1. Run `git -C ..\CallReady-frontend status`. Stop and ask Benjamin if anything outside `backend/frontend/` changed. Otherwise stage `backend/frontend` there by path and commit it on `gemini/frontend`, with the slice's ticket ID in the message.
   2. Here, run `git merge --squash gemini/frontend`. It stages the slice and commits nothing.
-  3. Run `npm run lint`, `npm run build` and `npm test` in `backend/frontend/`, then `pytest`, because some server tests read front-end files. Add a case to `backend/apps/api/tests/test_front_end_constants_agreement.py` for any server value Gemini reports restating. Send the slice to `requirements-auditor` against CR-08.
+  3. Run `npm run lint`, `npm run build` and `npm test` in `backend/frontend/`, then `pytest`, because some server tests read front-end files. Add a case to `backend/apps/api/tests/test_front_end_constants_agreement.py` for any server value Gemini reports restating. Send the slice to `requirements-auditor` against CR-08; S7-1f goes against CR-06, and to `security-reviewer` as well, because it lists and revokes device tokens.
   4. On PASS, tick the slice's ticket and commit it as `S7-1<letter>: <what changed>`. On FAIL, run `git restore --staged --worktree -- backend/frontend` to return this folder to `HEAD`, undo any agreement-test case added in step 3, and give Benjamin the must-fix list to pass to Gemini. The work is safe on the branch.
 - After every commit on `main`, a slice's or any other ticket's, run `git -C ..\CallReady-frontend merge main`, so Gemini builds against the current API contract. Stop and tell Benjamin if it reports a conflict.
-- `gemini/frontend` is never pushed. Benjamin removes it and its folder after S7-1d is committed.
+- `gemini/frontend` is never pushed. Benjamin removes it and its folder after S7-1f is committed.
 - One heavy process at a time still holds across both tools: do not start `pytest` while Gemini is running the front-end suite.
 
 ## Hard rules
