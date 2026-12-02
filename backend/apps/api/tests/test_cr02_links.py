@@ -30,11 +30,15 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from apps.api.application_serializers import APPLICATION_FIELDS, NOT_A_CHOICE_MESSAGE, NOT_AN_ID_MESSAGE
 from apps.api.application_views import (
+    COVER_LETTER_ALREADY_LINKED_CODE,
     DOCUMENT_ALREADY_LINKED_CODE,
     DOCUMENT_ALREADY_LINKED_MESSAGE,
+    JOB_AD_ALREADY_LINKED_CODE,
+    KIND_ALREADY_LINKED_CODES,
     KIND_ALREADY_LINKED_MESSAGE,
     MEETING_ALREADY_LINKED_CODE,
     MEETING_ALREADY_LINKED_MESSAGE,
+    RESUME_ALREADY_LINKED_CODE,
     SNAPSHOT_LOCKED_CODE,
     SNAPSHOT_LOCKED_MESSAGE,
     TOO_MANY_DOCUMENTS_CODE,
@@ -309,6 +313,19 @@ def test_a_second_document_of_a_snapshot_kind_is_409_with_its_own_code(session_c
     assert response.status_code == 409
     assert response.json() == {"detail": KIND_ALREADY_LINKED_MESSAGE.format(kind=kind), "code": f"{kind}_already_linked"}
     assert snapshot() == before
+
+
+def test_each_snapshot_kind_has_a_named_already_linked_code():
+    """S2-3c: each snapshot kind's 409 code is a named constant, so the web app's copy can be held
+    equal to it by name. A snapshot kind added without one fails here, rather than as a KeyError, a
+    500, on the link route."""
+    assert set(KIND_ALREADY_LINKED_CODES) == set(SNAPSHOT_DOCUMENT_KINDS)
+    for kind, code in KIND_ALREADY_LINKED_CODES.items():
+        assert code == f"{kind}_already_linked", kind
+    assert (JOB_AD_ALREADY_LINKED_CODE, RESUME_ALREADY_LINKED_CODE, COVER_LETTER_ALREADY_LINKED_CODE) == (
+        KIND_ALREADY_LINKED_CODES[APPLICATION_DOCUMENT_JOB_AD], KIND_ALREADY_LINKED_CODES[APPLICATION_DOCUMENT_RESUME],
+        KIND_ALREADY_LINKED_CODES[APPLICATION_DOCUMENT_COVER_LETTER],
+    )
 
 
 def test_any_number_of_other_documents_may_be_linked(session_client):

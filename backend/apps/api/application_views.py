@@ -225,6 +225,9 @@ from apps.applications.models import (
 )
 from apps.core.constants import (
     APPLICATION_APPLIED,
+    APPLICATION_DOCUMENT_COVER_LETTER,
+    APPLICATION_DOCUMENT_JOB_AD,
+    APPLICATION_DOCUMENT_RESUME,
     APPLICATION_DRAFT,
     MAXIMUM_APPLICATIONS_PER_OWNER,
     MAXIMUM_CONTACTS_PER_APPLICATION,
@@ -299,9 +302,18 @@ DOCUMENT_ALREADY_LINKED_CODE = "document_already_linked"
 DOCUMENT_ALREADY_LINKED_MESSAGE = "This document is already linked to this application. Nothing was changed."
 MEETING_ALREADY_LINKED_CODE = "meeting_already_linked"
 MEETING_ALREADY_LINKED_MESSAGE = "This meeting is already linked to this application. Nothing was changed."
-# One per snapshot kind: "job_ad_already_linked", "resume_already_linked",
-# "cover_letter_already_linked". The message names the kind, which the client sent.
-KIND_ALREADY_LINKED_CODES = {kind: f"{kind}_already_linked" for kind in SNAPSHOT_DOCUMENT_KINDS}
+# One per snapshot kind, each assigned by name rather than built from the kind, so that the web
+# app's copy of each can be held equal to it by name (test_in_flight_codes_agreement.py reads
+# top-level assignments only; Benjamin's ruling of 2 December 2026, S2-3c). The message names the
+# kind, which the client sent.
+JOB_AD_ALREADY_LINKED_CODE = "job_ad_already_linked"
+RESUME_ALREADY_LINKED_CODE = "resume_already_linked"
+COVER_LETTER_ALREADY_LINKED_CODE = "cover_letter_already_linked"
+KIND_ALREADY_LINKED_CODES = {
+    APPLICATION_DOCUMENT_JOB_AD: JOB_AD_ALREADY_LINKED_CODE,
+    APPLICATION_DOCUMENT_RESUME: RESUME_ALREADY_LINKED_CODE,
+    APPLICATION_DOCUMENT_COVER_LETTER: COVER_LETTER_ALREADY_LINKED_CODE,
+}
 KIND_ALREADY_LINKED_MESSAGE = (
     "This application already links a document of kind {kind}, and holds one at most. Remove that "
     "link first; outside Draft it cannot be removed. Nothing was changed."
