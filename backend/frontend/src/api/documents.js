@@ -7,11 +7,18 @@
 import { apiUrl, del, get, post, requestWithStatus, upload } from './client.js'
 
 /*
- * There is no wrapper for `GET /api/documents`, the bare list. The repository
- * screen was its only reader, and it reads `browseDocuments` below since FR-15;
- * the upload screen never read it. The route stays on the server (D-72) and a
- * wrapper can come back with its first caller.
+ * The repository screen reads `browseDocuments` below (FR-15); the application
+ * snapshot picker reads `listDocuments` (`GET /api/documents`) for existing
+ * documents in any status.
  */
+
+/**
+ * `GET /api/documents` — every document in the caller's role scope, newest
+ * uploaded_at first, in any status (including ones without extracted text).
+ */
+export function listDocuments(options = {}) {
+  return get('/documents', options)
+}
 
 /* ---- FR-15 browse -------------------------------------------------------- */
 

@@ -80,6 +80,31 @@ copies a value of ``apps/core/constants.py``:
   saved without one. The contact form's name hint tells the user a blank name is saved as it, so a
   drifted copy promises a name the server does not give. Held equal as a string, character for
   character, and read only as a single-quoted string on its line (``_exported_string``).
+- ``APPLICATION_DRAFT``, ``APPLICATION_APPLIED`` and ``APPLICATION_DOCUMENT_JOB_AD`` (since 2 December
+  2026, S7-1d, CR-02 and CR-08), held as ``DEFAULT_CONTACT_NAME`` is. The server unpacks each from its
+  tuple rather than assigning it alone, and ``getattr`` reads it all the same. The application detail
+  page decides by them. A job ad, resume or cover letter link offers Remove only while the status
+  equals the client's Draft, so a drifted Draft shows every such link locked, in a Draft too, where
+  the server would remove it. "Mark as applied" is offered unless the status equals the client's
+  Applied, and posts that value, so a drifted Applied offers it on an application already Applied
+  and posts a status the server refuses with 400. The page links the job ad with the client's
+  ``job_ad``, and finds it among the linked documents by it, so a drifted kind is a link the server
+  refuses with 400, and a linked job ad the page lists but does not treat as the job ad: no warning
+  that it has no text, and "Mark as applied" asks for a job ad again.
+- ``APPLICATION_DOCUMENT_KINDS`` and ``SNAPSHOT_DOCUMENT_KINDS`` (since 2 December 2026, S7-1d, CR-02
+  and CR-08), held equal in order, element for element, as the S7-1b lists are. The page lists
+  linked documents by kind in the first list's order, which is the server's own sort
+  (``apps/api/application_serializers.py``, ``document_link_order``), and offers the kinds in that
+  order as the link form's options. A kind in the second list is held once and its link removed
+  only in Draft, and the page reads that list to show a link locked or offer Remove. A kind the
+  client leaves out is one it cannot offer; one the server does not hold is a link refused with
+  400; one the client wrongly calls a snapshot kind shows locked a link the server would remove,
+  and the reverse offers a Remove the server refuses with 409 ``snapshot_locked``. The page also
+  reads both lists by place: ``utils/applications.js`` ``defaultDocumentKindFor`` takes the first
+  snapshot kind not yet linked, and the last kind, ``other``, when all are; and
+  ``SNAPSHOT_ALREADY_LINKED_MESSAGES`` gives each snapshot kind its already-linked sentence by its
+  place in the second list. So a reorder on the server fails here, and whoever updates the copy
+  must check those two reads as well, since this test cannot see them.
 
 **What it does not hold.** ``TEXT.noAnswerFallback`` and ``TEXT.provenanceRemovedFallback``
 are held by the front-end suite, which reads ``apps/core/constants.py`` itself
@@ -96,11 +121,45 @@ statuses; ``utils/applications.js`` ``applicationStatusClass``, which both Appli
 since S7-1c (it was ``pages/Applications.jsx``'s until then), picks the Offer badge by the literal
 ``'Offer'``; and the application detail page's ``TEXT.applicationStatusAppliedHint`` and
 ``TEXT.applicationStatusJobAdRequired`` name Applied, the server's ``APPLICATION_APPLIED``, the
-status CR-02's job-ad rule guards. Nor are the field lists in ``utils/applications.js``,
+status CR-02's job-ad rule guards. S7-1d adds more of the page's own words for the two:
+``TEXT.applicationDocumentLockWarning``, ``TEXT.applicationDocumentLockedNote``,
+``TEXT.applicationSnapshotLocked``, ``TEXT.applicationMarkAppliedUnusableAd`` and the three
+already-linked sentences (``TEXT.applicationJobAdAlreadyLinked`` and its resume and cover letter
+twins) name Draft; ``TEXT.applicationJobAdPickerNoTextWarning``, ``TEXT.applicationJobAdNoTextWarning``,
+``TEXT.applicationMarkAppliedHeading``, ``TEXT.applicationMarkAppliedFailedTitle``,
+``TEXT.applicationMarkAppliedJobAdUnreadable`` and ``TEXT.applicationMarkAppliedSnapshotHint`` name
+Applied. The page's logic reads the tied ``APPLICATION_DRAFT`` and ``APPLICATION_APPLIED``; these
+sentences spell the words. ``TEXT.applicationDocumentKinds`` (S7-1d) has the four kinds as its keys,
+which ``frontend/tests/applicationSnapshot.test.jsx`` holds equal, in order, to the client's
+``APPLICATION_DOCUMENT_KINDS``, and so to the server's through this test; its labels are the page's
+own words. Nor are the field lists in ``utils/applications.js``,
 ``APPLICATION_EDITABLE_FIELDS`` and ``CONTACT_SCALAR_FIELDS``, which restate the writable fields of
 ``apps/api/application_serializers.py`` ``ApplicationEditSerializer`` and
 ``ContactWriteSerializer``: they are the contract's field names, not values of
-``apps/core/constants.py``.
+``apps/core/constants.py``. The same goes for the fields S7-1d's link forms read a 400 under,
+``document`` and ``kind`` (``utils/applications.js`` ``documentLinkFailure``) and ``meeting``
+(``components/ApplicationMeetingsSection.jsx``), which are ``DocumentLinkWriteSerializer``'s and
+``MeetingLinkWriteSerializer``'s.
+
+**Nor the document statuses that have stored text** (S7-1d). ``utils/applications.js`` builds
+``DOCUMENT_TEXT_STATUSES``, Indexed, Partially indexed and Indexing failed, from the tied
+``DOCUMENT_STATUS``. By it the page warns that a linked job ad has no extracted text, offers Mark as
+applied's flow only a document that has some, and treats a linked job ad as usable for Applied.
+The server holds no constant to equal it. It decides Applied by whether the job ad's newest
+``ExtractedContent`` row holds text that is not blank (``apps/applications/models.py``,
+``Application.has_job_ad_text``), and ingestion writes that row only for those three statuses;
+``docs/api-contract.md`` ("CallReady — CR-02 snapshot", the linked document object) says so in
+words alone. A set written into this test would be a copy the test made up, not the server's, so the
+set is left untied. Even right, it approximates: a document in one of the three whose text is blank
+still fails the rule, and the page then meets the server's 409 ``job_ad_required``, which it
+handles. Nor the two caps, ``MAXIMUM_DOCUMENTS_PER_APPLICATION`` and
+``MAXIMUM_MEETINGS_PER_APPLICATION``, which the page does not copy: it names no number and knows the
+cap only by the 409's code (``test_in_flight_codes_agreement.py``). Nor the pasted job ad's file:
+``safeJobAdFilename`` names it ``.txt``, ``buildApplicationUploadPayload`` types it ``text/plain``,
+and ``TEXT.applicationJobAdTextHint`` says it is saved as a TXT document. Each assumes TXT is among
+D-15's four, which ``ACCEPTED_EXTENSIONS`` ties above. Were TXT dropped there, the page's own
+``screenFile`` would refuse the pasted text before sending it. The slug's 60-character cut is the
+page's own choice and has no server value to equal.
 ``LOCKOUT_WARNING_REMAINING`` is the sign-in page's own rule (Benjamin's decision 2,
 D-130) and has no server value to equal. The minutes in ``TEXT.accountMayBeLocked`` come from
 the fetched policy. ``PICTURE_EXTENSIONS`` has no server value to equal either: the server reads a
@@ -149,11 +208,18 @@ BOUNDS = [
 ]
 
 # (the client's export, the server string it copies), each a single-quoted string on one line, held
-# equal character for character.
+# equal character for character. A server name may be unpacked from a tuple rather than assigned
+# alone, as APPLICATION_DRAFT is; getattr reads it either way.
 STRINGS = [
     # CR-08's application detail page (S7-1c): the contact form's name hint names the name a contact
     # saved without one is given.
     ("DEFAULT_CONTACT_NAME", "DEFAULT_CONTACT_NAME"),
+    # CR-02's snapshot on the same page (S7-1d): a job ad, resume or cover letter link offers Remove
+    # only in Draft; "Mark as applied" is offered unless the status is Applied, and posts Applied;
+    # the job ad is linked with, and found among the links by, its kind.
+    ("APPLICATION_DRAFT", "APPLICATION_DRAFT"),
+    ("APPLICATION_APPLIED", "APPLICATION_APPLIED"),
+    ("APPLICATION_DOCUMENT_JOB_AD", "APPLICATION_DOCUMENT_JOB_AD"),
 ]
 
 # (the client's export, the column width in apps/core/models.py it copies). The new Topic
@@ -185,6 +251,12 @@ ORDERED_VOCABULARIES = [
     ("LIVE_APPLICATION_STATUSES", "LIVE_APPLICATION_STATUSES"),
     # The add form's source options, in this order.
     ("APPLICATION_SOURCE_VALUES", "APPLICATION_SOURCE_VALUES"),
+    # CR-02's snapshot on the application detail page (S7-1d): it lists linked documents by kind in
+    # this order, the server's own sort, and offers the kinds in it; the last is its fallback kind.
+    ("APPLICATION_DOCUMENT_KINDS", "APPLICATION_DOCUMENT_KINDS"),
+    # The kinds held once, whose link is removed only in Draft. The page locks a link by this list,
+    # and picks the link form's default kind and each kind's already-linked sentence by place in it.
+    ("SNAPSHOT_DOCUMENT_KINDS", "SNAPSHOT_DOCUMENT_KINDS"),
 ]
 
 # `key: 'value',` inside an exported object, a single-quoted string on one line.
@@ -306,7 +378,7 @@ def test_the_clients_copy_of_each_string_equals_the_server_constant(client_sourc
     assert isinstance(server, str), f"apps/core/constants.py has {server_name} = {server!r}, not a string"
     assert client == server, (
         f"constants.js has {client_name} = {client!r}, and apps/core/constants.py has "
-        f"{server_name} = {server!r}. The screen would name a value the server does not use."
+        f"{server_name} = {server!r}. The screen would name, or decide by, a value the server does not use."
     )
 
 
@@ -452,6 +524,6 @@ def test_the_clients_copy_of_each_ordered_list_equals_the_servers_in_order(clien
     assert client, f"{client_name} was read as {client}"
     assert client == server, (
         f"constants.js {client_name} is {client}; apps/core/constants.py {server_name} is {server}. "
-        "The page would offer, sort or filter by a value the server does not hold, leave out one it "
-        "does, or order them other than the server does."
+        "The page would offer, sort, filter or lock by a value the server does not hold, leave out one "
+        "it does, or order them other than the server does."
     )

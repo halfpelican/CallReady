@@ -645,7 +645,7 @@ describe('CR-08 / S7-1b: /applications list and create', () => {
       expect(screen.getByText(VALIDATION.applicationEmployerRequired)).toBeTruthy()
       expect(screen.getByText(VALIDATION.applicationNextStepTooLong)).toBeTruthy()
       expect(screen.getByText(VALIDATION.applicationNotesTooLong)).toBeTruthy()
-      expect(document.activeElement).toBe(form.querySelector('.applications-form__summary'))
+      await waitFor(() => expect(document.activeElement).toBe(form.querySelector('.applications-form__summary')))
       expect(answered.filter((call) => call.method === 'POST')).toHaveLength(0)
 
       // Code-point exact ceiling with surrogate pairs (UTF-16 > 1000, code points === 1000) passes client validation.
@@ -701,7 +701,7 @@ describe('CR-08 / S7-1b: /applications list and create', () => {
       expect(screen.getByText('Enter a valid URL.')).toBeTruthy()
       expect(screen.getByText('Date has wrong format. Use one of these formats instead: YYYY-MM-DD.')).toBeTruthy()
       expect(within(form).getByLabelText(TEXT.applicationEmployerLabel).value).toBe('Example Pty Ltd')
-      expect(document.activeElement).toBe(form.querySelector('.applications-form__summary'))
+      await waitFor(() => expect(document.activeElement).toBe(form.querySelector('.applications-form__summary')))
 
       mode = 'nonfield'
       fireEvent.click(within(form).getByRole('button', { name: TEXT.applicationSubmit }))

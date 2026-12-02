@@ -22,6 +22,15 @@ export const TOO_MANY_STATUS_CHANGES_CODE = 'too_many_status_changes'
 export const TOO_MANY_CONTACTS_CODE = 'too_many_contacts'
 /** The 409 `code` POST /api/applications/{id}/status answers when Applied lacks a job ad. */
 export const JOB_AD_REQUIRED_CODE = 'job_ad_required'
+/** Snapshot and link refusal codes (CR-02 / S7-1d), held equal to backend/apps/api/application_views.py. */
+export const SNAPSHOT_LOCKED_CODE = 'snapshot_locked'
+export const JOB_AD_ALREADY_LINKED_CODE = 'job_ad_already_linked'
+export const RESUME_ALREADY_LINKED_CODE = 'resume_already_linked'
+export const COVER_LETTER_ALREADY_LINKED_CODE = 'cover_letter_already_linked'
+export const DOCUMENT_ALREADY_LINKED_CODE = 'document_already_linked'
+export const MEETING_ALREADY_LINKED_CODE = 'meeting_already_linked'
+export const TOO_MANY_DOCUMENTS_CODE = 'too_many_documents'
+export const TOO_MANY_MEETINGS_CODE = 'too_many_meetings'
 
 /**
  * `GET /api/applications` — every application owned by the signed-in caller,
@@ -109,4 +118,48 @@ export function updateContact(applicationId, contactId, changes, options = {}) {
 /** `DELETE /api/applications/{application_id}/contacts/{contact_id}` — deletes a contact. */
 export function deleteContact(applicationId, contactId, options = {}) {
   return del(`/applications/${encodeURIComponent(applicationId)}/contacts/${encodeURIComponent(contactId)}`, options)
+}
+
+/**
+ * `POST /api/applications/{application_id}/documents` — links a document in the
+ * caller's role scope with a kind (`job_ad`, `resume`, `cover_letter`, `other`)
+ * and narrows the document to the owner's role (C-15).
+ */
+export function linkApplicationDocument(applicationId, documentId, kind, options = {}) {
+  return post(
+    `/applications/${encodeURIComponent(applicationId)}/documents`,
+    { document: documentId, kind },
+    options,
+  )
+}
+
+/**
+ * `DELETE /api/applications/{application_id}/documents/{document_id}` — removes
+ * a document link; snapshot kinds are refused outside Draft (`snapshot_locked`).
+ */
+export function unlinkApplicationDocument(applicationId, documentId, options = {}) {
+  return del(
+    `/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(documentId)}`,
+    options,
+  )
+}
+
+/**
+ * `POST /api/applications/{application_id}/meetings` — links a meeting in the
+ * caller's role scope and narrows it to the owner's role (C-15).
+ */
+export function linkApplicationMeeting(applicationId, meetingId, options = {}) {
+  return post(
+    `/applications/${encodeURIComponent(applicationId)}/meetings`,
+    { meeting: meetingId },
+    options,
+  )
+}
+
+/** `DELETE /api/applications/{application_id}/meetings/{meeting_id}` — removes a meeting link. */
+export function unlinkApplicationMeeting(applicationId, meetingId, options = {}) {
+  return del(
+    `/applications/${encodeURIComponent(applicationId)}/meetings/${encodeURIComponent(meetingId)}`,
+    options,
+  )
 }

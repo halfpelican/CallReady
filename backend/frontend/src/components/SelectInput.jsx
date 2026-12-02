@@ -44,7 +44,7 @@ export default function SelectInput({
         {...rest}
       >
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option key={option.value} value={option.value} disabled={option.disabled || undefined}>
             {option.label}
           </option>
         ))}

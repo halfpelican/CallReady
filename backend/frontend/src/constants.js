@@ -478,6 +478,15 @@ export const APPLICATION_NEXT_STEP_MAX_LENGTH = 1_000
 export const APPLICATION_NOTES_MAX_LENGTH = 10_000
 export const MAXIMUM_PHONE_NUMBERS_PER_CONTACT = 10
 export const DEFAULT_CONTACT_NAME = 'Hiring Panel'
+/**
+ * Snapshot link constants (CR-02 / CR-08, S7-1d), mirroring apps/core/constants.py.
+ * `apps/api/tests/test_front_end_constants_agreement.py` should hold these equal to the server.
+ */
+export const APPLICATION_DRAFT = 'Draft'
+export const APPLICATION_APPLIED = 'Applied'
+export const APPLICATION_DOCUMENT_JOB_AD = 'job_ad'
+export const APPLICATION_DOCUMENT_KINDS = ['job_ad', 'resume', 'cover_letter', 'other']
+export const SNAPSHOT_DOCUMENT_KINDS = ['job_ad', 'resume', 'cover_letter']
 
 /**
  * A whole number as a sentence writes it, thousands grouped: 1,024. Read by
@@ -554,6 +563,11 @@ export const VALIDATION = {
   applicationEmployerRequired: 'Enter an employer.',
   applicationNextStepTooLong: `Next step can be at most ${COUNT_FORMAT.format(APPLICATION_NEXT_STEP_MAX_LENGTH)} characters.`,
   applicationNotesTooLong: `Notes can be at most ${COUNT_FORMAT.format(APPLICATION_NOTES_MAX_LENGTH)} characters.`,
+  applicationDocumentRequired: 'Choose a document to link.',
+  applicationFileRequired: 'Choose a file to upload.',
+  applicationJobAdTitleRequired: 'Enter a title for the job ad.',
+  applicationJobAdTextRequired: 'Paste the text of the job ad.',
+  applicationMeetingRequired: 'Choose a call or interview to link.',
 }
 
 /**
@@ -2313,7 +2327,7 @@ export const TEXT = {
   applicationStatusAtLimit:
     'This application has reached the maximum number of status changes, so its status cannot be changed again. You can still edit its details or delete it.',
   applicationStatusJobAdRequired:
-    'Marking this application as Applied requires a linked job ad with extracted text. Linking documents to an application is not available in the web app yet. Nothing was changed.',
+    'Marking this application as Applied requires a linked job ad with extracted text. Use “Mark as applied” above, or link a job ad in the Documents section below, then try again.',
   applicationStatusRateLimited: (when) =>
     `You have made too many changes to applications in a short time, so the status was not changed. You can try again ${when}.`,
   applicationStatusUpdateRejected: 'Could not update the status. Try again.',
@@ -2371,4 +2385,142 @@ export const TEXT = {
   applicationDeleteRateLimited: (when) =>
     `You have made too many changes to applications in a short time, so this application was not deleted. You can try again ${when}.`,
   applicationDeleteFailed: 'Could not delete application',
+  // Applications linked documents and calls & interviews (CR-02 / CR-08, S7-1d)
+  applicationDocumentsHeading: 'Documents',
+  applicationNoDocuments: 'No documents are linked to this application yet.',
+  applicationDocumentLinkOpen: 'Link a document',
+  applicationDocumentLinkHeading: 'Link a document to this application',
+  applicationDocumentKindLabel: 'Document type',
+  applicationDocumentKinds: {
+    job_ad: 'Job ad',
+    resume: 'Resume',
+    cover_letter: 'Cover letter',
+    other: 'Other',
+  },
+  applicationDocumentSelectLabel: 'Document',
+  applicationDocumentSelectBlank: 'Choose a document',
+  applicationDocumentsLoading: 'Loading documents…',
+  applicationDocumentsNoneAvailable: 'No documents are available to link yet. Upload a file or paste job ad text instead.',
+  applicationDocumentsAllLinked: 'All of your documents are already linked to this application.',
+  applicationDocumentsListFailed: 'Could not load your documents.',
+  applicationLinkVisibilityNote:
+    'Linking an item restricts it to your role, and Administrators can still see it. Other roles lose access, and removing the link does not give it back.',
+  applicationDocumentLockWarning:
+    'Because this application is not a Draft, this link cannot be removed until you move the application back to Draft.',
+  applicationJobAdPickerNoTextWarning:
+    'This document has no extracted text, so linking it as a job ad will not allow this application to be marked Applied.',
+  applicationDocumentLinkedOn: 'Linked',
+  applicationDocumentLockedNote: 'Locked while not in Draft',
+  applicationJobAdNoTextWarning: 'No extracted text. Cannot be used to mark this application Applied.',
+  applicationDocumentRemove: 'Remove',
+  applicationDocumentRemoveLabel: (title) => `Remove ${title} from this application`,
+  applicationDocumentRemoving: 'Removing…',
+  applicationDocumentLinkSubmit: 'Link document',
+  applicationDocumentLinking: 'Linking…',
+  applicationDocumentLinked: (title) => `Linked “${title}” to this application.`,
+  applicationDocumentRemoved: (title) =>
+    `Removed “${title}” from this application. The document itself is still in Documents.`,
+  applicationDocumentLinkFailedTitle: 'Could not link document',
+  applicationDocumentRemoveFailedTitle: 'Could not remove document',
+  applicationDocumentAlreadyLinked: 'That document is already linked to this application.',
+  applicationJobAdAlreadyLinked:
+    'This application already has a job ad linked, and holds one at most. That link can be removed only while the application is a Draft.',
+  applicationResumeAlreadyLinked:
+    'This application already has a resume linked, and holds one at most. That link can be removed only while the application is a Draft.',
+  applicationCoverLetterAlreadyLinked:
+    'This application already has a cover letter linked, and holds one at most. That link can be removed only while the application is a Draft.',
+  applicationTooManyDocuments: 'No more documents can be linked to this application. Remove one to link another.',
+  applicationSnapshotLocked:
+    'This link records what was sent with the application and can only be removed while the application is in Draft. Move the application back to Draft first. Nothing was changed.',
+  applicationDocumentNotFound: 'That application or document could not be found.',
+  applicationDocumentLinkNotPermitted: 'You do not have permission to link this document.',
+  applicationDocumentLinkRateLimited: (when) =>
+    `You have made too many changes to applications in a short time, so this document was not linked. You can try again ${when}.`,
+  applicationDocumentRemoveRateLimited: (when) =>
+    `You have made too many changes to applications in a short time, so this document link was not removed. You can try again ${when}.`,
+  applicationDocumentLinkRejected: 'This document could not be linked. Check your selection and try again.',
+  applicationDocumentRemoveRejected: 'Could not remove this document link. Try again.',
+  applicationMeetingsHeading: 'Calls and interviews',
+  applicationNoMeetings: 'No calls or interviews are linked to this application yet.',
+  applicationMeetingLinkOpen: 'Link a call or interview',
+  applicationMeetingLinkHeading: 'Link a call or interview to this application',
+  applicationMeetingSelectLabel: 'Call or interview',
+  applicationMeetingSelectBlank: 'Choose a call or interview',
+  applicationMeetingsLoading: 'Loading calls and interviews…',
+  applicationMeetingsNoneAvailable: 'No calls or interviews are available to link yet.',
+  applicationMeetingsAllLinked: 'All of your calls and interviews are already linked to this application.',
+  applicationMeetingsListFailed: 'Could not load your calls and interviews.',
+  applicationMeetingRemove: 'Remove',
+  applicationMeetingRemoveLabel: (title) => `Remove ${title} from this application`,
+  applicationMeetingRemoving: 'Removing…',
+  applicationMeetingLinkSubmit: 'Link call or interview',
+  applicationMeetingLinking: 'Linking…',
+  applicationMeetingLinked: (title) => `Linked “${title}” to this application.`,
+  applicationMeetingRemoved: (title) =>
+    `Removed “${title}” from this application. The call or interview itself is still in Calls and interviews.`,
+  applicationMeetingLinkFailedTitle: 'Could not link call or interview',
+  applicationMeetingRemoveFailedTitle: 'Could not remove call or interview',
+  applicationMeetingAlreadyLinked: 'That call or interview is already linked to this application. Nothing was changed.',
+  applicationTooManyMeetings:
+    'No more calls or interviews can be linked to this application. Remove one to link another.',
+  applicationMeetingNotFound: 'That application, call or interview could not be found.',
+  applicationMeetingLinkNotPermitted:
+    'You do not have permission to link this call or interview. Nothing was changed.',
+  applicationMeetingLinkRateLimited: (when) =>
+    `You have made too many changes to applications in a short time, so this call or interview was not linked. You can try again ${when}.`,
+  applicationMeetingRemoveRateLimited: (when) =>
+    `You have made too many changes to applications in a short time, so this call or interview link was not removed. You can try again ${when}.`,
+  applicationMeetingLinkRejected: 'This call or interview could not be linked. Check your selection and try again.',
+  applicationMeetingRemoveRejected: 'Could not remove this call or interview link. Try again.',
+  // Upload, paste and Mark as applied (CR-02 / CR-08, S7-1d Step 2)
+  applicationUploadVisibilityNote: 'Files uploaded here are visible to your role, and to Administrators.',
+  applicationUploadRoleMissing:
+    'Your account role could not be confirmed, so nothing was uploaded. Refresh the page and try again.',
+  applicationAdSourceLegend: 'How to provide the job ad',
+  applicationDocumentSourceLegend: 'Document source',
+  applicationAdSourcePaste: 'Paste job ad text',
+  applicationAdSourceUpload: 'Upload a file',
+  applicationAdSourceExisting: 'Choose an existing document',
+  applicationDocumentFileLabel: 'File',
+  applicationDocumentTitleLabel: 'Document title',
+  applicationJobAdTitleLabel: 'Job ad title',
+  applicationJobAdTextLabel: 'Job ad text',
+  applicationJobAdTextHint: 'Paste the full text of the job ad. It is saved as a TXT document.',
+  applicationJobAdDefaultTitle: (roleTitle) => `${roleTitle} — job ad`,
+  applicationDocumentUnavailableNoText: (title, status) => `${title} (${status} — no extracted text)`,
+  applicationDocumentsNoneUsable:
+    'None of your unlinked documents have extracted text yet. Paste the job ad text or upload a file instead.',
+  applicationUpload422IndexingFailed: (title) =>
+    `“${title}” was saved in Documents with extracted text, but could not be indexed yet. Select Try again to continue linking it without uploading again.`,
+  applicationUpload422NoText: (title) =>
+    `“${title}” was saved in Documents, but no usable text could be extracted from it, so it was not linked to this application.`,
+  applicationUploadDuplicateUseExisting:
+    'If this file or text is already in Documents, choose “Choose an existing document” instead.',
+  applicationStepUploaded: (title) => `“${title}” was uploaded and saved in Documents.`,
+  applicationStepUploadedAndLinked: (title) => `“${title}” was uploaded and linked as the job ad.`,
+  applicationStepLinked: (title) => `“${title}” was linked as the job ad.`,
+  applicationStatusLeftUnchanged: 'The application’s status was not changed.',
+  applicationNotLinked: 'It was not linked to this application.',
+  applicationMarkAppliedJobAdUnreadable:
+    'The application was not marked Applied, because the server found no job ad with readable text linked to it. Reload the page and check the Documents section.',
+  applicationUploadRateLimited: (when) =>
+    `The upload limit has been reached, so this file was not uploaded and nothing was saved. You can try again ${when}.`,
+  applicationUploadInFlight:
+    'Another upload of yours is still being processed, so this one was not uploaded and nothing was saved. Try again when it has finished.',
+  applicationViewDocument: 'View document',
+  applicationMarkAppliedOpen: 'Mark as applied',
+  applicationMarkAppliedHeading: 'Mark this application as Applied',
+  applicationMarkAppliedSubmit: 'Mark as applied',
+  applicationMarkAppliedRetry: 'Try again',
+  applicationMarkAppliedBusy: 'Working…',
+  applicationMarkAppliedUploading: 'Uploading job ad…',
+  applicationMarkAppliedLinking: 'Linking job ad…',
+  applicationMarkAppliedUpdating: 'Updating status…',
+  applicationMarkAppliedReady: (title) =>
+    `Job ad “${title}” is linked and ready. Confirm below to change the status to Applied.`,
+  applicationMarkAppliedUnusableAd: (title) =>
+    `The linked job ad “${title}” has no extracted text yet. Remove it while the application is in Draft and link a job ad with extracted text before marking it Applied.`,
+  applicationMarkAppliedSnapshotHint:
+    'You can link the resume and cover letter you sent in the Documents section below, before or after marking this application Applied.',
+  applicationMarkAppliedFailedTitle: 'Could not mark as Applied',
 }

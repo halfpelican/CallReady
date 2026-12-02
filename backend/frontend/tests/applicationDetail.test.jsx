@@ -249,7 +249,7 @@ describe('CR-08 / S7-1c: application detail helpers', () => {
 })
 
 describe('CR-08 / S7-1c: /applications/:applicationId', () => {
-  describe('access, states, back navigation and S7-1d boundary', () => {
+  describe('access, states and back navigation', () => {
     it('redirects signed-out visitors to /login', async () => {
       serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
       renderDetail('/applications/app-1')
@@ -257,13 +257,13 @@ describe('CR-08 / S7-1c: /applications/:applicationId', () => {
     })
 
     it.each([EMPLOYEE, ADMINISTRATOR])(
-      'lets a signed-in $role view the detail page and hides S7-1d documents and meetings',
+      'lets a signed-in $role view the detail page including linked documents and meetings',
       async (user) => {
         const detail = makeDetail({
           documents: [
             {
               document_id: 'doc-secret',
-              title: 'Hidden Job Ad Document',
+              title: 'Synthetic Job Ad Document',
               file_type: 'pdf',
               status: 'Indexed',
               kind: 'job_ad',
@@ -273,7 +273,7 @@ describe('CR-08 / S7-1c: /applications/:applicationId', () => {
           meetings: [
             {
               meeting_id: 'mtg-secret',
-              title: 'Hidden Recruiter Call',
+              title: 'Synthetic Recruiter Call',
               meeting_date: '2026-11-25',
               linked_at: '2026-11-25T16:40:00+11:00',
             },
@@ -289,8 +289,12 @@ describe('CR-08 / S7-1c: /applications/:applicationId', () => {
           await screen.findByRole('heading', { level: 1, name: 'Graduate Data Analyst' }),
         ).toBeTruthy()
         await waitFor(() => expect(document.title).toBe('Graduate Data Analyst - CallReady'))
-        expect(document.body.textContent).not.toContain('Hidden Job Ad Document')
-        expect(document.body.textContent).not.toContain('Hidden Recruiter Call')
+        expect(screen.getByRole('link', { name: 'Synthetic Job Ad Document' }).getAttribute('href')).toBe(
+          '/documents/doc-secret',
+        )
+        expect(screen.getByRole('link', { name: 'Synthetic Recruiter Call' }).getAttribute('href')).toBe(
+          '/meetings/mtg-secret',
+        )
       },
     )
 
@@ -763,6 +767,14 @@ describe('CR-08 / S7-1c: /applications/:applicationId', () => {
       const detail = makeDetail({
         contacts: [
           makeContact({
+            contact_id: 'c-first',
+            name: 'Zara Synthetic',
+            organisation: 'Example Agency',
+            role: 'Recruiter',
+            email: 'zara@example.com',
+            phone_numbers: [],
+          }),
+          makeContact({
             contact_id: 'c-1',
             name: DEFAULT_CONTACT_NAME,
             organisation: '',
@@ -782,6 +794,14 @@ describe('CR-08 / S7-1c: /applications/:applicationId', () => {
       renderDetail('/applications/app-1')
 
       expect(await screen.findByRole('heading', { level: 3, name: DEFAULT_CONTACT_NAME })).toBeTruthy()
+      const contactsSection = screen
+        .getByRole('heading', { level: 2, name: TEXT.applicationContactsHeading })
+        .closest('section')
+      expect(
+        within(contactsSection)
+          .getAllByRole('heading', { level: 3 })
+          .map((heading) => heading.textContent),
+      ).toEqual(['Zara Synthetic', DEFAULT_CONTACT_NAME])
       const validRow = screen.getByText('+61491570156').closest('li')
       const invalidRow = screen.getByText('+6137010').closest('li')
       expect(within(validRow).queryByText(TEXT.applicationPhoneInvalidWarning)).toBeNull()
@@ -1080,6 +1100,30 @@ describe('CR-08 / S7-1c: /applications/:applicationId', () => {
       expect(within(noticeWrap).getByRole('link', { name: TEXT.applicationBackToList }).getAttribute('href')).toBe(
         '/applications?status=live',
       )
+    })
+
+    it('shows 429 rate-limit wording and preserves typed name on adding a contact', async () => {
+      serveApi({
+        'GET /api/auth/me': { body: EMPLOYEE },
+        'GET /api/applications/app-1': { body: makeDetail({ contacts: [] }) },
+        'POST /api/applications/app-1/contacts': {
+          status: 429,
+          headers: { 'Retry-After': '20' },
+          body: { detail: 'Request was throttled. Expected available in 20 seconds.' },
+        },
+      })
+
+      renderDetail('/applications/app-1')
+      fireEvent.click(await screen.findByRole('button', { name: TEXT.applicationContactAddOpen }))
+
+      const nameInput = await screen.findByLabelText(TEXT.applicationContactNameLabel)
+      const form = nameInput.closest('form')
+      fireEvent.change(nameInput, { target: { value: 'Sam Synthetic' } })
+      fireEvent.click(within(form).getByRole('button', { name: TEXT.applicationContactSubmit }))
+
+      expect(await screen.findByText(TEXT.applicationContactSaveRateLimited('in 20 seconds'))).toBeTruthy()
+      expect(document.body.textContent).not.toContain('Request was throttled')
+      expect(within(form).getByLabelText(TEXT.applicationContactNameLabel).value).toBe('Sam Synthetic')
     })
 
     it('focuses the Name input when opening Add contact again after adding a contact', async () => {

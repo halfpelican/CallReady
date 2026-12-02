@@ -8,6 +8,8 @@ import {
 } from '../api/applications.js'
 import { ApiError } from '../api/client.js'
 import ApplicationContactsSection from '../components/ApplicationContactsSection.jsx'
+import ApplicationDocumentsSection from '../components/ApplicationDocumentsSection.jsx'
+import ApplicationMeetingsSection from '../components/ApplicationMeetingsSection.jsx'
 import ApplicationStatusSection from '../components/ApplicationStatusSection.jsx'
 import Button from '../components/Button.jsx'
 import Dialog from '../components/Dialog.jsx'
@@ -93,7 +95,7 @@ function ApplicationDetailsSection({ application, onUpdated, backPath }) {
     } else if (focusRequest.target === 'summary') {
       errorSummaryRef.current?.focus()
     }
-  }, [focusRequest, editing])
+  }, [focusRequest])
 
   function nextFocus(target) {
     focusNonceRef.current += 1
@@ -452,8 +454,8 @@ function ApplicationDetailsSection({ application, onUpdated, backPath }) {
 
 /**
  * Full application detail page (/applications/:applicationId): read/edit view,
- * status change and history, contacts and phone numbers, and delete action.
- * Never branches on user roles and omits linked documents/meetings until S7-1d.
+ * status change and history, linked documents, linked calls and interviews,
+ * contacts and phone numbers, and delete action. Never branches on user roles.
  */
 export default function ApplicationDetail() {
   const { applicationId } = useParams()
@@ -482,6 +484,18 @@ export default function ApplicationDetail() {
       deleteErrorRef.current?.focus()
     }
   }, [deleteError])
+
+  const handleDocumentsChange = useCallback(
+    (updater) => {
+      setData((current) => {
+        if (!current) return current
+        const existing = current.documents ?? []
+        const nextDocuments = typeof updater === 'function' ? updater(existing) : updater
+        return { ...current, documents: nextDocuments }
+      })
+    },
+    [setData],
+  )
 
   async function handleConfirmDelete() {
     if (!application || deleteInFlightRef.current) return
@@ -627,6 +641,32 @@ export default function ApplicationDetail() {
         key={`status-${application.application_id}`}
         application={application}
         onUpdated={setData}
+        onDocumentsChange={handleDocumentsChange}
+        backPath={listPath}
+      />
+
+      <ApplicationDocumentsSection
+        key={`documents-${application.application_id}`}
+        applicationId={application.application_id}
+        applicationRoleTitle={application.role_title}
+        applicationStatus={application.status}
+        documents={application.documents ?? []}
+        onDocumentsChange={handleDocumentsChange}
+        backPath={listPath}
+      />
+
+      <ApplicationMeetingsSection
+        key={`meetings-${application.application_id}`}
+        applicationId={application.application_id}
+        meetings={application.meetings ?? []}
+        onMeetingsChange={(updater) =>
+          setData((current) => {
+            if (!current) return current
+            const existing = current.meetings ?? []
+            const nextMeetings = typeof updater === 'function' ? updater(existing) : updater
+            return { ...current, meetings: nextMeetings }
+          })
+        }
         backPath={listPath}
       />
 

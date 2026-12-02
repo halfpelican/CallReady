@@ -77,13 +77,60 @@ reason ``ACCOUNT_LOCKED_CODE`` is.
   check the form, which cannot help, and never says to delete a contact to add another. Its server
   constant is in ``apps/api/application_views.py``.
 
+**CR-02 and CR-08 (S7-1d, 2 December 2026) add eight, on the same page**, for linking documents and
+calls to an application. Each is in ``frontend/src/api/applications.js``, each is listed in
+``CLIENT_COPIES`` for the reason ``ACCOUNT_LOCKED_CODE`` is, and each comes with a 409. Their server
+constants are all in ``apps/api/application_views.py``.
+
+- ``SNAPSHOT_LOCKED_CODE`` is how the Documents section tells the 409 that
+  ``DELETE /api/applications/{id}/documents/{document_id}`` answers for a job ad, resume or cover
+  letter link outside Draft from any other 409 of that route. The page offers Remove on such a link
+  only in Draft, so it meets the code when its copy of the status is stale, changed from the phone
+  or another tab. A drifted copy says the link could not be removed and to try again, for a refusal
+  no retry clears, and never says to move the application back to Draft.
+- ``JOB_AD_ALREADY_LINKED_CODE``, ``RESUME_ALREADY_LINKED_CODE`` and
+  ``COVER_LETTER_ALREADY_LINKED_CODE``, one for each snapshot kind, are how
+  ``utils/applications.js`` ``documentLinkFailure`` tells the 409 that
+  ``POST /api/applications/{id}/documents`` answers a second link of a kind held once from that
+  route's other 409s. The server named them one by one in S2-3c so that this tie could be made by
+  name. The Documents section's link form reads them, and so does Mark as applied's link step. The
+  Documents section checks a held kind itself before it uploads a file, so it meets these when it
+  links an existing document, or when its list of links is stale. A drifted copy says the document
+  could not be linked and to check the selection, which cannot help. It never says the application
+  already holds one of that kind, that the link is removed only in Draft, or that nothing was
+  changed.
+- ``DOCUMENT_ALREADY_LINKED_CODE`` is how ``documentLinkFailure`` tells the same route's 409 for a
+  document already on the application, whatever the kind sent. A drifted copy gives the same
+  check-the-selection sentence and never says the document is already linked.
+- ``TOO_MANY_DOCUMENTS_CODE`` is how ``documentLinkFailure`` tells the same route's 409 for an
+  application already linking ``MAXIMUM_DOCUMENTS_PER_APPLICATION`` documents the caller reads. A
+  drifted copy gives the check-the-selection sentence, which cannot help, and never says to remove a
+  document to link another.
+- ``MEETING_ALREADY_LINKED_CODE`` and ``TOO_MANY_MEETINGS_CODE`` are how the Calls and interviews
+  section tells the two 409s of ``POST /api/applications/{id}/meetings`` apart, a meeting already
+  linked and an application at ``MAXIMUM_MEETINGS_PER_APPLICATION``, and each from any other 409. A
+  drifted copy says the call or interview could not be linked and to check the selection, and never
+  says it is linked already, or to remove one to link another.
+
+The slice's upload step reads ``INGESTION_IN_FLIGHT_CODE``, listed above, from ``api/ingestion.js``.
+The Documents section's upload and Mark as applied's tell the upload's in-flight 429 from the rate
+limit's by it (``utils/applications.js``, ``documentUploadFailure``), so it needed no new row.
+
+**And the server's map of the three.** ``KIND_ALREADY_LINKED_CODES`` in ``application_views.py`` gives
+each snapshot kind the code its 409 carries, and ``test_cr02_links.py`` holds its keys equal to
+``SNAPSHOT_DOCUMENT_KINDS``. Every code in it must be a top-level constant of that module listed in
+``CLIENT_COPIES``. Without that, a snapshot kind the server added, with a code of its own, would
+pass the sweep and every row above while the page read its 409 as an ordinary refusal. The values
+file's ``SNAPSHOT_DOCUMENT_KINDS`` tie would fail too, but it says nothing about codes.
+
 **What this file does not hold: the status a code comes with.** Every screen branches on the status
-first and on the code inside it (``use_status_route`` inside the 400 arm, the other three inside the
-409 arm), so a route that kept its code and changed its status would be read by the wrong arm while
-this test still passed. Each status is pinned on the server by the route's own tests
-(``test_cr01_applications.py``, ``test_cr01_status.py``, ``test_cr01_contacts.py`` and
-``test_cr02_applied.py``), and the front-end fixtures pair each code with its status as
-``docs/api-contract.md`` does; nothing ties the two sides' pairings to each other.
+first and on the code inside it (``use_status_route`` inside the 400 arm, every other code of the
+application pages inside the 409 arm), so a route that kept its code and changed its status would be
+read by the wrong arm while this test still passed. Each status is pinned on the server by the
+route's own tests (``test_cr01_applications.py``, ``test_cr01_status.py``, ``test_cr01_contacts.py``,
+``test_cr02_applied.py`` and, for S7-1d's eight, ``test_cr02_links.py``), and the front-end fixtures
+pair each code with its status as ``docs/api-contract.md`` does; nothing ties the two sides'
+pairings to each other.
 """
 
 from __future__ import annotations
@@ -133,6 +180,17 @@ CLIENT_COPIES = [
     ("TOO_MANY_STATUS_CHANGES_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
     ("JOB_AD_REQUIRED_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
     ("TOO_MANY_CONTACTS_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
+    # CR-02 and CR-08 (S7-1d): the same page tells each 409 of the link routes from any other by
+    # these: the snapshot lock on a removal, a second link of a snapshot kind (one code a kind), a
+    # document or meeting linked already, and the two link caps.
+    ("SNAPSHOT_LOCKED_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
+    ("JOB_AD_ALREADY_LINKED_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
+    ("RESUME_ALREADY_LINKED_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
+    ("COVER_LETTER_ALREADY_LINKED_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
+    ("DOCUMENT_ALREADY_LINKED_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
+    ("MEETING_ALREADY_LINKED_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
+    ("TOO_MANY_DOCUMENTS_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
+    ("TOO_MANY_MEETINGS_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
 ]
 
 # `export const NAME_CODE = '...'`, a single-quoted string on one line, as both files write it.
@@ -212,8 +270,36 @@ def test_the_clients_copy_of_each_in_flight_code_equals_the_one_the_server_sends
         f"{path.name} has {name} = {client[name]!r}, and {module} sends {server!r}. The screen "
         "would not tell the reply that carries it from another of the same status: an in-flight "
         "429 from the rate limit's, or a coded 400, 403 or 409 (the locked account, a cap, the "
-        "status route, the job ad rule) from any other."
+        "status route, the job ad rule, a link already made, the snapshot lock) from any other."
     )
+
+
+def test_every_kind_already_linked_code_the_server_sends_has_a_client_copy():
+    """S2-3c named each snapshot kind's code so that the page's copy could be tied by name. The
+    server's map is where a new kind would get its code, so each code in it must be a constant
+    `application_views.py` assigns at its top level and that CLIENT_COPIES lists. The rows then hold
+    the client's export of it to the same value."""
+    sent = dict(application_views.KIND_ALREADY_LINKED_CODES)
+    # Not vacuous: the map was read and gives a code to at least one kind.
+    assert sent, f"application_views.KIND_ALREADY_LINKED_CODES was read as {sent}"
+    listed = {name for name, _ in CLIENT_COPIES}
+    for kind, code in sent.items():
+        named = sorted(
+            name
+            for name in _names_assigned_in(application_views)
+            if name.endswith("_CODE") and getattr(application_views, name, None) == code
+        )
+        assert named, (
+            f"application_views.KIND_ALREADY_LINKED_CODES sends {code!r} for {kind!r}, and no top-level "
+            "*_CODE constant of apps/api/application_views.py holds it. Assign it by name, as S2-3c "
+            "did for the three, so that the page's copy can be tied to it."
+        )
+        assert set(named) & listed, (
+            f"application_views.KIND_ALREADY_LINKED_CODES sends {code!r} for {kind!r} ({', '.join(named)}), "
+            "and CLIENT_COPIES lists no copy of it. The application detail page would read that 409 as "
+            "an ordinary refusal: export the code from frontend/src/api/applications.js, give it a "
+            "sentence, and list it here."
+        )
 
 
 def test_every_code_the_client_exports_is_a_server_constant_with_the_same_value():
