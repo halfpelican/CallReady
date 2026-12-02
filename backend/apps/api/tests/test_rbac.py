@@ -127,7 +127,11 @@ PROTECTED_ROUTES = {"api-root", "auth-logout", "auth-me", "role-list", "user-lis
                     # token and no session, and the web app's device list and revoke, which take a
                     # session and no token. No permission code, both roles, owner only
                     # (apps/api/tests/test_cr06_device_tokens.py)
-                    "auth-device-token-revoke", "device-list", "device-detail"}
+                    "auth-device-token-revoke", "device-list", "device-detail",
+                    # CallReady, CR-06 (S2-5; C-12): the phone's sync, a device token and no
+                    # session, no permission code, both roles, owner only
+                    # (apps/api/tests/test_cr06_sync.py)
+                    "sync"}
 # Routes that need more than a session, with the permission code they check.
 # document-list is absent on purpose: its GET needs only a session, and the
 # contribute permission its POST needs is returned by get_permissions() per method

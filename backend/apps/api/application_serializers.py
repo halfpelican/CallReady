@@ -73,6 +73,21 @@ DUPLICATE_NUMBER_CODE = "duplicate_phone_number"
 # --- What the routes return ----------------------------------------------------------------------
 
 
+def contact_order(contact):
+    """An application's contacts by name, then id: a contact has no time of its own to order by,
+    and its id is random (C-12). Python's own string order, so the same for every database
+    collation. Reads ``name`` and ``id`` only, so a ``Contact`` and a named row of its columns
+    sort alike: the detail sorts the one and the phone's sync (``apps/api/application_sync.py``,
+    S2-5) the other, and the two orders cannot drift."""
+    return (contact.name, str(contact.id))
+
+
+def phone_number_order(number):
+    """A contact's numbers by number, then id, for the reason ``contact_order`` gives. Reads
+    ``e164`` and ``id`` only, as ``contact_order`` reads its two."""
+    return (number.e164, str(number.id))
+
+
 class PhoneNumberSerializer(serializers.ModelSerializer):
     """A number as stored, in E.164, and whether libphonenumber considers it valid.
 
@@ -95,7 +110,7 @@ class PhoneNumberSerializer(serializers.ModelSerializer):
 
 class ContactSerializer(serializers.ModelSerializer):
     """A contact with its numbers, ordered by number, then id: a number has no time of its own
-    to order by, and its id is random (C-12)."""
+    to order by, and its id is random (C-12; ``phone_number_order``)."""
 
     contact_id = serializers.UUIDField(source="id", read_only=True)
     phone_numbers = serializers.SerializerMethodField()
@@ -106,7 +121,7 @@ class ContactSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_phone_numbers(self, contact):
-        numbers = sorted(contact.phone_numbers.all(), key=lambda number: (number.e164, str(number.pk)))
+        numbers = sorted(contact.phone_numbers.all(), key=phone_number_order)
         return PhoneNumberSerializer(numbers, many=True).data
 
 
@@ -135,7 +150,9 @@ class ApplicationSerializer(serializers.ModelSerializer):
 class LinkedDocumentSerializer(serializers.ModelSerializer):
     """A document linked to an application, as the detail lists it and the link route returns it
     (S2-3): the document's id, title, format and status, then the link's kind and time. Built
-    from a link whose ``document`` the view read through the caller's role scope."""
+    from a link whose ``document`` the view read through the caller's role scope. ``kind`` is sent
+    as stored, as DRF's choice field sends any stored value: a blank or unknown kind, which only a
+    write that skips the routes can leave (``UNKNOWN_KIND_POSITION``), comes back as it is."""
 
     document_id = serializers.UUIDField(read_only=True)
     title = serializers.CharField(source="document.title", read_only=True)
@@ -166,10 +183,21 @@ class LinkedMeetingSerializer(serializers.ModelSerializer):
 # The order the detail lists linked documents in: the kinds in their vocabulary's order, the job ad
 # first, then by when each was linked, then by id, since two links can share an instant (C-12).
 KIND_ORDER = {kind: position for position, kind in enumerate(APPLICATION_DOCUMENT_KINDS)}
+# Where a link whose kind is blank or not one of the four sorts: after every known kind. Only the
+# routes refuse such a kind; the model and the database store any text, as for every fixed list here
+# (C-13, "Known and accepted", says so of the status and the source), and so does
+# ``links.link_document``, which passes its kind through. No code in the repository writes one.
+# Benjamin ruled on 2 December 2026
+# that such a link is tolerated (C-12, "Addition, S2-5", "Ruled after the reviews"): before, it made
+# this order raise ``KeyError``, and the detail route and the phone's sync answer 500.
+UNKNOWN_KIND_POSITION = len(APPLICATION_DOCUMENT_KINDS)
 
 
 def document_link_order(link):
-    return (KIND_ORDER[link.kind], link.linked_at, str(link.document_id))
+    """By kind, in the vocabulary's order, a blank or unknown kind after all four; then by when
+    each was linked; then by id. Used by the detail route and the phone's sync alike, so the two
+    orders cannot drift. Reads ``kind``, ``linked_at`` and ``document_id`` only."""
+    return (KIND_ORDER.get(link.kind, UNKNOWN_KIND_POSITION), link.linked_at, str(link.document_id))
 
 
 def meeting_link_order(link):
@@ -199,7 +227,7 @@ class ApplicationDetailSerializer(ApplicationSerializer):
         read_only_fields = fields
 
     def get_contacts(self, application):
-        contacts = sorted(application.contacts.all(), key=lambda contact: (contact.name, str(contact.pk)))
+        contacts = sorted(application.contacts.all(), key=contact_order)
         return ContactSerializer(contacts, many=True).data
 
     def get_documents(self, application):

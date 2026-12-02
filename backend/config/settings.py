@@ -35,6 +35,7 @@ from apps.core.constants import (
     PASSWORD_RESET_LINK_MINUTES,
     PICTURE_THROTTLE_RATE,
     SEARCH_THROTTLE_RATE,
+    SYNC_THROTTLE_RATE,
     TAGGING_THROTTLE_RATE,
     TRANSCRIPTION_THROTTLE_RATE,
     PASSWORD_MINIMUM_LENGTH,
@@ -323,6 +324,8 @@ REST_FRAMEWORK = {
     #   and their contacts, in one budget (CR-01, S2-2).
     # - "devices": per signed-in user, revoking one of their own device tokens from the web app
     #   (CR-06, S2-4).
+    # - "sync": per user, the phone's GET /api/sync with its device token, every application in one
+    #   unpaged reply (CR-06, S2-5; C-12).
     #
     # The counters live in the default cache, CACHES below: a per-process LocMemCache, so the one
     # Waitress process (D-64) shares them, a restart clears them, and a multi-process server would
@@ -341,6 +344,7 @@ REST_FRAMEWORK = {
         "picture": PICTURE_THROTTLE_RATE,
         "applications": APPLICATION_THROTTLE_RATE,
         "devices": DEVICE_THROTTLE_RATE,
+        "sync": SYNC_THROTTLE_RATE,
     },
     # X-Forwarded-For is not trusted: an anonymous throttle is keyed on REMOTE_ADDR, the
     # connecting address. Unset, DRF keys it on the client-sent header, so the auth limit

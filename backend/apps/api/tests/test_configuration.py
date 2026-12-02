@@ -246,6 +246,9 @@ THROTTLED_ROUTES = {
     # "CallReady — CR-06 device tokens".
     ("auth-device-token", "POST"): "auth",
     ("device-detail", "DELETE"): "devices",
+    # CallReady, CR-06 (S2-5; C-12): the phone's sync, one unpaged reply of every application, in a
+    # budget of its own per user. docs/api-contract.md, "CallReady — CR-06 sync".
+    ("sync", "GET"): "sync",
 }
 
 
@@ -282,8 +285,8 @@ def test_exactly_the_documented_routes_are_throttled():
 # protected route; and present a session to each token route.
 
 # TOKEN_ROUTES, the routes that accept a device token, is written by hand in
-# apps/api/tests/cr06_routes.py, so that a ticket adds a route to it on purpose (S2-5 sync, S6-4 the
-# after-call note); test_rbac.py reads the same list.
+# apps/api/tests/cr06_routes.py, so that a ticket adds a route to it on purpose (S2-5 added sync; S6-4
+# adds the after-call note); test_rbac.py reads the same list.
 
 
 def _built_views():

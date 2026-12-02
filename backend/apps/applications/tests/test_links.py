@@ -353,7 +353,9 @@ def test_the_scan_covers_the_modules_it_should():
             "api/application_serializers.py",
             # CR-06 (S2-4): the device tokens, and their routes, which import CallReady's app and
             # so follow the naming convention (C-15: a token is its owner and nothing more).
-            "applications/device_tokens.py", "api/application_devices.py"} <= names
+            "applications/device_tokens.py", "api/application_devices.py",
+            # CR-06 (S2-5): the phone's sync, owner only, its links read through the role's scope.
+            "api/application_sync.py"} <= names
     assert not any("/tests/" in name or "/migrations/" in name for name in names)
 
 

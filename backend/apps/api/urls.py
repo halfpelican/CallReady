@@ -7,7 +7,7 @@ exposes the API root at ``/api/`` and takes viewsets from later stages.
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from . import application_devices, application_views, views
+from . import application_devices, application_sync, application_views, views
 
 router = DefaultRouter()
 
@@ -168,4 +168,7 @@ urlpatterns = [
          name="auth-device-token"),
     path("devices", application_devices.DevicesView.as_view(), name="device-list"),
     path("devices/<uuid:pk>", application_devices.DeviceView.as_view(), name="device-detail"),
+    # CallReady, CR-06 (S2-5; C-12): the phone's sync, every application of the token's user in one
+    # reply. A device token and no session (C-02, rulings 2 and 3), GET only, in its own rate.
+    path("sync", application_sync.SyncView.as_view(), name="sync"),
 ] + router.urls

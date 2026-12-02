@@ -16,18 +16,20 @@ from conftest import PASSWORD
 
 # Every (route name, method) that accepts a device token, written here by hand so that a ticket adds
 # a route on purpose (C-02 ruling 2 and the design review's first constraint). S2-4: the phone's
-# sign-out. S2-5 adds sync, and S6-4 the after-call note (C-02, "What later tickets pick up"). A
-# route here accepts a token and nothing else. test_configuration.py compares every route's own
-# authenticators with it and sweeps every other protected route with a token; test_rbac.py expects
-# the Bearer scheme on these routes' 401.
+# sign-out. S2-5: the phone's sync. S6-4 adds the after-call note (C-02, "What later tickets pick
+# up"). A route here accepts a token and nothing else. test_configuration.py compares every route's
+# own authenticators with it and sweeps every other protected route with a token; test_rbac.py
+# expects the Bearer scheme on these routes' 401.
 TOKEN_ROUTES = {
     ("auth-device-token-revoke", "POST"),
+    ("sync", "GET"),
 }
 
 LOGIN_URL = "/api/auth/login"
 SIGN_IN_URL = "/api/auth/device-token"
 REVOKE_URL = "/api/auth/device-token/revoke"
 DEVICES_URL = "/api/devices"
+SYNC_URL = "/api/sync"
 PHONE_NAME = "Test phone"
 
 

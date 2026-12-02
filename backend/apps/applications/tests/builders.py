@@ -1,4 +1,4 @@
-"""Rows for the applications tests (CR-01, S2-1; CR-02, S2-3).
+"""Rows for the applications tests (CR-01, S2-1; CR-02, S2-3; and the sync's, CR-06, S2-5).
 
 Every name, employer and address here is invented, and every number is one ACMA reserves for
 fiction, from the allow-list in android/app/src/test/java/au/com/callready/testing/
@@ -7,6 +7,8 @@ resume and the meeting are synthetic too, and say so.
 """
 
 import datetime
+
+from django.utils import timezone
 
 from apps.applications.models import (
     Application,
@@ -17,6 +19,7 @@ from apps.applications.models import (
 )
 from apps.core.constants import (
     APPLICATION_DOCUMENT_JOB_AD,
+    APPLICATION_DOCUMENT_OTHER,
     DOCUMENT_INDEXED,
     EMPLOYEE_ROLE_NAME,
 )
@@ -109,6 +112,32 @@ def link_document_without_narrowing(application, document, kind) -> ApplicationD
 def link_meeting_without_narrowing(application, meeting) -> ApplicationMeeting:
     """``link_document_without_narrowing``'s twin for a meeting, likewise without the narrowing."""
     return ApplicationMeeting.objects.create(application=application, meeting=meeting)
+
+
+def link_documents_of_known_and_strange_kinds(application) -> list[ApplicationDocument]:
+    """Links of two known kinds and three a route would refuse: two kinds outside the vocabulary,
+    linked at one instant, and a blank kind. Only a write that skips the routes stores such a kind,
+    as ``ApplicationDocument.objects.create()`` does here: the model and the database accept any
+    text. Benjamin ruled that such a link is tolerated and sorts after the four kinds (C-12,
+    "Addition, S2-5", "Ruled after the reviews").
+
+    The strange links are linked before the known ones, so an order by time alone would put them
+    first. Returns the links in the documented order: the known kinds, then the strange ones by link
+    time, the two at one instant by document id."""
+    now = timezone.now()
+    early, middle, late = (now - datetime.timedelta(hours=hours) for hours in (3, 2, 1))
+
+    def link(kind, at):
+        made = link_document_without_narrowing(
+            application, make_document(application.owner, title=f"Synthetic link, kind {kind or 'blank'}"), kind
+        )
+        ApplicationDocument.objects.filter(pk=made.pk).update(linked_at=at)
+        made.linked_at = at
+        return made
+
+    known = [link(APPLICATION_DOCUMENT_JOB_AD, late), link(APPLICATION_DOCUMENT_OTHER, late)]
+    tied = sorted([link("portfolio", early), link("legacy", early)], key=lambda made: str(made.document_id))
+    return [*known, *tied, link("", middle)]
 
 
 def link_job_ad(application, **fields) -> ApplicationDocument:

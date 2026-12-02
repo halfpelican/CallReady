@@ -1145,6 +1145,7 @@ not grant it, and it does not grant `manage_documents`.
 | `password_change` | `POST /api/auth/change-password` (D-137), per user across all their sessions, wrong current passwords included; checked after the `401` and a CSRF `403`, before the body is read (see "FR-04 — account self-service" at the end of this file) | 10/hour |
 | `picture` | `POST /api/users/me/picture` (D-137), per user, refused uploads included; checked after the `401` and a CSRF `403`, before the body is read. Not its `DELETE`, and not `GET /api/users/{id}/picture` (see "Profile pictures" at the end of this file) | 10/hour |
 | `devices` | CallReady's `DELETE /api/devices/{id}` (CR-06, S2-4), per user, refused requests included; checked after the `401` and a CSRF `403`, before the lookup (see "CallReady — CR-06 device tokens" at the end of this file). CallReady's `applications` scope (CR-01, S2-2) is listed in its own section | 30/min |
+| `sync` | CallReady's `GET /api/sync` (CR-06, S2-5), per user and not per token, so two phones of one account share it; checked after the `401`, so a request refused there spends nothing, and before the method is looked at, so a `405` for another method spends one and past the rate is the `429` instead (see "CallReady — CR-06 sync" at the end of this file) | 10/min |
 
 A request over its rate is answered with DRF's 429, `{"detail": "Request was throttled. Expected
 available in N seconds."}`, and a `Retry-After` header in seconds. The rate is checked before the
@@ -2612,9 +2613,10 @@ nothing written, as on every JSON route of this contract.
 **Nothing is logged** by these routes: no phone number, name or note reaches a log. Django's request
 log records a `4xx` or `5xx` with its method and path, which carry only ids.
 
-**Out of scope here:** setting `applied_on` automatically; device tokens (S2-4); the phone's sync
-(S2-5). The rule that `"Applied"` needs the job ad's text, and linking documents and meetings to an
-application, are S2-3's, in the next section.
+**Out of scope here:** setting `applied_on` automatically; device tokens (S2-4, "CallReady — CR-06
+device tokens" below); the phone's sync (S2-5, "CallReady — CR-06 sync" below), which sends these
+same fields under these same names, a blank text as `null`. The rule that `"Applied"` needs the job
+ad's text, and linking documents and meetings to an application, are S2-3's, in the next section.
 
 ## CallReady — CR-02 snapshot (S2-3, C-05, C-13)
 
@@ -2741,8 +2743,15 @@ before their own `409`.
   `"Indexing failed"` documents have stored text, so a job ad in any other status does not satisfy
   the rule for `"Applied"`. Never `file_path` or `content_hash`, for the reasons the document object
   gives, and never the extracted text.
-- **Order:** by kind, `job_ad`, `resume`, `cover_letter`, then `other`; then by `linked_at`, then by
-  `document_id`, since two links can share an instant.
+- `kind` is the link's own, as stored. The link route stores only the four kinds, but the model and
+  the database accept any text, as for every fixed list here (C-13, "Known and accepted", says so of
+  the status and the source), so a link written another way can hold a blank kind, sent as `""`,
+  or one outside the four, sent as it is. Such a link is tolerated, never a `500`, on every route
+  that returns the detail (Benjamin's ruling, C-12, "Addition, S2-5", "Ruled after the reviews");
+  no code in the repository writes one.
+- **Order:** by kind, `job_ad`, `resume`, `cover_letter`, then `other`, then any blank or unknown
+  kind; then by `linked_at`, then by `document_id`, since two links can share an instant. The
+  phone's sync lists them in the same order ("CallReady — CR-06 sync").
 
 **The linked meeting object**, in the detail's `meetings` and the meeting link's `201`:
 
@@ -2844,8 +2853,9 @@ token in the query string, the body, a cookie or another header is not read. On 
 The phone answers any `401` from a token route by deleting its token and asking for a sign-in, and
 never treats a `403` as a sign-out (C-02, S4-2's row).
 
-**What a token reaches.** Today, only `POST /api/auth/device-token/revoke`. S2-5 adds sync and S6-4
-the after-call note, each on purpose (C-02, "What later tickets pick up"). Every other protected
+**What a token reaches.** `POST /api/auth/device-token/revoke` and, since S2-5, `GET /api/sync`
+("CallReady — CR-06 sync", below). S6-4 adds the after-call note, on purpose as S2-5 added sync
+(C-02, "What later tickets pick up"). Every other protected
 route answers a token without a session with the session's `401`: a stolen token cannot list or
 revoke devices, change a password, upload, ask, link, or generate a prep card (ruling 3). **A token
 is its user and nothing more** (C-15): the user and their role are loaded with the token on every
@@ -2928,9 +2938,176 @@ self-revoke and the device list are not throttled.
 
 **Every reply is never cached** (D-76), the sign-in's `201` included.
 
-**Out of scope here:** sync (S2-5); the after-call note (S6-4); the web app's page that lists and
+**Out of scope here:** sync (S2-5, the next section); the after-call note (S6-4); the web app's page that lists and
 revokes devices (S7-1f, the front end's; the `409`'s "device list in the web app" is that page);
 the phone's storage, sign-out and handling of a `401`
 (S4-2); and, for hosting (S3), the proxy count the
 `auth` rate depends on, keeping the `Authorization` header out of the proxy's access log, and
 deleting every device token after a database restore (C-02, "What later tickets pick up").
+
+## CallReady — CR-06 sync (S2-5, C-12)
+
+CR-06 in the repository root's `docs/SPEC.md`: "pull of every application with its contacts and
+numbers, and the prep cards of live applications, into Room (C-12)". The design is
+`docs/decisions/2026-11-30-C-12-phone-cache-and-outbox.md` at the root, "Addition, S2-5": Benjamin's
+rulings before the build, **one reply with no paging** and **the titles of linked documents and
+meetings**; what was decided within the plan and in the build; his rulings after the reviews, that
+**one reply stands with its size corrected** and that **a link with a blank or unknown kind is
+tolerated**; and what is known and accepted. The phone replaces its read cache from the reply in one
+write transaction (C-12, "The cache"). The view is `apps/api/application_sync.py`.
+
+| Method | Path | Auth | Success | Failures |
+|---|---|---|---|---|
+| GET | `/api/sync` | a device token, and no session; both roles; owner only | `200 [application, ...]`: every application the token's user owns, each with its contacts and their numbers, the titles of the documents and meetings linked to it that the user's role reads now, and its prep-card state (below). A JSON list, `[]` for an account with none. Not paginated: `MAXIMUM_APPLICATIONS_PER_OWNER` and the other caps of the CR-01 and CR-02 sections bound it | `401 {"detail": "Authentication credentials were not provided."}` with no `Authorization: Bearer` header, a session alone included; `401 {"detail": "This device is not signed in, or its sign-in has ended. Sign in again."}` for a Bearer value that is not a live token (the CR-06 device tokens section's one body); both with `WWW-Authenticate: Bearer`; `429` past the `sync` rate, whatever the method; `405 {"detail": "Method \"POST\" not allowed."}` (naming the method sent), with `Allow: GET`, for any other method once the token and the rate have passed, `HEAD` and `OPTIONS` included |
+
+**A device token, and no session** (C-02, rulings 2 and 3). `Authorization: Bearer <token>` is the
+only way in. A signed-in browser session is the first `401` above, and a request carrying both a
+session cookie and a token is answered for the token's user: the session is never read. A token is
+its user and nothing more (C-15): the user and their role are read on every request.
+
+**Owner only, whatever the role** (C-13, C-15). The reply holds the token's user's own applications
+and nothing of anyone else's. No permission code is checked; an Administrator's token returns that
+Administrator's applications and no more.
+
+**The order of refusals:** a `401` (no credentials, or a token that is not live), then the `429`, then
+the `200`, or the `405` for any method but `GET`. The rate is counted once the token has passed and
+before the method is looked at: a request refused with the `401` spends nothing of it, every other
+request spends one, a `405` included, and past the rate a refused method gets the `429`, not the
+`405` (C-12, "Addition, S2-5", "Known and accepted").
+
+**The application in the reply.** The detail route's fields under the detail route's names (the
+CR-01 section's application object), then four keys of the sync's own:
+
+```json
+{"application_id": "uuid",
+ "role_title": "Graduate Data Analyst",
+ "employer": "Example Logistics Pty Ltd",
+ "role_type": "Graduate",
+ "source": "Seek",
+ "source_url": "https://jobs.example.com/listing/12345",
+ "status": "Contacted",
+ "applied_on": "2026-11-20",
+ "closes_on": null,
+ "next_step": "Phone screen with the recruiter.",
+ "next_step_due": "2026-12-05",
+ "resume_version_label": null,
+ "notes": null,
+ "created_at": "2026-11-20T09:15:00.123456+11:00",
+ "updated_at": "2026-11-21T14:02:11.654321+11:00",
+ "contacts": [{"contact_id": "uuid",
+               "name": "Pat Placeholder",
+               "organisation": "Example Talent Partners",
+               "role": "Recruiter",
+               "email": null,
+               "phone_numbers": [{"phone_number_id": "uuid", "e164": "+61370102481", "label": "desk"},
+                                 {"phone_number_id": "uuid", "e164": "+61491570156", "label": null}]}],
+ "documents": [{"document_id": "uuid", "title": "Synthetic job ad: Graduate Data Analyst", "kind": "job_ad"}],
+ "meetings": [{"meeting_id": "uuid", "title": "Synthetic phone screen", "meeting_date": "2026-11-25"}],
+ "prep_card": null}
+```
+
+- **Every level carries exactly these keys**, and nothing else at any depth.
+- **A blank text field is `null`, never `""`**, at every level, `source` above all (C-13: the phone
+  fails to read an empty source). This is where the sync differs from the detail route, which sends
+  `""`. The values that may be `null`:
+  - on the application, `role_type`, `source`, `source_url`, `next_step`, `resume_version_label` and
+    `notes` when not recorded, and the dates `applied_on`, `closes_on` and `next_step_due`;
+  - on a contact, `organisation`, `role` and `email`; on a number, `label`.
+  - The texts the routes require are never `null` through them: `role_title`, `employer` and
+    `status`; a contact's `name`, stored as `"Hiring Panel"` when given none; a number's `e164`; a
+    linked document's `kind`. A write that does not pass through the routes, such as a loader, a
+    shell or one of the bypasses `apps/applications/models.py` names, can leave one of them `""`:
+    the routes refuse a blank there, but not every model write does, and the database refuses none.
+    The sync then sends it as `null`, by the same rule. A linked document's or meeting's `title` is
+    the same: required by the platform's routes, `null` only if a write outside them left it blank.
+    No code in the repository writes any of them blank.
+  - Never `null`: the ids, `created_at`, `updated_at`, `meeting_date`, and the three lists, which are
+    `[]` when empty. `prep_card` is always `null` for now (below).
+  - Only the empty string is blank. The routes trim what they store, so a text of spaces alone never
+    reaches the database through them.
+- **The same values as the detail route, written the same way:** ids in the hyphenated form, never
+  holding a colon (C-12 relies on that to tell a demo id apart); a date `YYYY-MM-DD`; a time ISO
+  8601 in the server's time zone, as DRF writes it. `status` and `source` are sent as stored: the
+  routes store only the eight statuses and the five sources, spelled as the CR-01 section lists
+  them, and `source` is `null` when not recorded. A value written around the routes, which the model
+  and the database do not refuse (C-13, "Known and accepted"), is sent as it is, `null` when blank.
+- **`created_at`** is what the phone uses for "most recent" in place of the random id: its
+  application lists, and its choice among several applications matching one caller, break their
+  ties on `created_at`, and the id comes only last (C-12, "The cache", the bullet "'Most recent' no
+  longer comes from the id").
+- **`documents`**: each linked document the user's role reads now, read through the platform's
+  `scoped_documents` exactly as the detail route reads them (C-14, C-15): its `document_id`, `title`
+  and `kind`. The routes store only `"job_ad"`, `"resume"`, `"cover_letter"` and `"other"`, but the
+  model and the database accept any text, as for every fixed list here (C-13, "Known and accepted",
+  says so of the status and the source): a link whose kind is not one of the four is sent with its
+  kind as stored, and one whose kind is blank with `null`, and either sorts after the four (below). Such a link is tolerated rather than a `500` by Benjamin's ruling
+  (C-12, "Addition, S2-5", "Ruled after the reviews"); no code in the repository writes one. A link
+  whose document the role cannot read is left out with no stub, no count and no other trace, and so
+  is a meeting link likewise. A role changed between two syncs decides the second.
+- **`meetings`**: each linked meeting the role reads now, by role and never by attendance: its
+  `meeting_id`, `title` and `meeting_date`.
+- **`prep_card`** is `null` on every application until S6-2, which fills it for live applications
+  (C-12, "Addition, S2-5", "Decided within the plan": the key is in the reply from the start so the
+  phone's reader does not change).
+
+**Order.** The applications newest first by `created_at`, then by `application_id` for two created in
+one instant, as `GET /api/applications` orders them. Under each, the detail route's orders, by the
+detail route's own key functions: contacts by `name`, then `contact_id`; a contact's numbers by
+`e164`, then `phone_number_id`; documents by kind (`job_ad`, `resume`, `cover_letter`, `other`, then
+any blank or unknown kind), then by when each was linked, then `document_id`; meetings by
+`meeting_date`, then by when each was linked, then `meeting_id`. Names compare by Unicode code point,
+so `"Bea"` comes before `"alex"`, the same on every database.
+
+**Never sent, at any depth:** the owner, or any user's id, name or email; `changed_by` and the whole
+status history, `status_events` (C-12, "Addition, S2-5", "Decided within the plan": the phone has
+no table for it in the first release); a number's `valid` flag, which the detail route computes and
+the phone does not hold; a linked
+document's extracted text, stored file, path, `file_type`, `status`, `content_hash` or
+`visible_to_roles`; a meeting's transcript, summary or attendees; the time a link was made;
+anything of a device token. A test scans the whole reply for these keys and for the owner's email,
+the extracted text, a stored file's path, the transcript and the token's values.
+
+**One snapshot.** The reply is one state of the data, never part before and part after a write that
+lands while it is being read: its reads run in one transaction opened for them, whose first
+statement is `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`, so every read sees the
+database as it stood at the first, and the sync can write nothing. The reads take no row locks: no
+write waits for a sync, and a sync waits for no write. A write committed while a sync is being read
+is in the next sync, whole; for the same reason a document or meeting narrowed while a sync is being
+read can still be in that reply, which is the state when its reads began. The token is judged once,
+before that transaction opens, in its own autocommitted statements (the CR-06 device tokens
+section's hourly `last_used_at`), and not again: so a token revoked while a sync is being read does
+not stop that sync (C-12, "Addition, S2-5", "Known and accepted", has both). The route relies on
+requests not being wrapped in a transaction
+(`ATOMIC_REQUESTS` is off, and a test pins it): nested in any other transaction it refuses, a `500`,
+rather than read without its snapshot, and a test turns `ATOMIC_REQUESTS` on and gets that refusal.
+
+**Throttled** in its own scope, `sync`, per user, at `SYNC_THROTTLE_RATE` (10 a minute): two phones of
+one account share one budget, and another account's budget is its own. A `429` carries DRF's body and
+`Retry-After`.
+
+**No cookie and no CSRF.** A token request carries no cookie and gets none back; a browser never adds
+an `Authorization: Bearer` header by itself, so the route runs no CSRF check. What Django's session
+middleware does with a cookie a request does carry is the same here as on the device token routes
+(the CR-06 device tokens section, "Cookies").
+
+**Every reply is never cached** (D-76), the `200` included. **Nothing is logged.**
+
+**The size of the reply** has not been measured at the caps. The whole reply is built in memory
+before it is sent. By arithmetic, the caps (2,000 applications, 50 contacts each, 10 numbers each)
+allow 1,000,000 numbers, each at least 93 bytes in DRF's compact JSON when its E.164 form has 12
+characters, as an Australian mobile or landline does, and it has no label; with the 100,000 contacts
+on top, that is a floor of about 110 MB of JSON when every optional text is empty and nothing is
+linked. `security-reviewer`'s standalone script, run outside the server, measured about 737 bytes of
+server memory per number at the peak of building a reply. Carried by multiplication to the caps'
+1,000,000 numbers, that is about 0.74 GB for the numbers alone, and with the contacts, the
+applications and the JSON text on top, more than 1 GB for one request: an extrapolation from the
+script. Nothing in this route was measured for these figures.
+Benjamin kept one reply with them in front of him (C-12, "Addition, S2-5", "Ruled after the
+reviews"). S3-2 and S3-5 measure the reply and allow one sync in flight per user, with a cap for the
+whole server (that note's "For later tickets"). Until then the `sync` rate bounds how often a user
+syncs, not how many syncs run at once: ten may be in flight together. Only the account's owner,
+signed in with a session, can add applications, contacts or numbers; a token cannot. The number of
+database queries is fixed, whatever the number of applications, contacts, numbers or links.
+
+**Out of scope here:** generating and filling prep cards (S6-2); the phone's cache tables and its
+replacement of them (S4-1, S4-3); the after-call note (S6-4).

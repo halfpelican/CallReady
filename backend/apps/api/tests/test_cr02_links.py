@@ -2,8 +2,9 @@
 and signed out.
 
 ``POST /api/applications/{id}/documents`` and ``/meetings``, ``DELETE .../documents/{document_id}``
-and ``.../meetings/{meeting_id}``, and the detail's two new lists. The owner rule against the role
-rule is test_cr02_scope.py's, the Applied rule test_cr02_applied.py's, and a link racing a delete
+and ``.../meetings/{meeting_id}``, and the detail's two new lists, including, since S2-5's fix
+round, a link whose kind is blank or not one of the four. The owner rule against the role rule is
+test_cr02_scope.py's, the Applied rule test_cr02_applied.py's, and a link racing a delete
 test_cr02_link_concurrency.py's.
 
 Which sessions the tests use:
@@ -56,6 +57,7 @@ from apps.api.tests.cr02_routes import (
 from apps.applications.models import Application, ApplicationDocument, ApplicationMeeting
 from apps.applications.tests.builders import (
     link_document_without_narrowing,
+    link_documents_of_known_and_strange_kinds,
     link_job_ad,
     link_meeting_without_narrowing,
     make_application,
@@ -174,6 +176,24 @@ def test_the_detail_lists_documents_by_kind_then_time_and_meetings_oldest_first(
     for item in body["meetings"]:
         assert set(item) == LINKED_MEETING_FIELDS
     assert body["meetings"][0]["meeting_date"] == "2026-11-21"
+
+
+def test_the_detail_tolerates_a_link_of_a_blank_or_unknown_kind_and_lists_it_after_the_four(session_client):
+    """Benjamin's ruling (the repository root's C-12, "Addition, S2-5", "Ruled after the reviews"):
+    a link whose kind is blank or not one of the four, which only a write that skips the routes can
+    store, made the detail a 500. Now it is the 200; the link comes after every known kind, then by
+    link time, then by id; and its kind is sent as stored, ``""`` when blank, as the detail sends
+    any stored text. The phone's sync, which sends a blank one as null, is test_cr06_sync.py's."""
+    application = make_application(session_client.user)
+    expected = link_documents_of_known_and_strange_kinds(application)
+
+    response = session_client.client.get(detail_url(application.pk))
+
+    assert response.status_code == 200, response.content
+    assert [(item["document_id"], item["kind"]) for item in response.json()["documents"]] == [
+        (str(link.document_id), link.kind) for link in expected
+    ]
+    assert response.json()["documents"][-1]["kind"] == ""
 
 
 def test_the_detail_never_carries_a_path_a_hash_or_any_text(session_client):

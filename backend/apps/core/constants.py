@@ -1345,3 +1345,17 @@ DEVICE_NAME_MAX_LENGTH = 100
 # applications' own, set by the build, not by a ruling: a person signing a lost phone out sends one
 # request. The sign-in itself is counted in "auth", per client address, as login is.
 DEVICE_THROTTLE_RATE = "30/min"
+
+# --- CallReady: the phone's sync (CR-06, S2-5; C-12, "Addition, S2-5") -------------------------
+# GET /api/sync, scope "sync": the phone pulls every application of its user, with contacts,
+# numbers and linked titles, in one reply (apps/api/application_sync.py). Counted per user, not per
+# token, so two phones of one account share it, and only once the token has been accepted: a
+# refused token is the 401 and spends nothing, while every request past it counts, a refused method
+# included. Benjamin's ruling 1 for S2-5, kept after the reviews, makes the reply unpaged, so the
+# route has a rate of its own. Its size at the limits above has not been measured; by arithmetic it
+# is at least about 110 MB of JSON there (docs/api-contract.md, "CallReady — CR-06 sync", "The size
+# of the reply"). The rate bounds how often, not how many at once: ten can be in flight together.
+# The figure is the S2-5 brief's: the phone pulls on app open and from a periodic background job
+# (SPEC section 7), well under ten a minute, and S4-3, which builds that job, may lower it (C-12,
+# "Addition, S2-5", "Decided in the build").
+SYNC_THROTTLE_RATE = "10/min"

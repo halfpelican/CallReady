@@ -28,6 +28,8 @@ SPEC v0.2 section 7 reverses that. The server is the source of truth. The phone 
 | MatchScore (`match_score`) | Removed | The score is server-side work in the Pro phase (CR-10) |
 | Sync state (new) | New | One row: when the last sync succeeded |
 
+[Changed on 1 December 2026: the cache gains two tables, for the titles of linked documents and of linked meetings. See "Addition, S2-5", ruling 2.]
+
 ## Benjamin's rulings
 
 Before the note was written:
@@ -59,7 +61,7 @@ One sentence is left as written and not yet met. Section 6 says a tap on the sav
 
 ## The cache
 
-Four tables: `application`, `contact`, `phone_number` and `prep_card`.
+Four tables: `application`, `contact`, `phone_number` and `prep_card`. [Six since 1 December 2026: two more hold the titles of linked documents and of linked meetings. See "Addition, S2-5", ruling 2.]
 
 - **Only sync, sign-out and the demo loader write to it.** No screen writes to a cache table. This is this note's rule; it rests on S4-4, which needs no editing on the phone for the first release, because editing happens in the web app.
 - **Each sync replaces the cache in one write transaction.** Rows the server no longer returns are deleted, the rest are upserted, and the sync-state row is updated, all together. So every query sees a whole state: the one before the sync or the one after it, never a half-written or empty cache.
@@ -152,3 +154,51 @@ The files in `demo-data/` are not changed by this note. The job ads, resume and 
 ## Closed with this note
 
 - **Protecting unsent notes from a schema change.** `CLAUDE.md` allows destructive migration until `v0.1` is tagged. From the first real note written on the real phone, a schema change would wipe whatever is still waiting in the outbox. That moment is S6-4, earlier than S7-2, and no v0.2 ticket covered it. Ticket S6-4b is added to `docs/BACKLOG.md` (ruling 7): before the form is used on the real phone, either the outbox table has a tested migration or the destructive fallback is turned off. The migration rule in the root `CLAUDE.md` gains one sentence pointing to it, which Benjamin approved on the same day.
+
+## Addition, S2-5: the sync route (1 December 2026)
+
+Benjamin ruled on two points before the build.
+
+1. **One response.** The route returns every application of the signed-in user, with its contacts and numbers, in a single reply. That matches the all-or-nothing replace above. The alternative was pages with a cursor, which lets an application edited between two pages give the phone a mixed picture. At the server's limits one reply can be tens of megabytes, so the route has its own rate limit and Stage 3 sizes the server for it (C-13). [Corrected on 2 December 2026: "tens of megabytes" was too low by about ten times. The figures are under "Known and accepted" below, and the ruling was put to Benjamin again with them: see "Ruled after the reviews".]
+2. **Sync sends the titles of linked documents and meetings.** For each application it sends the title and kind of each linked document and the title and date of each linked meeting, so the phone can show what was sent. It never sends their text or files. The frozen copy itself stays on the server (C-14). This changes the table at the top of this note: the phone's cache gains two tables for these titles, which S4-1 adds.
+
+Decided within the plan:
+
+- **The route accepts a device token and no session** (C-02, rulings 2 and 3), and returns only what its user owns (C-13, C-15).
+- **Linked titles are read as the application's detail route reads them:** only those whose document or meeting the user's role can read now (C-14, C-15).
+- **A blank text field is sent as null,** never as an empty string, and above all `source` (C-13).
+- **Prep-card state is sent as null for every application until S6-2,** which fills it for live applications. The field is in the reply from the start so the phone's reader does not change.
+- **Status history is not sent.** The phone has no table for it in the first release (CR-11 is later).
+
+Decided in the build (2 December 2026):
+
+- **The route is `GET /api/sync`, and the reply is a plain JSON list of applications,** newest first by `created_at`, then by id. An account with no applications gets an empty list. Nothing wraps the list, so adding a server time or a version number later would change the reply's shape and the phone's reader with it.
+- **Names are the detail route's.** Each application carries the detail route's fields under the detail route's names, then `contacts` (each with its `phone_numbers`), `documents`, `meetings` and `prep_card`. A linked document is `document_id`, `title` and `kind`. A linked meeting is `meeting_id`, `title` and `meeting_date`. The orders under an application are the detail route's as well. `backend/docs/api-contract.md` lists every field.
+- **`updated_at` is sent. A number's `valid` flag is not:** the phone does not store it, and working it out means parsing every number in the reply.
+- **One state of the data.** The reply's reads run in one read-only database transaction at REPEATABLE READ. A write that commits while a sync is being read is either wholly in the reply or wholly absent from it. The reads take no row locks, so a sync and a write of data never wait for each other. This relies on the request not already being inside a transaction. If `ATOMIC_REQUESTS` were ever turned on, the route would fail with a 500 instead of quietly losing the guarantee, and a test pins that.
+- **A fixed number of queries,** whatever the size of the account.
+- **Only GET.** Every other method is refused with 405, HEAD and OPTIONS included.
+- **The rate limit is 10 a minute for each user,** in its own scope, `sync`. The phone syncs when the app opens and on a periodic background job (SPEC section 7), so it needs far fewer. S4-3, which builds that job, may lower the figure once `docs-researcher` has confirmed the shortest period Android allows for it.
+- **Only the empty string counts as blank.** The routes trim text before they store it, so a text of spaces alone is never stored.
+
+Ruled after the reviews (2 December 2026). `security-reviewer` passed the build and `requirements-auditor` failed it on the record and on tests. Two points went to Benjamin:
+
+- **One response stands, with the size corrected.** Benjamin had ruled on a figure of tens of megabytes, which the orchestrator gave him and which was wrong. With the corrected figures below in front of him he kept one response. Stage 3 measures the reply and limits it.
+- **A linked document whose kind is blank or not one of the four is tolerated.** Before this ruling such a link made the whole sync, and the application's detail route, fail with a 500. The routes refuse such a kind. The model and the linking module (`backend/apps/applications/links.py`) do not check it, so it can exist only through a write that does not go through a route, and no code makes one. Now it sorts after the known kinds on both routes, and sync sends its kind as stored, null when blank. One bad row no longer stops the phone syncing. The ruling includes the phone's side: it reads such a kind as `other` (S4-1).
+
+Known and accepted:
+
+- **The whole reply is built in memory before it is sent, and at the limits it is large.** It has not been measured at the limits. By arithmetic, the limits allow 1,000,000 phone numbers (2,000 applications, 50 contacts each, 10 numbers each). At 93 bytes or more each, for a number of 12 characters with no label, and with 100,000 contacts on top, the floor is about 110 MB of JSON when every optional text is empty and nothing is linked. `security-reviewer` ran a script outside the server that put the memory for the numbers alone at about 0.74 GB, so one request at the limits needs more than 1 GB. By the same arithmetic an account of 200 applications, each with three contacts and two numbers a contact, is under 1 MB unless its notes are long. Only the account's owner, signed in with a session, can fill an account; a token cannot add an application, a contact or a number. The rate limit does not protect the server here, because ten syncs can be in flight at once.
+- **A token revoked while a sync is being read does not stop that sync** (C-02: a revoke takes effect on the next request). In the same way, a document or meeting narrowed while a sync is being read can still be in that reply, which is the state at the moment its reads began.
+- **A refused method counts toward the rate limit.** The 405 comes after the limit is checked.
+
+For later tickets:
+
+- S3-2 and S3-5 measure the reply at the limits. They allow one sync in flight for each user and a cap for the whole server, as `backend/apps/api/ask_slot.py` and `transcription_slot.py` do for their routes. If the server cannot hold a reply at the limits, the limits are lowered or the reply is streamed. The proxy's buffering and timeouts are set with a large reply in mind.
+- S3-2's fix for the empty session row (C-02) covers this route, with a test.
+- If Stage 3 adds error reporting that captures local variables, it is turned off for this route. Its variables hold the whole reply: names, emails, numbers and notes.
+- S2-6's loader links through the linking module, which does not check the kind. The loader passes one of the four.
+- S4-1 reads `prep_card` as an object that may be null, adds the two tables for linked titles, and reads a kind that is null or unknown as `other`, as ruled above.
+- S7-1d's detail page can receive a link whose kind is an empty string or unknown (the contract's CR-02 section), and does not fail on it.
+- S4-3 never treats a failed sync as an empty list: not a 500, a timeout or a reply it cannot read. Otherwise one bad reply would wipe the cache.
+- S6-2 decides what `prep_card` holds and fills it for live applications. A stored card is checked again, or thrown away, when a source it was made from is narrowed, unlinked or deleted, so that sync never carries its content after access has ended.

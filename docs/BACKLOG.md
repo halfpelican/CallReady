@@ -33,7 +33,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 - [x] S2-3 CR-02: link Documents and Meetings to an Application; "Applied" requires the ad text and records the resume and cover letter sent
 - [x] S2-3b C-15: linking a Document or Meeting to an Application narrows it to the owner's role, in the same transaction and through the model, so its chunks are re-stamped. A narrowing that takes access away from another role needs `manage_documents` or `manage_meetings`. Unlinking never widens. Tests from both roles that an Employee session cannot see, search, ask about or infer owner-only material; `security-reviewer` review
 - [x] S2-4 CR-06: device-token sign-in for the phone (C-02), token list and revoke; `security-reviewer` review
-- [ ] S2-5 CR-06: one sync route returning every application with its contacts and numbers, and prep-card state for the live ones, for the signed-in user (C-12)
+- [x] S2-5 CR-06: one sync route returning every application with its contacts and numbers, and prep-card state for the live ones, for the signed-in user (C-12)
 - [ ] S2-6 CR-13: synthetic server-side demo corpus (job ads, resumes, call notes) and a loader command
 - [ ] S2-7 `requirements-auditor` on CR-01, CR-02 and the server side of CR-06
 

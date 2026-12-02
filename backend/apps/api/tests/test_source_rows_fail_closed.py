@@ -645,6 +645,20 @@ def _unlinks_from_application(path):
     return probe
 
 
+def _syncs(client, case, monkeypatch):
+    """CallReady, CR-06 (S2-5): the phone's sync lists every application's linked documents and
+    meetings by title and id, as the detail does. It takes a device token and no session, so the
+    probe makes a token for the session's user and asks with it; the application is the caller's,
+    linking the disagreeing sources, as the detail probes set it down."""
+    from apps.api.tests.cr06_routes import SYNC_URL, make_token, token_client
+
+    _own_application_linking(client, case)
+    _, token = make_token(get_user_model().objects.get(pk=client.session["_auth_user_id"]))
+    response = token_client(token).get(SYNC_URL)
+    assert response.status_code == 200
+    return case.disclosed_in(response)
+
+
 ROUTES_RETURNING_SOURCE_ROWS = {
     ("api/documents", "GET"): _lists("/api/documents"),
     ("api/documents/<uuid:pk>", "GET"): _is_found(lambda case: f"/api/documents/{case.document.id}"),
@@ -739,6 +753,9 @@ ROUTES_RETURNING_SOURCE_ROWS = {
     ("api/applications/<uuid:pk>/meetings/<uuid:meeting_id>", "DELETE"): _unlinks_from_application(
         lambda case: f"meetings/{case.meeting.id}"
     ),
+    # CallReady, CR-06 (S2-5): the phone's sync, every application's linked documents and meetings
+    # by title and id, read through the scoped helpers as the detail reads them.
+    ("api/sync", "GET"): _syncs,
 }
 
 ROUTES_RETURNING_NO_SOURCE_ROWS = {
