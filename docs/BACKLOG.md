@@ -37,7 +37,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 - [x] S2-5 CR-06: one sync route returning every application with its contacts and numbers, and prep-card state for the live ones, for the signed-in user (C-12)
 - [x] S2-6 CR-13: synthetic server-side demo corpus (job ads, resumes, call notes) and a loader command
 - [x] S2-6b CR-13: remove backend/corpus/ and backend/tests/load/ with the scripts and the management command that only serve them and the tests of those (C-16; history keeps them). Tests of a property CallReady still needs are re-pointed at synthetic inputs, or dropped only where another kept test holds the property, and C-16 names, for each dropped test, the kept test that holds its property, by file and test name. The root .gitignore loses its exceptions for the corpus folders. The README's team credit is corrected in the same commit. Decision note C-16 lists what went, every test removed or re-pointed with the reason, the suite's count before and after on this machine, and the last commit that holds it; C-11 gains a dated pointer to it
-- [ ] S2-7 `requirements-auditor` on CR-01, CR-02 and the server side of CR-06, and on S2-6b: nothing the platform's invariants, RBAC, scoping or dual-role tests, or C-10's database guards, rely on was removed
+- [x] S2-7 `requirements-auditor` on CR-01, CR-02 and the server side of CR-06, and on S2-6b: nothing the platform's invariants, RBAC, scoping or dual-role tests, or C-10's database guards, rely on was removed
 
 ## Stage 3 — Hosting
 
@@ -75,7 +75,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 
 ## Stage 7 — Web app and ship
 
-- S7-1 CR-08: applications list and detail pages in React, with front-end tests; navigation and wording changed to CallReady's. Built as four slices, S7-1a to S7-1d, by Gemini in Antigravity, ahead of their place in this order (`CLAUDE.md`, "Gemini builds the front end"). The S7-1 rows in C-13 and C-14 apply to them
+- S7-1 CR-08: applications list and detail pages in React, with front-end tests; navigation and wording changed to CallReady's. Built as four slices, S7-1a to S7-1d, by Gemini in Antigravity, ahead of their place in this order (`CLAUDE.md`, "Gemini builds the front end"). The S7-1 rows in C-13, C-14 and C-15, and the S7-1d line in C-12's "Addition, S2-5", apply to them
   - [x] S7-1a CR-08: navigation and wording changed to CallReady's, from a wording table Benjamin approves; front-end tests updated
   - [x] S7-1b CR-08: applications list page, with creating an application; front-end tests
   - [ ] S7-1c CR-08: application detail page: editing fields, changing status with its history, contacts and phone numbers, deleting; front-end tests

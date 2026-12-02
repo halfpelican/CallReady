@@ -2,7 +2,7 @@
 
 Date: 2026-11-29
 Decided by: Benjamin (proposed in SPEC v0.2)
-Status: Proposed
+Status: Settled on 2 December 2026 (Benjamin, at the Stage 2 audit): S2-3's meeting links and S2-6's demo loader are built on it. S6-4 still decides what a call note under 50 words becomes ("Addition, S2-6" below)
 Affects: CR-02, CR-05, S2-3, S6-4, P-8
 
 ## Decision

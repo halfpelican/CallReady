@@ -16,5 +16,6 @@ CallReady is a single-user product (SPEC section 3). The platform's `/api/auth/r
 ## Constraints on the build
 
 - The switch is built and tested in S3-3: tests prove `/api/auth/register` refuses when closed.
+- [Stage 2 audit, 2 December 2026, for S3-3.] Registration is open in code today, and every registration becomes an Employee. Since Stage 2 such an account can own applications, sign a phone in and sync. S3-3 decides what the setting does when it is unset, closed or open; this note says only that there is a setting. The switch also changes the open-route lists in `backend/apps/api/tests/test_rbac.py` and the web app's register page.
 - FR-01's code and tests stay. The server remains multi-role in code; the setting closes the route, it does not remove it.
 - Anything that could reopen registration goes to `security-reviewer`.

@@ -7,10 +7,12 @@ one-glance brief before you answer: the employer, the role, the date you applied
 prep card. The server keeps every application with a frozen copy of what was sent,
 generates the prep cards, and serves a desktop web app for managing applications.
 
-**Status: in development, not yet usable.** The Android foundations (Compose project,
-Room schema, phone-number matcher) and the server platform are in place. The caller
-alert, applications, prep cards, sync and hosting are not built yet. `docs/BACKLOG.md`
-shows what is done and what is next.
+**Status: in development, not yet usable.** The server keeps applications with their
+contacts and phone numbers, links the documents sent with each one, signs a phone in
+with a device token and serves one sync route. The web app has the applications list.
+The Android foundations (Compose project, Room schema, phone-number matcher) are in
+place. The caller alert, prep cards, the phone's sync and hosting are not built yet.
+`docs/BACKLOG.md` shows what is done and what is next.
 
 ## How it works
 
@@ -36,7 +38,8 @@ Claude Haiku 5.5 (generation)  +  Voyage voyage-4 (embeddings)
 - Job ads, resumes, cover letters and call notes are stored on your own server. They
   are sent to Anthropic for generation and to Voyage for embedding.
 - The phone reads the incoming number only. It does not read call audio or SMS.
-- Each deployment is for one person, with registration closed.
+- Each deployment is for one person. Registration will be closed on a hosted server;
+  that switch is not built yet.
 - This repository is public and holds nothing real. Everything in `demo-data/` is
   synthetic, with obviously fake names and numbers.
 

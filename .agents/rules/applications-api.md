@@ -5,7 +5,7 @@ description: "Apply when building or testing any front-end code that calls the a
 
 # Building against the applications routes
 
-The contract is the source of truth: `backend/docs/api-contract.md`, the section headed "CallReady — CR-01 applications", and the section after it, "CallReady — CR-02 snapshot". Read both in full before writing code. Two decision notes in `docs/decisions/` each have a table row headed S7-1 that says what the web pages must do: `2026-12-01-C-13-applications-data-model.md` (warn from a number's `valid` flag, link `source_url` only when it is http or https, render names and notes as text) and `2026-12-01-C-14-snapshot-links.md` (how "mark as applied" works and which codes the page handles). Read those rows too. What follows is a short list of behaviour that is easy to get wrong; where it and the contract differ, the contract wins and you tell Benjamin.
+The contract is the source of truth: `backend/docs/api-contract.md`, the section headed "CallReady — CR-01 applications", and the section after it, "CallReady — CR-02 snapshot". Read both in full before writing code. Three decision notes in `docs/decisions/` each have a table row headed S7-1 that says what the web pages must do: `2026-12-01-C-13-applications-data-model.md` (warn from a number's `valid` flag, link `source_url` only when it is http or https, render names and notes as text), `2026-12-01-C-14-snapshot-links.md` (how "mark as applied" works and which codes the page handles) and `2026-12-01-C-15-owner-only-by-default.md` (an upload made from an application's page names the owner's role as its visibility; widening is a separate control). C-12's "Addition, S2-5" also has a line for S7-1d: the detail page can receive a link whose kind is an empty string or unknown, and must not fail on it. Read those rows too. What follows is a short list of behaviour that is easy to get wrong; where it and the contract differ, the contract wins and you tell Benjamin.
 
 ## Who sees what
 
@@ -43,7 +43,7 @@ Each has a `code` the contract names. Give each a clear message and leave the fo
 
 ## Links to documents and meetings (CR-02)
 
-The contract's snapshot section and the C-14 note belong to ticket S2-3. They reach your folder only after S2-3 is committed and `main` is merged into your branch, so until then your folder may not have them. Do not start slice S7-1d before Benjamin says that has happened. Then read both fresh.
+The contract's snapshot section and the C-14 and C-15 notes belong to tickets S2-3, S2-3b and S2-3c, which are committed and merged into your branch. Do not start slice S7-1d before Benjamin says so. Then read the section and the notes fresh.
 
 ## If the contract is not enough
 

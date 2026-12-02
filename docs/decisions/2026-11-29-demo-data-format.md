@@ -30,7 +30,7 @@ Benjamin ruled on one point for the loader:
 
 - **Call notes are loaded now, as Meetings** (C-05), without waiting for S6-4. The platform refuses a transcript under 50 words, so the text of four call logs in `demo-set.json` was lengthened: both of `freight-data-intern`'s, the second of `software-grad-dev`'s and `insurance-data-grad`'s. That second `software-grad-dev` call gained a `questionsAsked` list, a key the format already had. No other key, and no number or date, changed. S6-4 may change the layout of a note's text.
 
-His other ruling of that day, that the capstone corpus is removed, is ticket S2-6b, whose note will be C-16.
+His other ruling of that day, that the capstone corpus is removed, is ticket S2-6b, whose note is C-16.
 
 Decided within the plan:
 

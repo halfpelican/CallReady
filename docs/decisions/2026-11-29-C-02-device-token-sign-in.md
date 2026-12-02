@@ -2,7 +2,7 @@
 
 Date: 2026-11-29
 Decided by: Benjamin (proposed in SPEC v0.2)
-Status: Settled on 1 December 2026: `security-reviewer` reviewed the design before any code was written, and Benjamin ruled on the nine points below. The build is reviewed again before it ships (S2-4)
+Status: Settled on 1 December 2026: `security-reviewer` reviewed the design before any code was written, and Benjamin ruled on the nine points below. The build was reviewed again in S2-4, with no must-fix item
 Affects: CR-06, S2-4, S2-5, S3-2, S3-4, S3-5, S4-2, S6-2, S6-4, S7-1f
 
 ## Decision
@@ -65,7 +65,7 @@ These four are the review's must-change items. The design is unsafe without them
 |---|---|
 | S2-5 | The sync route accepts a token and no session, and is added to the test's list of token routes |
 | S6-2 | Generating a prep card accepts a session and no token (ruling 3) |
-| S7-1f | The web app's devices page: list the account's devices and revoke one, against the two session routes. Until it exists, a password change is the web app's way to end tokens (ruling 6). The server's message for an eleventh device already points the user to that page |
+| S7-1f | The web app's devices page: list the account's devices and revoke one, against the two session routes. Until it exists, a password change is the web app's way to end tokens (ruling 6). The server's message for an eleventh device already points the user to that page. The ticket names no builder: the root `CLAUDE.md` gives Gemini slices S7-1a to S7-1d only, so Benjamin says who builds S7-1f |
 | S6-4 | The after-call note route accepts a token and no session, and is added to the test's list. The outbox does not write through the applications routes, which stay session only |
 | S4-2 | The phone attaches the token only to requests to the configured server over HTTPS, never logs the Authorization header, the sign-in request or its reply, and keeps the token out of Android backups and device transfer. On a 401 from a token route it deletes the token and shows the sign-in screen without retrying; a 403 is not a sign-out. Sign-out calls the self-revoke route and deletes the local token whatever the result. The cache is kept on a refused token (ruling 8). The device name is a plain label, not a hardware identifier. `docs-researcher` confirms the current encrypted-storage library first |
 | S3-2, S3-4, S3-5 | Set the proxy count to match the reverse proxy, or the sign-in rate limit becomes one bucket for everyone and the login record stores the proxy's address. The proxy's access log must not record the Authorization header. Port 80 only redirects. No CORS is needed for the phone. After a database restore, delete every device token. Found in this ticket's review. It is the platform's behaviour, and this ticket extends it: until now every `/api/` route loaded the session and so removed such a cookie, and the device sign-in and the self-revoke are the first two `/api/` routes that do not. A request whose session cookie names no live session makes the server write a new empty session row, with no sign-in and no rate limit. It happens on the web app's page route, on any unmatched path, on the device sign-in and on the token routes, and nothing clears expired session rows. On one small server that can fill the disk. S3-2 makes an unknown session key count as empty so no row is written, S3-4 schedules the clearing of expired sessions, and S3-5 checks both and a per-address rate limit at the proxy |
