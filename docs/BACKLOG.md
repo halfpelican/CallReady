@@ -41,6 +41,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 
 ## Stage 3 — Hosting
 
+- [ ] S3-0 The role "Employee" becomes "Applicant" (Benjamin's ruling of 3 December 2026): the stored role name, the constant, the API's replies and the web app, by a new data migration that rewrites the roles row and every document's, chunk's and meeting's visibility list in one transaction. Applied migrations are not edited. Done before S3-3 and S3-4, while every database is local and synthetic. Not started: it is split into tickets once Benjamin approves the plan, with `security-reviewer` on the plan and on the result. His second ruling of that date names "Hiring Panel" as the third role; whether that is seeded now or is the name P-14 will use is his to settle, and C-15 parks P-14 until its security design pass
 - [ ] S3-1 CR-07: `docs-researcher` prices the hosting choice in C-03 against the managed alternative; decision recorded
 - [ ] S3-2 CR-07: Linux container for Django with a production WSGI server; Compose file for server, database and HTTPS proxy; settings for hosts, CSRF origins and secure cookies
 - [ ] S3-3 CR-07: registration switch (C-06) with tests proving `/api/auth/register` refuses when closed
