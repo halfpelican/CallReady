@@ -26,6 +26,7 @@ from apps.core.constants import (
     SOURCE_TYPES,
     USER_APPLIED,
 )
+from apps.core.tests.frozen_role_names import stored_name
 from apps.documents.models import ContentTag, Document, Tag
 from apps.meetings.models import Meeting
 
@@ -53,15 +54,19 @@ def grown_by_id(ids):
 
 @pytest.fixture
 def sources(employee, administrator):
+    # Each role is named as the roles table names it when the row is written
+    # (apps/core/tests/frozen_role_names.py), so that a rename's migration, reversed and applied
+    # again as the test moves documents back and forth, carries the rows across with the table.
     def document(title, roles, user):
         return Document.objects.create(
-            title=title, file_type="txt", uploaded_by=user, visible_to_roles=roles
+            title=title, file_type="txt", uploaded_by=user,
+            visible_to_roles=[stored_name(role) for role in roles],
         )
 
     def meeting(title, roles):
         return Meeting.objects.create(
             title=title, meeting_date=datetime.date(2026, 11, 2), transcript_text="Minutes.",
-            visible_to_roles=roles,
+            visible_to_roles=[stored_name(role) for role in roles],
         )
 
     return {

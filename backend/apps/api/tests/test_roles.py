@@ -291,11 +291,11 @@ def test_an_unknown_role_id_is_404(administrator_client, employee):
     "body",
     [
         {},  # missing
-        {"role_id": "Administrator"},  # the role's name, which is no longer the key
+        {"role_id": ADMINISTRATOR_ROLE_NAME},  # the role's name, which is no longer the key
         {"role_id": "not-a-uuid"},
         {"role_id": ""},
         {"role_id": None},
-        {"role": "Administrator"},  # the old body shape
+        {"role": ADMINISTRATOR_ROLE_NAME},  # the old body shape
     ],
 )
 def test_a_malformed_body_is_400(administrator_client, employee, body):

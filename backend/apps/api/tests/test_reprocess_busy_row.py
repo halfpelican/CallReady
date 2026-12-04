@@ -26,6 +26,7 @@ from apps.api.ingestion_slot import ingestion_slot_key, release_ingestion_slot, 
 from apps.core.constants import ADMINISTRATOR_ROLE_NAME, DOCUMENT_INDEXING_FAILED, ROLE_NAMES
 from apps.documents.deletion import delete_document
 from apps.documents.models import Document
+from conftest import ROLE_IDS
 
 # Real transactions on two connections, with ``serialized_rollback`` for the reason
 # test_classification_lock_order.py gives.
@@ -123,7 +124,7 @@ class Request(threading.Thread):
             connection.close()
 
 
-@pytest.mark.parametrize("role_name", ROLE_NAMES, ids=[name.lower() for name in ROLE_NAMES])
+@pytest.mark.parametrize("role_name", ROLE_NAMES, ids=ROLE_IDS)
 def test_a_second_reprocess_of_a_busy_document_is_the_429_at_once(role_name):
     """The caller's slot is held, as by their first reprocess, and that document's row is held, as
     that reprocess holds it while it runs. The second request is the in-flight 429 while the row is
@@ -152,7 +153,7 @@ def test_a_second_reprocess_of_a_busy_document_is_the_429_at_once(role_name):
     assert holder.outcome == "committed"
 
 
-@pytest.mark.parametrize("role_name", ROLE_NAMES, ids=[name.lower() for name in ROLE_NAMES])
+@pytest.mark.parametrize("role_name", ROLE_NAMES, ids=ROLE_IDS)
 def test_a_reprocess_of_a_busy_document_takes_the_slot_then_waits_and_answers_what_it_finds(role_name):
     """The caller's slot is free and another request holds the row, then deletes the document. The
     reprocess takes the slot, waits for the row, and once the deletion commits answers the scoped

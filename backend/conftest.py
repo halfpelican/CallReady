@@ -316,11 +316,24 @@ class RoleSession:
     client: object
 
 
-@pytest.fixture(params=ROLE_NAMES, ids=[name.lower() for name in ROLE_NAMES])
+# The fixture that supplies each role's user, by role name. No fixture name is built from a
+# role's name, so the fixture names, and the ids of the tests parametrised over the roles, stay
+# "employee" and "administrator" whatever the roles are called (S3-0; Benjamin's ruling of
+# 5 December 2026). A role in ROLE_NAMES with no entry here stops the suite at import, so a new
+# role cannot be left out of the dual-role tests unnoticed. apps/core/tests/test_role_spelling.py
+# holds each fixture's user to the role it is listed for.
+ROLE_FIXTURES = {
+    EMPLOYEE_ROLE_NAME: "employee",
+    ADMINISTRATOR_ROLE_NAME: "administrator",
+}
+ROLE_IDS = [ROLE_FIXTURES[role_name] for role_name in ROLE_NAMES]
+
+
+@pytest.fixture(params=ROLE_NAMES, ids=ROLE_IDS)
 def session_client(request):
     """One logged-in client per role, so a test runs from both roles (CLAUDE.md
-    section 8 item 2). The fixture named after the role supplies the user."""
-    user = request.getfixturevalue(request.param.lower())
+    section 8 item 2). The fixture ROLE_FIXTURES names for the role supplies the user."""
+    user = request.getfixturevalue(ROLE_FIXTURES[request.param])
     return RoleSession(request.param, user, _logged_in(user))
 
 

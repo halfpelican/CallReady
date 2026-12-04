@@ -148,7 +148,7 @@ def test_a_malformed_thread_set_is_refused(scripts, inputs, thread_id, edit, ref
 
 
 def a_run(thread_set, **overrides):
-    run = {"run_id": "t01@Employee/with-history", "thread_id": "t01", "kind": "ordinary",
+    run = {"run_id": f"t01@{EMPLOYEE_ROLE_NAME}/with-history", "thread_id": "t01", "kind": "ordinary",
            "role": EMPLOYEE_ROLE_NAME, "way": thread_set.WITH_HISTORY, "expects_answer": True,
            "expected_answer": ["thirty days"], "sources": ["D01"], "restricted_phrases": []}
     run.update(overrides)

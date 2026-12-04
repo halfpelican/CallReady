@@ -13,6 +13,7 @@ from django.db.models import ProtectedError
 
 from apps.accounts.models import Permission, Role, RolePermission
 from apps.core.constants import ROLE_NAMES
+from apps.core.tests.frozen_role_names import todays_name
 
 User = get_user_model()
 
@@ -30,8 +31,10 @@ def test_migrate_seeds_exactly_the_two_roles():
 
 
 def test_seed_migration_uses_the_role_name_constant():
+    # The seed's names are frozen, so each is read as that role is called today
+    # (apps/core/tests/frozen_role_names.py): the same two roles, in the same order.
     seed = importlib.import_module("apps.accounts.migrations.0002_seed_roles")
-    assert tuple(role_name for role_name, _ in seed.ROLES) == ROLE_NAMES
+    assert tuple(todays_name(role_name) for role_name, _ in seed.ROLES) == ROLE_NAMES
 
 
 def test_role_name_choices_come_from_the_constant():

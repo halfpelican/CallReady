@@ -183,6 +183,10 @@ def test_a_backfilled_restricted_value_stays_out_of_an_employees_options_when_it
     staff = make_document(employee, title="Staff handbook", roles=[EMPLOYEE_ROLE_NAME])
     value = Tag.objects.create(tag_name="atlas", dimension=PROJECT_DIMENSION)  # seeded
     carrier = link(value, restricted)  # the only carrier, Administrator-only
+    # documents 0011 judges the tag by its one carrier, which names only the Administrator role,
+    # a name 0011 froze and that role still has. ``staff`` names the Employee role as it is called
+    # today, which 0011's frozen names need not match (apps/core/tests/frozen_role_names.py), and
+    # carries no link, so it decides nothing here.
     backfill.mark_withheld_tags_grown(django_apps, None)  # documents 0011, on this data
     value.refresh_from_db()
     assert value.grown is True

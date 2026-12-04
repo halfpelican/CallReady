@@ -275,6 +275,11 @@ def test_no_answer_message_is_fixed_non_empty_text():
     assert constants.NO_ANSWER_MESSAGE.strip()
 
 
+# The two roles' names (FR-05), pinned on purpose. Written once, so that a rename changes this line
+# and nothing else in this file; the two tests below read it.
+PINNED_ROLE_NAMES = ("Employee", "Administrator")
+
+
 def test_schema_v1_vocabularies_match_the_document():
     # DOCUMENT_STATUS_VALUES is the proposal's section 7.0 set, which supersedes the
     # five values schema v1 wrote before the proposal reached this machine (D-28).
@@ -291,7 +296,7 @@ def test_schema_v1_vocabularies_match_the_document():
     assert constants.CLASSIFICATION_DIMENSIONS == ("Department", "Project", "Process", "Topic")
     assert constants.SOURCE_TYPES == ("document", "meeting")
     assert constants.NO_ANSWER_REASONS == ("no_relevant_passage", "no_statement_verified")
-    assert constants.ROLE_NAMES == ("Employee", "Administrator")
+    assert constants.ROLE_NAMES == PINNED_ROLE_NAMES
     assert constants.TAG_APPLIED_BY_VALUES == ("ai", "user")
 
 
@@ -300,8 +305,7 @@ def test_derived_names_point_into_their_vocabularies():
     # begins, so the vocabulary's first value is what a new row holds (D-28).
     assert constants.DEFAULT_DOCUMENT_STATUS == "Processing"
     assert constants.DEFAULT_MEETING_STATUS == "Received"
-    assert constants.EMPLOYEE_ROLE_NAME == "Employee"
-    assert constants.ADMINISTRATOR_ROLE_NAME == "Administrator"
+    assert (constants.EMPLOYEE_ROLE_NAME, constants.ADMINISTRATOR_ROLE_NAME) == PINNED_ROLE_NAMES
 
 
 @pytest.mark.parametrize("name", VOCABULARIES)

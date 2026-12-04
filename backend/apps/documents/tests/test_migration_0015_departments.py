@@ -20,6 +20,7 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
 from apps.core.constants import ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME
+from apps.core.tests.frozen_role_names import stored_name
 from apps.documents.models import Department, Document
 
 pytestmark = pytest.mark.django_db
@@ -71,11 +72,14 @@ def immediate_constraints():
 
 @pytest.fixture
 def make(employee):
+    # Each role is named as the roles table names it when the document is written
+    # (apps/core/tests/frozen_role_names.py), so that a rename's migration, reversed and applied
+    # again as the test moves documents back and forth, carries the rows across with the table.
     def document(department, roles=None, title=None):
         return Document.objects.create(
             title=title or f"Document {Document.objects.count() + 1}", file_type="txt",
             uploaded_by=employee, department=department,
-            visible_to_roles=BOTH_ROLES if roles is None else roles,
+            visible_to_roles=[stored_name(role) for role in (BOTH_ROLES if roles is None else roles)],
         )
 
     return document

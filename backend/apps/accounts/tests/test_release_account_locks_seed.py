@@ -35,6 +35,7 @@ from apps.core.constants import (
     REVIEW_KNOWLEDGE_GAPS_PERMISSION,
     VIEW_KNOWLEDGE_MAP_PERMISSION,
 )
+from apps.core.tests.frozen_role_names import by_todays_names, frozen_role_rows
 
 pytestmark = pytest.mark.django_db
 
@@ -73,7 +74,8 @@ def test_the_migration_uses_the_permission_constant():
     """The constant and the frozen migration name must agree, or the release would check a code
     nothing holds and refuse the Administrator too, and the list would never show a lock."""
     assert seed.RELEASE_ACCOUNT_LOCKS == RELEASE_ACCOUNT_LOCKS_PERMISSION
-    assert seed.ROLE_PERMISSIONS == {
+    # Its role names are frozen: read as the roles are called today (frozen_role_names.py).
+    assert by_todays_names(seed.ROLE_PERMISSIONS) == {
         ADMINISTRATOR_ROLE_NAME: (RELEASE_ACCOUNT_LOCKS_PERMISSION,),
         EMPLOYEE_ROLE_NAME: (),
     }
@@ -92,14 +94,17 @@ def test_administrator_still_generalises_employee(employee_role, administrator_r
 
 def test_seed_is_idempotent():
     before = (Permission.objects.count(), RolePermission.objects.count())
-    seed.seed_permissions(registry, None)
-    seed.seed_permissions(registry, None)
+    # The frozen seed runs on the roles rows under its frozen names (frozen_role_names.py).
+    with frozen_role_rows():
+        seed.seed_permissions(registry, None)
+        seed.seed_permissions(registry, None)
     assert (Permission.objects.count(), RolePermission.objects.count()) == before
     assert holders_of(RELEASE_ACCOUNT_LOCKS_PERMISSION) == {ADMINISTRATOR_ROLE_NAME}
 
 
 def test_seed_is_reversible(employee_role, administrator_role):
-    seed.unseed_permissions(registry, None)
+    with frozen_role_rows():
+        seed.unseed_permissions(registry, None)
     assert not Permission.objects.filter(permission_name=RELEASE_ACCOUNT_LOCKS_PERMISSION).exists()
     # The rows cascade with the permission (D-12).
     assert not RolePermission.objects.filter(
@@ -111,7 +116,8 @@ def test_seed_is_reversible(employee_role, administrator_role):
     assert permission_names(employee_role) == {CONTRIBUTE_CONTENT_PERMISSION} | LATER_CODES
     assert Role.objects.count() == 2  # the roles themselves are 0002's
 
-    seed.seed_permissions(registry, None)
+    with frozen_role_rows():
+        seed.seed_permissions(registry, None)
     assert holders_of(RELEASE_ACCOUNT_LOCKS_PERMISSION) == {ADMINISTRATOR_ROLE_NAME}
 
 

@@ -16,6 +16,8 @@ from django.db import transaction
 import apps.ingestion.meetings as ingestion
 from apps.ai.base import ProviderUnavailable
 from apps.core.constants import (
+    ADMINISTRATOR_ROLE_NAME,
+    EMPLOYEE_ROLE_NAME,
     MEETING_INDEXED,
     MEETING_PROCESSING_FAILED,
     MINIMUM_CONTENT_LENGTH,
@@ -36,7 +38,7 @@ pytestmark = pytest.mark.django_db
 def outcome_of(**overrides):
     return ingest_meeting_transcript(
         **{"title": TITLE, "meeting_date": MEETING_DATE, "transcript_text": transcript(),
-           "visible_to_roles": ["Employee", "Administrator"], **overrides}
+           "visible_to_roles": [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME], **overrides}
     )
 
 

@@ -50,7 +50,7 @@ from apps.core.constants import (
     ROLE_NAMES,
     SESSION_INACTIVITY_MINUTES,
 )
-from conftest import PASSWORD
+from conftest import PASSWORD, ROLE_FIXTURES, ROLE_IDS
 
 User = get_user_model()
 
@@ -99,11 +99,11 @@ def clock(monkeypatch):
     return clock
 
 
-@pytest.fixture(params=ROLE_NAMES, ids=[name.lower() for name in ROLE_NAMES])
+@pytest.fixture(params=ROLE_NAMES, ids=ROLE_IDS)
 def account(request):
     """One user per role, so each test runs for an Employee and for an Administrator. D-137 gives
     "Remember me" to both roles."""
-    return request.getfixturevalue(request.param.lower())
+    return request.getfixturevalue(ROLE_FIXTURES[request.param])
 
 
 def sign_in(client, user, extra=None, **headers):

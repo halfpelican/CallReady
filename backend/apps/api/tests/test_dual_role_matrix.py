@@ -107,7 +107,7 @@ def test_a_missing_administrator_test_fails_the_verdict_and_is_named():
     assert row.endpoint.name == "b"
     assert row.missing(ROLES) == [ADMINISTRATOR_ROLE_NAME]
     text = "\n".join(failure_lines(verdict))
-    assert "PATCH /api/b (b): no Administrator test" in text
+    assert f"PATCH /api/b (b): no {ADMINISTRATOR_ROLE_NAME} test" in text
     assert "1 of 2 protected endpoints" in text
     matrix = "\n".join(format_matrix(verdict))
     assert "MISSING" in matrix

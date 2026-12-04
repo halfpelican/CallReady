@@ -64,7 +64,7 @@ from apps.core.constants import (
     ROLE_NAMES,
     SESSION_INACTIVITY_MINUTES,
 )
-from conftest import PASSWORD
+from conftest import PASSWORD, ROLE_FIXTURES, ROLE_IDS
 
 User = get_user_model()
 
@@ -91,10 +91,10 @@ WRONG_CURRENT_BODY = {"current_password": ["Your current password is incorrect."
 UNCHANGED_BODY = {"new_password": ["Your new password must be different from your current password."]}
 
 
-@pytest.fixture(params=ROLE_NAMES, ids=[name.lower() for name in ROLE_NAMES])
+@pytest.fixture(params=ROLE_NAMES, ids=ROLE_IDS)
 def account(request):
     """One user per role, so each test runs for an Employee and for an Administrator."""
-    return request.getfixturevalue(request.param.lower())
+    return request.getfixturevalue(ROLE_FIXTURES[request.param])
 
 
 @dataclass

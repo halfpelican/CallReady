@@ -29,6 +29,7 @@ from apps.core.constants import (
     REVIEW_KNOWLEDGE_GAPS_PERMISSION,
     VIEW_KNOWLEDGE_MAP_PERMISSION,
 )
+from apps.core.tests.frozen_role_names import by_todays_names, frozen_role_rows
 
 pytestmark = pytest.mark.django_db
 
@@ -46,7 +47,8 @@ def test_the_migration_uses_the_permission_constant():
     """The constant and the frozen migration name must agree, or the view would check a code
     nothing holds and refuse every meeting delete, the Administrator's included."""
     assert seed.MANAGE_MEETINGS == MANAGE_MEETINGS_PERMISSION
-    assert seed.ROLE_PERMISSIONS == {
+    # Its role names are frozen: read as the roles are called today (frozen_role_names.py).
+    assert by_todays_names(seed.ROLE_PERMISSIONS) == {
         ADMINISTRATOR_ROLE_NAME: (MANAGE_MEETINGS_PERMISSION,),
         EMPLOYEE_ROLE_NAME: (),
     }
@@ -77,12 +79,15 @@ def test_administrator_still_generalises_employee(employee_role, administrator_r
 
 def test_seed_is_idempotent():
     before = (Permission.objects.count(), RolePermission.objects.count())
-    seed.seed_permissions(registry, None)
+    # The frozen seed runs on the roles rows under its frozen names (frozen_role_names.py).
+    with frozen_role_rows():
+        seed.seed_permissions(registry, None)
     assert (Permission.objects.count(), RolePermission.objects.count()) == before
 
 
 def test_seed_is_reversible(employee_role, administrator_role):
-    seed.unseed_permissions(registry, None)
+    with frozen_role_rows():
+        seed.unseed_permissions(registry, None)
     assert not Permission.objects.filter(permission_name=MANAGE_MEETINGS_PERMISSION).exists()
     # The rows cascade with the permission (D-12).
     assert not RolePermission.objects.filter(
@@ -100,7 +105,8 @@ def test_seed_is_reversible(employee_role, administrator_role):
     }
     assert Role.objects.count() == 2  # the roles themselves are 0002's
 
-    seed.seed_permissions(registry, None)
+    with frozen_role_rows():
+        seed.seed_permissions(registry, None)
     assert MANAGE_MEETINGS_PERMISSION in permission_names(administrator_role)
     assert MANAGE_MEETINGS_PERMISSION not in permission_names(employee_role)
 

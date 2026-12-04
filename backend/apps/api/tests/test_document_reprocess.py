@@ -203,7 +203,7 @@ def test_a_document_outside_the_callers_scope_is_not_found(
 ):
     """404, not 403: a 403 would confirm the id names something real."""
     doc_id = post_upload(
-        administrator_client, upload("no_text.pdf"), visible_to_roles=["Administrator"]
+        administrator_client, upload("no_text.pdf"), visible_to_roles=[ADMINISTRATOR_ROLE_NAME]
     ).data["doc_id"]
 
     assert reprocess(employee_client, doc_id).status_code == 404
@@ -263,7 +263,7 @@ def failed_document_with_an_original(uploader, *, name="harbour_lease.txt"):
         title="Harbour lease schedule",
         file_type="txt",
         uploaded_by=uploader,
-        visible_to_roles=["Employee", "Administrator"],
+        visible_to_roles=[EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],
         status=DOCUMENT_INDEXING_FAILED,
     )
     document.file_path.save(name, ContentFile(STORED_TEXT), save=True)
@@ -279,7 +279,7 @@ def earlier_attempts_chunk(document):
         embedding=[0.0] * settings.EMBEDDING_DIMENSION,
         embedding_model="stub-embed",
         embedding_dimension=settings.EMBEDDING_DIMENSION,
-        visible_to_roles=["Employee", "Administrator"],
+        visible_to_roles=[EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],
     )
 
 
@@ -350,7 +350,7 @@ def test_reprocessing_a_document_with_no_stored_original_is_a_422_and_is_logged(
     """A blank ``file_path``: no shipped path makes one, and a script can. From both roles."""
     document = Document.objects.create(
         title="Unfiled minutes", file_type="txt", uploaded_by=employee,
-        visible_to_roles=["Employee", "Administrator"], status=DOCUMENT_INDEXING_FAILED,
+        visible_to_roles=[EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME], status=DOCUMENT_INDEXING_FAILED,
     )
     chunk = earlier_attempts_chunk(document)
     caplog.clear()

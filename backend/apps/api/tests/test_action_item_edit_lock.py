@@ -32,6 +32,7 @@ from apps.core.constants import ADMINISTRATOR_ROLE_NAME, ROLE_NAMES
 from apps.meetings.deletion import delete_meeting
 from apps.meetings.models import ActionItem, Meeting
 from apps.meetings.tests.summary_builders import TITLE, transcript
+from conftest import ROLE_IDS
 
 # Real transactions on two connections, so ``transaction=True``, with ``serialized_rollback`` for
 # the reason test_classification_lock_order.py gives: a transactional test empties every table when
@@ -130,7 +131,7 @@ def edit_while_deleting(monkeypatch, client, url, delete):
     return outcome, seen_waiting
 
 
-@pytest.mark.parametrize("role_name", ROLE_NAMES, ids=[name.lower() for name in ROLE_NAMES])
+@pytest.mark.parametrize("role_name", ROLE_NAMES, ids=ROLE_IDS)
 def test_a_meeting_deleted_while_an_edit_holds_it_waits_and_the_item_is_not_recreated(monkeypatch, role_name):
     """``delete_meeting`` locks the meeting's row first, so it waits for the edit, which then
     commits its 200. The deletion goes on and takes the meeting and the edited item with it."""
@@ -155,7 +156,7 @@ def test_a_meeting_deleted_while_an_edit_holds_it_waits_and_the_item_is_not_recr
     assert not ActionItem.objects.exists()
 
 
-@pytest.mark.parametrize("role_name", ROLE_NAMES, ids=[name.lower() for name in ROLE_NAMES])
+@pytest.mark.parametrize("role_name", ROLE_NAMES, ids=ROLE_IDS)
 def test_an_item_deleted_while_an_edit_holds_it_waits_and_stays_deleted(monkeypatch, role_name):
     """The item DELETE route takes no meeting lock, so it is the item's own row lock, taken by the
     PATCH's read, that makes it wait. The edit commits its 200, then the delete its 204, and the

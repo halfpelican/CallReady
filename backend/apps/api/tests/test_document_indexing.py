@@ -21,6 +21,7 @@ from django.core.files.storage import default_storage
 
 from apps.ai.prefixes import document_text
 from apps.core.constants import (
+    ADMINISTRATOR_ROLE_NAME,
     DOCUMENT_INDEXED,
     DOCUMENT_INDEXING_FAILED,
     DOCUMENT_INSUFFICIENT_CONTENT,
@@ -91,11 +92,11 @@ def test_chunks_carry_the_sources_visibility(administrator_client, upload):
     """D-17: the FR-11 predicate and the vector live on one table, so Stage 4 filters
     before ranking structurally rather than by a join it could forget."""
     response = post_upload(
-        administrator_client, upload("sample.txt"), visible_to_roles=["Administrator"]
+        administrator_client, upload("sample.txt"), visible_to_roles=[ADMINISTRATOR_ROLE_NAME]
     )
 
     for chunk in chunks_for(response.data["doc_id"]):
-        assert chunk.visible_to_roles == ["Administrator"]
+        assert chunk.visible_to_roles == [ADMINISTRATOR_ROLE_NAME]
 
 
 def test_chunk_indexes_are_contiguous_and_ordered(employee_client, upload):

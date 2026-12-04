@@ -58,6 +58,7 @@ from apps.core.constants import (
     TOPIC_DIMENSION,
 )
 from apps.core.models import NAME_MAX_LENGTH
+from apps.core.tests.frozen_role_names import frozen_name
 from apps.documents import taxonomy
 from apps.documents.classification import tag_scheme
 from apps.documents.models import Department, Document, ExtractedContent, Tag
@@ -503,9 +504,13 @@ def test_a_hidden_department_seeded_from_administrator_only_documents_is_never_i
     outcome stay the same when a reader makes a readable document carry the hidden name is the next
     test's (D-129's security review, finding F1). The Employee-visible document is classified from
     both roles; the Administrator-only one by the one role that reads it."""
+    # The two documents the frozen seed reads name the roles as 0015 knows them
+    # (apps/core/tests/frozen_role_names.py). Nothing after the seed depends on either: the
+    # scheme reads the departments table, and neither document carries a tag.
     make_document(administrator, title="Board pack", department="Board Office",
-                  roles=[ADMINISTRATOR_ROLE_NAME])
-    make_document(administrator, title="Leave policy", department="People", roles=[EMPLOYEE_ROLE_NAME])
+                  roles=[frozen_name(ADMINISTRATOR_ROLE_NAME)])
+    make_document(administrator, title="Leave policy", department="People",
+                  roles=[frozen_name(EMPLOYEE_ROLE_NAME)])
     seed_migration.seed_departments(django_apps, SimpleNamespace(connection=connection))
     assert rows() == [("Board Office", True, True), ("People", True, False)]
     staff = make_document(session_client.user, title="Rota", roles=[EMPLOYEE_ROLE_NAME])

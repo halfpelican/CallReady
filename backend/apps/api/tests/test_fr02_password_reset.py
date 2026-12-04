@@ -88,7 +88,7 @@ from apps.core.constants import (
     REMEMBERED_SESSION_DAYS,
     ROLE_NAMES,
 )
-from conftest import PASSWORD
+from conftest import PASSWORD, ROLE_FIXTURES, ROLE_IDS
 
 User = get_user_model()
 
@@ -141,10 +141,10 @@ PATIENCE = 30
 _real_time = time.time
 
 
-@pytest.fixture(params=ROLE_NAMES, ids=[name.lower() for name in ROLE_NAMES])
+@pytest.fixture(params=ROLE_NAMES, ids=ROLE_IDS)
 def account(request):
     """One user per role, so each test runs for an Employee's account and an Administrator's."""
-    return request.getfixturevalue(request.param.lower())
+    return request.getfixturevalue(ROLE_FIXTURES[request.param])
 
 
 # --- Helpers ------------------------------------------------------------------------------------

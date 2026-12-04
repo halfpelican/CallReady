@@ -23,6 +23,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 
 from apps.core.constants import EMPLOYEE_ROLE_NAME, PROCESS_DIMENSION, PROJECT_DIMENSION, TOPIC_DIMENSION
+from apps.core.tests.frozen_role_names import stored_name
 from apps.documents.models import Document, DocumentAnalysis
 
 pytestmark = pytest.mark.django_db
@@ -64,9 +65,11 @@ def columns_of(table):
 
 
 def make_document(user, title):
-    """Through the current model: 0012 changes no table, so the schema is the same at 0011."""
+    """Through the current model: 0012 changes no table, so the schema is the same at 0011. The role
+    is named as the roles table names it when the row is written (apps/core/tests/frozen_role_names.py),
+    so that a rename's migration, reversed and applied again as the test moves documents, carries it."""
     return Document.objects.create(
-        title=title, file_type="txt", uploaded_by=user, visible_to_roles=[EMPLOYEE_ROLE_NAME]
+        title=title, file_type="txt", uploaded_by=user, visible_to_roles=[stored_name(EMPLOYEE_ROLE_NAME)]
     )
 
 

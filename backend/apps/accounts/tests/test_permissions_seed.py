@@ -10,6 +10,7 @@ from django.apps import apps as registry
 
 from apps.accounts.models import Permission, Role, RolePermission
 from apps.core.constants import ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME, MANAGE_ROLES_PERMISSION
+from apps.core.tests.frozen_role_names import by_todays_names, frozen_role_rows
 
 pytestmark = pytest.mark.django_db
 
@@ -36,19 +37,25 @@ def test_administrator_generalises_employee(employee_role, administrator_role):
 
 
 def test_seed_migration_uses_the_permission_constant():
+    # The seed's role names are frozen: read as the roles are called today
+    # (apps/core/tests/frozen_role_names.py), as every seed test below reads them.
     assert seed.MANAGE_ROLES == MANAGE_ROLES_PERMISSION
-    assert set(seed.ROLE_PERMISSIONS) == {EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME}
-    assert seed.ROLE_PERMISSIONS[ADMINISTRATOR_ROLE_NAME] == (MANAGE_ROLES_PERMISSION,)
+    assert set(by_todays_names(seed.ROLE_PERMISSIONS)) == {EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME}
+    assert by_todays_names(seed.ROLE_PERMISSIONS)[ADMINISTRATOR_ROLE_NAME] == (MANAGE_ROLES_PERMISSION,)
 
 
 def test_seed_is_idempotent():
     before = (Permission.objects.count(), RolePermission.objects.count())
-    seed.seed_permissions(registry, None)
+    # The frozen seed looks each role up by its frozen name, so it runs on the roles rows under
+    # those names, as every call into a seed below does.
+    with frozen_role_rows():
+        seed.seed_permissions(registry, None)
     assert (Permission.objects.count(), RolePermission.objects.count()) == before
 
 
 def test_seed_is_reversible(administrator_role):
-    seed.unseed_permissions(registry, None)
+    with frozen_role_rows():
+        seed.unseed_permissions(registry, None)
     assert not Permission.objects.filter(permission_name=MANAGE_ROLES_PERMISSION).exists()
     # Scoped to the rows this migration owns: unseeding 0003 must not disturb what
     # 0004 seeded, and asserting the role holds nothing at all would be asserting
@@ -58,7 +65,8 @@ def test_seed_is_reversible(administrator_role):
     ).exists()
     assert Role.objects.count() == 2  # the roles themselves are 0002's
 
-    seed.seed_permissions(registry, None)
+    with frozen_role_rows():
+        seed.seed_permissions(registry, None)
     assert MANAGE_ROLES_PERMISSION in permission_names(administrator_role)
 
 
