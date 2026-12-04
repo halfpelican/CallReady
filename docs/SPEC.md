@@ -53,7 +53,7 @@ Inherited decisions keep their `D-` numbers in `backend/docs/decisions.md`. Call
 |---|---|---|
 | C-01 | CallReady keeps its existing repository and history. The platform is imported into `backend/` with `git subtree add`, replacing the FastAPI scaffold, and the team is credited in the README. Platform paths in its own docs are relative to `backend/` | Settled |
 | C-02 | The phone signs in with a revocable per-device API token. The web app keeps session cookies. Alternative considered: cookie and CSRF handling on Android | Settled; `security-reviewer` reviewed the design, and reviews the build before it ships |
-| C-03 | v0.1 is hosted on one small cloud VM with Docker Compose (Django, PostgreSQL 16 + pgvector, HTTPS reverse proxy), which is the nearest step from the existing alpha runbook. Cloud Run + Cloud SQL + object storage is a later upgrade | Proposed; Benjamin to confirm, since it sets the monthly cost |
+| C-03 | v0.1 is hosted on one small cloud VM with Docker Compose (Django, PostgreSQL 16 + pgvector, HTTPS reverse proxy), which is the nearest step from the existing alpha runbook. Cloud Run + Cloud SQL + object storage is a later upgrade | Design settled on 5 December 2026, after S3-1 priced it against the managed alternative (C-20). Provider chosen at go-live |
 | C-04 | Prep-card generation is a new operation on the AI provider interface with its own structured-output schema, built the way classification and meeting summaries were. Requirements and suggested stories cite passage IDs and go through citation verification. The 60-second pitch is labelled a draft | Proposed |
 | C-05 | Calls are stored as Meetings linked to an Application, so notes are chunked, embedded and answerable, and summaries and action items come for free | Settled; S6-4 decides what a call note under 50 words becomes |
 | C-06 | Registration is disabled by a setting in every deployment reachable from the internet. The single account is created from the command line | Settled |
@@ -127,7 +127,7 @@ Claude Haiku 5.5 (generation)  +  Voyage voyage-4 (embeddings)
 - The repository is public. Real applications, documents, phone numbers and keys never enter it. The demo corpus is synthetic.
 - The deployment is single-user: registration closed, HTTPS only, lockout policy on, device tokens revocable from the web app.
 - The phone reads the incoming number only. It does not read call audio, SMS or the contact list (unless verification shows a contacts permission is required, in which case it is optional and explained). CallReady never records calls.
-- Opening the platform to the internet is a new exposure the capstone alpha never had (it ran on loopback only). `security-reviewer` signs off CR-06 and CR-07 before real data is loaded.
+- Opening the platform to the internet is a new exposure the capstone alpha never had (it ran on loopback only). `security-reviewer` signs off CR-06 and CR-07 before real data is loaded into the hosted instance. Before go-live it may be loaded into the local instance once `security-reviewer` has checked the local setup (S3-4d, C-03).
 
 ## 9. Definition of done, v0.1
 
