@@ -19,7 +19,7 @@ from django.conf import settings
 from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_SEARCH_LENGTH,
     SOURCE_TYPES,
 )
@@ -37,7 +37,7 @@ from apps.retrieval.tests.scopes import unreadable_scope
 pytestmark = pytest.mark.django_db
 
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 
 
 def chunk(source_type, source_id, index, text, roles):
@@ -82,7 +82,7 @@ def store(employee):
 
 @pytest.mark.parametrize("term", ["annual leave", "ANNUAL LEAVE", "annual  leave", "calendar", "chair", "zebra crossing"])
 def test_the_total_is_the_number_search_reports_for_each_role(store, employee, administrator, term):
-    for user, role_name in ((employee, EMPLOYEE_ROLE_NAME), (administrator, ADMINISTRATOR_ROLE_NAME)):
+    for user, role_name in ((employee, APPLICANT_ROLE_NAME), (administrator, ADMINISTRATOR_ROLE_NAME)):
         assert search_total(role_name=role_name, query_text=term) == search(query_text=term, user=user).total_count
 
 
@@ -90,9 +90,9 @@ def test_the_roles_get_different_totals_for_the_same_term(store):
     # Employee: the leave policy (one result for two matching chunks), the calendar (title only),
     # the wrapped phrase (D-71) and the planning meeting. The Administrator adds the directors'
     # terms and the in-camera meeting.
-    assert search_total(role_name=EMPLOYEE_ROLE_NAME, query_text="annual leave") == 4
+    assert search_total(role_name=APPLICANT_ROLE_NAME, query_text="annual leave") == 4
     assert search_total(role_name=ADMINISTRATOR_ROLE_NAME, query_text="annual leave") == 6
-    assert search_total(role_name=EMPLOYEE_ROLE_NAME, query_text="chair") == 0
+    assert search_total(role_name=APPLICANT_ROLE_NAME, query_text="chair") == 0
     assert search_total(role_name=ADMINISTRATOR_ROLE_NAME, query_text="chair") == 1
 
 
@@ -108,14 +108,14 @@ def test_an_unknown_role_counts_nothing(store):
 
 def test_no_search_log_row_is_written(store):
     search_total(role_name=ADMINISTRATOR_ROLE_NAME, query_text="annual leave")
-    search_total(role_name=EMPLOYEE_ROLE_NAME, query_text="zebra crossing")
+    search_total(role_name=APPLICANT_ROLE_NAME, query_text="zebra crossing")
     assert SearchLog.objects.count() == 0
 
 
 def test_search_still_writes_its_one_row_with_the_same_total(store, employee):
     results = search(query_text="annual leave", user=employee)
     [row] = SearchLog.objects.all()
-    assert row.result_count == results.total_count == search_total(role_name=EMPLOYEE_ROLE_NAME, query_text="annual leave")
+    assert row.result_count == results.total_count == search_total(role_name=APPLICANT_ROLE_NAME, query_text="annual leave")
 
 
 @pytest.mark.parametrize("term", ["", "a"])

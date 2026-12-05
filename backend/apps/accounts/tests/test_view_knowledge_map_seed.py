@@ -29,8 +29,8 @@ from django.db.migrations.executor import MigrationExecutor
 from apps.accounts.models import Permission, Role, RolePermission
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     CONTRIBUTE_CONTENT_PERMISSION,
-    EMPLOYEE_ROLE_NAME,
     MANAGE_DOCUMENTS_PERMISSION,
     MANAGE_MEETINGS_PERMISSION,
     MANAGE_ROLES_PERMISSION,
@@ -67,7 +67,7 @@ def test_the_migration_uses_the_permission_constant():
     # Its role names are frozen: read as the roles are called today (frozen_role_names.py).
     assert by_todays_names(seed.ROLE_PERMISSIONS) == {
         ADMINISTRATOR_ROLE_NAME: (VIEW_KNOWLEDGE_MAP_PERMISSION,),
-        EMPLOYEE_ROLE_NAME: (VIEW_KNOWLEDGE_MAP_PERMISSION,),
+        APPLICANT_ROLE_NAME: (VIEW_KNOWLEDGE_MAP_PERMISSION,),
     }
 
 
@@ -91,7 +91,7 @@ def test_both_roles_may_view_the_knowledge_map(employee_role, administrator_role
         Role.objects.filter(permissions__permission_name=VIEW_KNOWLEDGE_MAP_PERMISSION)
         .values_list("role_name", flat=True)
     )
-    assert holders == {EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME}
+    assert holders == {APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME}
 
 
 def test_administrator_still_generalises_employee(employee_role, administrator_role):

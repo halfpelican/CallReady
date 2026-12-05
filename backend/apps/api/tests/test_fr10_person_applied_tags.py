@@ -31,9 +31,9 @@ from django.db import transaction
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     AI_APPLIED,
+    APPLICANT_ROLE_NAME,
     DEPARTMENT_DIMENSION,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     PROCESS_DIMENSION,
     PROJECT_DIMENSION,
     SOURCE_TYPES,
@@ -47,7 +47,7 @@ pytestmark = pytest.mark.django_db
 
 DOCUMENTS_URL = "/api/documents"
 DOCUMENT_SOURCE_TYPE = SOURCE_TYPES[0]
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 TAG_DETAIL_KEYS = {
     "content_tag_id", "dimension", "name", "applied_by", "confirmed", "provisional", "confidence",
 }

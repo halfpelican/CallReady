@@ -17,11 +17,11 @@ import pytest
 from apps.ai.base import ProviderUnavailable
 from apps.ai.testing import StubAIService
 from apps.core.constants import (
+    APPLICANT_ROLE_NAME,
     ASSIGNMENT_APPLIED,
     DOCUMENT_INDEXED,
     DOCUMENT_INDEXING_FAILED,
     DOCUMENT_TYPES,
-    EMPLOYEE_ROLE_NAME,
     MAXIMUM_EMBED_ATTEMPTS,
     PROJECT_DIMENSION,
     SOURCE_TYPES,
@@ -48,7 +48,7 @@ def ingest(user, text=TEXT):
         content_hash=compute_content_hash(file),
         title=TITLE,
         department="People",
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
         uploaded_by=user,
     )
 

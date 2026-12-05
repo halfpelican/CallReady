@@ -54,7 +54,7 @@ from apps.ai.prompting import (
 from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_CONVERSATION_TURNS,
     MAXIMUM_QUESTION_LENGTH,
     MINIMUM_QUESTION_LENGTH,
@@ -75,7 +75,7 @@ from apps.retrieval.conversation import (
 from apps.retrieval.models import Conversation, QueryLog
 from apps.retrieval.pipeline import QuestionLengthOutOfRange, answer_question
 
-ROLE_PAIR = (EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME)
+ROLE_PAIR = (APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME)
 
 # A thread: three questions asked, then the one being asked now. The follow-up is
 # deliberately the kind FR-13 exists for — "part-time staff" of WHAT is only answerable
@@ -315,7 +315,7 @@ def test_the_composer_returns_the_question_unchanged_with_no_history():
 @pytest.mark.django_db
 def test_a_one_off_question_still_records_a_null_conversation(document, service):
     """FR-13 wiring did not change what a question outside a thread records."""
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
 
     answer_question(question=FOLLOW_UP, user=document.uploaded_by)
 
@@ -443,7 +443,7 @@ def test_a_prior_answer_never_reaches_the_prompt_or_the_query(document, service)
     employee = document.uploaded_by
     conversation = make_conversation(employee)
     make_turn(conversation, employee, FIRST, minute=1, answer_text=PRIOR_ANSWER)
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
 
     answer_question(question=FOLLOW_UP, user=employee, conversation=conversation)
 
@@ -534,7 +534,7 @@ def test_another_users_questions_never_reach_the_provider(document, administrato
     employee = document.uploaded_by
     theirs = make_conversation(administrator, title="Their private thread")
     make_turn(theirs, administrator, "What is the redundancy payout schedule?", minute=1)
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
 
     answer_question(question=FOLLOW_UP, user=employee, conversation=theirs)
 
@@ -575,7 +575,7 @@ def test_a_follow_up_inherits_the_context_but_not_the_access(
         theirs, [ADMINISTRATOR_ROLE_NAME], index=1, cosine=NEAREST, text="Administrator only."
     )
     shared = make_chunk(
-        theirs, [EMPLOYEE_ROLE_NAME], index=2, cosine=ABOVE, text="Everyone may read this."
+        theirs, [APPLICANT_ROLE_NAME], index=2, cosine=ABOVE, text="Everyone may read this."
     )
     conversation = make_conversation(administrator)
 
@@ -621,14 +621,14 @@ def test_each_turn_retrieves_afresh(document, service):
     employee = document.uploaded_by
     conversation = make_conversation(employee)
     first_chunk = make_chunk(
-        document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days."
+        document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days."
     )
 
     first_turn = answer_question(question=FIRST, user=employee, conversation=conversation)
     assert [passage.chunk_id for passage in first_turn.passages] == [str(first_chunk.id)]
 
     later_chunk = make_chunk(
-        document, [EMPLOYEE_ROLE_NAME], index=2, cosine=NEAREST, text="Part-timers accrue pro rata."
+        document, [APPLICANT_ROLE_NAME], index=2, cosine=NEAREST, text="Part-timers accrue pro rata."
     )
 
     second_turn = answer_question(
@@ -679,7 +679,7 @@ def test_an_identifier_seen_only_among_the_earlier_questions_is_rejected(
         theirs, [ADMINISTRATOR_ROLE_NAME], index=1, cosine=NEAREST, text="Administrator only."
     )
     visible = make_chunk(
-        document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days."
+        document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days."
     )
 
     conversation = make_conversation(employee)
@@ -726,7 +726,7 @@ def test_the_row_carries_the_conversation_and_the_question_as_asked(document, se
     employee = document.uploaded_by
     conversation = make_conversation(employee)
     make_turn(conversation, employee, FIRST, minute=1, answer_text=PRIOR_ANSWER)
-    chunk = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
+    chunk = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
 
     outcome = answer_question(question=FOLLOW_UP, user=employee, conversation=conversation)
 
@@ -754,7 +754,7 @@ def test_every_turn_moves_the_conversations_last_updated_at(document, service):
     """
     employee = document.uploaded_by
     conversation = make_conversation(employee)
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
     before_answer = touched_at_thread_start(conversation)
 
     answer_question(question=FIRST, user=employee, conversation=conversation)

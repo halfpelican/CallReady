@@ -23,14 +23,14 @@ import uuid
 
 import pytest
 
-from apps.core.constants import ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME
+from apps.core.constants import ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME
 from apps.documents.models import Document
 from apps.retrieval.tests.scopes import unreadable_scope
 
 pytestmark = pytest.mark.django_db
 
 DOCUMENTS_URL = "/api/documents"
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 
 CONTENT_HASH = "f" * 64
 

@@ -39,8 +39,8 @@ from apps.ai.prefixes import QUERY_TEMPLATE, query_text
 from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     CYCLE_GRACE_SECONDS,
-    EMPLOYEE_ROLE_NAME,
     GAP_EXCLUSION_RANK_ONE,
     GAP_EXCLUSION_RULE,
     GAP_EXCLUSION_RULE_BY_MODEL,
@@ -74,7 +74,7 @@ from apps.retrieval.ranking import cosine_similarity
 pytestmark = pytest.mark.django_db
 
 DOCUMENT_SOURCE_TYPE = SOURCE_TYPES[0]
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 ADMINISTRATOR_ONLY = [ADMINISTRATOR_ROLE_NAME]
 QUERY_PREFIX = QUERY_TEMPLATE.format(content="")
 

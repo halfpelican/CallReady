@@ -22,7 +22,7 @@ from django.core.files.base import ContentFile
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 
-from apps.core.constants import EMPLOYEE_ROLE_NAME, PROJECT_DIMENSION, SOURCE_TYPES
+from apps.core.constants import APPLICANT_ROLE_NAME, PROJECT_DIMENSION, SOURCE_TYPES
 from apps.documents.deletion import delete_document
 from apps.documents.models import ContentChunk, ContentTag, Document, ExtractedContent, Tag
 
@@ -45,7 +45,7 @@ def chunk(source_type, source_id):
         embedding=[0.0] * settings.EMBEDDING_DIMENSION,
         embedding_model="stub-embed",
         embedding_dimension=settings.EMBEDDING_DIMENSION,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
     )
 
 
@@ -60,7 +60,7 @@ def stored(employee):
     """A document with a stored file, extracted text, a chunk and a tag link."""
     document = Document.objects.create(
         title="Escalation policy", file_type="txt", uploaded_by=employee,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
     )
     document.file_path.save("escalation.txt", ContentFile(STORED_BYTES), save=True)
     ExtractedContent.objects.create(document=document, extracted_text="The extracted text.")
@@ -149,7 +149,7 @@ def test_only_this_documents_rows_are_deleted(stored, employee, django_capture_o
     """By ``source_type`` and ``source_id`` together: a meeting chunk or tag link that happened to
     carry the same identifier, and another document's rows, are untouched."""
     other = Document.objects.create(title="Other", file_type="txt", uploaded_by=employee,
-                                    visible_to_roles=[EMPLOYEE_ROLE_NAME])
+                                    visible_to_roles=[APPLICANT_ROLE_NAME])
     ExtractedContent.objects.create(document=other, extracted_text="Other text.")
     chunk(DOCUMENT_SOURCE_TYPE, other.id)
     tag_link(DOCUMENT_SOURCE_TYPE, other.id)
@@ -169,7 +169,7 @@ def test_only_this_documents_rows_are_deleted(stored, employee, django_capture_o
 
 def test_a_document_with_no_stored_file_registers_no_callback(employee, django_capture_on_commit_callbacks):
     document = Document.objects.create(title="No original", file_type="txt", uploaded_by=employee,
-                                       visible_to_roles=[EMPLOYEE_ROLE_NAME])
+                                       visible_to_roles=[APPLICANT_ROLE_NAME])
     chunk(DOCUMENT_SOURCE_TYPE, document.id)
 
     with django_capture_on_commit_callbacks(execute=True) as callbacks:

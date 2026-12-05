@@ -18,10 +18,10 @@ from apps.applications.models import (
     PhoneNumber,
 )
 from apps.core.constants import (
+    APPLICANT_ROLE_NAME,
     APPLICATION_DOCUMENT_JOB_AD,
     APPLICATION_DOCUMENT_OTHER,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
 )
 from apps.documents.models import Document, ExtractedContent
 from apps.meetings.models import Meeting
@@ -42,7 +42,7 @@ JOB_AD_TEXT = (
     "mentoring from a senior analyst. Apply with a resume and a short cover letter."
 )
 # Visible to Employees, which the Administrator reads too (D-66): both roles read it.
-BOTH_ROLES_SCOPE = [EMPLOYEE_ROLE_NAME]
+BOTH_ROLES_SCOPE = [APPLICANT_ROLE_NAME]
 
 # Allow-listed fiction numbers, as typed and as stored.
 MOBILE_TYPED = "0491 570 156"

@@ -30,7 +30,7 @@ from apps.ai.base import EmbeddingResult, Statement, StatementList
 from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MANAGE_DOCUMENTS_PERMISSION,
     NO_ANSWER_MESSAGE,
     NO_RELEVANT_PASSAGE,
@@ -48,7 +48,7 @@ pytestmark = pytest.mark.django_db
 
 DOCUMENTS_URL = "/api/documents"
 DOCUMENT_SOURCE_TYPE = SOURCE_TYPES[0]
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 FORBIDDEN_BODY = {"detail": f"Your role does not hold the '{MANAGE_DOCUMENTS_PERMISSION}' permission."}
 
 TITLE = "Willow Bridge escalation policy"
@@ -217,7 +217,7 @@ def test_an_administrator_can_delete_a_document_visible_only_to_employees(
 ):
     """D-66 puts every Employee-only document in an Administrator's scope, so none is
     undeletable (D-73)."""
-    document = stored_document(employee, roles=[EMPLOYEE_ROLE_NAME])
+    document = stored_document(employee, roles=[APPLICANT_ROLE_NAME])
 
     with django_capture_on_commit_callbacks(execute=True):
         assert delete(administrator_client, document.id).status_code == 204

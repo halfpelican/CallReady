@@ -63,7 +63,7 @@ from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.api.answers import RECORD_ONLY_FIELDS
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     NO_ANSWER_MESSAGE,
     NO_ANSWER_REASONS,
     NO_STATEMENT_VERIFIED,
@@ -79,7 +79,7 @@ pytestmark = pytest.mark.django_db
 
 CONVERSATIONS_URL = "/api/conversations"
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 ADMINISTRATOR_ONLY = [ADMINISTRATOR_ROLE_NAME]
 
 # Every turn carries ``sources`` since D-78, answered or not, so the two states change together.

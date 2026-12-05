@@ -34,8 +34,8 @@ import pytest
 
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     SOURCE_TYPES,
     TOPIC_DIMENSION,
 )
@@ -55,7 +55,7 @@ pytestmark = pytest.mark.django_db
 
 DOCUMENTS_URL = "/api/documents"
 DOCUMENT_SOURCE_TYPE = SOURCE_TYPES[0]
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 NOT_FOUND_BODY = {"detail": "No Document matches the given query."}
 # The classification builders' model, which the stub's replies here carry: its own threshold.
 BELOW = round(confidence_threshold(STUB_CHAT_MODEL) - EPSILON, 3)

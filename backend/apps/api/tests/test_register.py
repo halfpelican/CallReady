@@ -12,7 +12,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.urls import reverse
 
-from apps.core.constants import ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME
+from apps.core.constants import ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME
 from conftest import PASSWORD
 
 User = get_user_model()
@@ -42,10 +42,10 @@ def test_registration_creates_an_employee_and_returns_201(api_client):
     assert set(body) == USER_OBJECT_KEYS
     assert body["name"] == "Ada Lovelace"
     assert body["email"] == "ada@example.com"  # lower-cased on the way in (D-02)
-    assert body["role"] == EMPLOYEE_ROLE_NAME
+    assert body["role"] == APPLICANT_ROLE_NAME
 
     user = User.objects.get(pk=uuid.UUID(body["id"]))
-    assert user.role.role_name == EMPLOYEE_ROLE_NAME
+    assert user.role.role_name == APPLICANT_ROLE_NAME
     assert user.check_password(VALID["password"])
     assert body["created_at"] is not None
 
@@ -68,7 +68,7 @@ def test_registration_ignores_a_role_supplied_by_the_client(api_client):
     # Mass assignment: the role is assigned by the manager, never read from the body.
     response = register(api_client, role=ADMINISTRATOR_ROLE_NAME)
     assert response.status_code == 201
-    assert response.json()["role"] == EMPLOYEE_ROLE_NAME
+    assert response.json()["role"] == APPLICANT_ROLE_NAME
 
 
 def test_registration_does_not_start_a_session(api_client):

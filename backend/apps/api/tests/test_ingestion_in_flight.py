@@ -49,9 +49,9 @@ from apps.api.views import (
 )
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_INDEXED,
     DOCUMENT_INDEXING_FAILED,
-    EMPLOYEE_ROLE_NAME,
     INGESTION_THROTTLE_RATE,
     MAXIMUM_EMBED_ATTEMPTS,
 )
@@ -93,7 +93,7 @@ def another_tab(user):
 
 
 def other_role(role_name):
-    return ADMINISTRATOR_ROLE_NAME if role_name == EMPLOYEE_ROLE_NAME else EMPLOYEE_ROLE_NAME
+    return ADMINISTRATOR_ROLE_NAME if role_name == APPLICANT_ROLE_NAME else APPLICANT_ROLE_NAME
 
 
 def post_upload(client, file, **fields):

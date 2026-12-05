@@ -8,7 +8,7 @@ import pytest
 from django.conf import settings
 
 from apps.ai.testing import STUB_EMBEDDING_MODEL
-from apps.core.constants import ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME, SOURCE_TYPES
+from apps.core.constants import ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME, SOURCE_TYPES
 from apps.documents.models import ContentChunk, Document
 from apps.meetings.models import Meeting
 from apps.retrieval.scoping import (
@@ -22,7 +22,7 @@ from apps.retrieval.scoping import (
 
 pytestmark = pytest.mark.django_db
 
-ROLE_PAIR = (EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME)
+ROLE_PAIR = (APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME)
 
 # A corpus indexed by some other model: the risk R10 case, spelled once.
 OTHER_EMBEDDING_MODEL = "some-other-model"
@@ -63,7 +63,7 @@ def one_chunk_per_scope(document):
     the one scope left that it may not read (``apps/retrieval/tests/scopes.py``).
     """
     return {
-        "employee_only": make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, text="Employee only."),
+        "employee_only": make_chunk(document, [APPLICANT_ROLE_NAME], index=1, text="Employee only."),
         "administrator_only": make_chunk(
             document, [ADMINISTRATOR_ROLE_NAME], index=2, text="Administrator only."
         ),
@@ -75,13 +75,13 @@ def one_chunk_per_scope(document):
 # What each role reads of ``one_chunk_per_scope`` under D-66, written out as the premise rather
 # than derived from EFFECTIVE_ROLES, so a wrong mapping fails here instead of moving with it.
 READABLE_KEYS = {
-    EMPLOYEE_ROLE_NAME: {"employee_only", "both"},
+    APPLICANT_ROLE_NAME: {"employee_only", "both"},
     ADMINISTRATOR_ROLE_NAME: {"employee_only", "administrator_only", "both"},
 }
 
 
 def test_an_administrator_only_chunk_is_absent_from_an_employees_scope(one_chunk_per_scope):
-    employee_scope = scoped_chunks(role_name=EMPLOYEE_ROLE_NAME)
+    employee_scope = scoped_chunks(role_name=APPLICANT_ROLE_NAME)
     administrator_scope = scoped_chunks(role_name=ADMINISTRATOR_ROLE_NAME)
     restricted = one_chunk_per_scope["administrator_only"]
 
@@ -99,7 +99,7 @@ def _one_source_per_scope(uploader):
     row would fail the tests below from either side.
     """
     scopes = {
-        "employee_only": [EMPLOYEE_ROLE_NAME],
+        "employee_only": [APPLICANT_ROLE_NAME],
         "administrator_only": [ADMINISTRATOR_ROLE_NAME],
         "both": list(ROLE_PAIR),
         "nobody": [],
@@ -129,9 +129,9 @@ def test_an_employees_scope_is_exactly_the_content_marked_for_employees(employee
     rows = _one_source_per_scope(employee)
     expected = {"employee_only", "both"}
 
-    assert set(scoped_documents(role_name=EMPLOYEE_ROLE_NAME)) == {rows[k][0] for k in expected}
-    assert set(scoped_meetings(role_name=EMPLOYEE_ROLE_NAME)) == {rows[k][1] for k in expected}
-    assert set(scoped_chunks(role_name=EMPLOYEE_ROLE_NAME)) == {rows[k][2] for k in expected}
+    assert set(scoped_documents(role_name=APPLICANT_ROLE_NAME)) == {rows[k][0] for k in expected}
+    assert set(scoped_meetings(role_name=APPLICANT_ROLE_NAME)) == {rows[k][1] for k in expected}
+    assert set(scoped_chunks(role_name=APPLICANT_ROLE_NAME)) == {rows[k][2] for k in expected}
 
 
 def test_an_administrators_scope_includes_every_employee_only_document_meeting_and_chunk(
@@ -189,7 +189,7 @@ def test_the_count_excludes_out_of_scope_chunks(one_chunk_per_scope, role_name):
 
 def test_a_chunk_visible_to_both_roles_is_returned_for_both(one_chunk_per_scope):
     shared = one_chunk_per_scope["both"]
-    assert shared in list(scoped_chunks(role_name=EMPLOYEE_ROLE_NAME))
+    assert shared in list(scoped_chunks(role_name=APPLICANT_ROLE_NAME))
     assert shared in list(scoped_chunks(role_name=ADMINISTRATOR_ROLE_NAME))
 
 
@@ -226,9 +226,9 @@ def test_permission_scope_rereads_the_role_from_the_user_row(employee, administr
     """
     from django.contrib.auth import get_user_model
 
-    assert permission_scope(employee) == EMPLOYEE_ROLE_NAME
+    assert permission_scope(employee) == APPLICANT_ROLE_NAME
     get_user_model().objects.filter(pk=employee.pk).update(role=administrator_role)
-    assert employee.role.role_name == EMPLOYEE_ROLE_NAME  # the in-memory copy is stale
+    assert employee.role.role_name == APPLICANT_ROLE_NAME  # the in-memory copy is stale
     assert permission_scope(employee) == ADMINISTRATOR_ROLE_NAME
 
 
@@ -317,11 +317,11 @@ def one_chunk_per_combination(document):
     return {
         "nobody_same_model": make_chunk(document, [], index=5, text="Nobody's, comparable."),
         "in_scope_same_model": make_chunk(
-            document, [EMPLOYEE_ROLE_NAME], index=1, text="In scope, comparable."
+            document, [APPLICANT_ROLE_NAME], index=1, text="In scope, comparable."
         ),
         "in_scope_other_model": make_chunk(
             document,
-            [EMPLOYEE_ROLE_NAME],
+            [APPLICANT_ROLE_NAME],
             index=2,
             text="In scope, not comparable.",
             embedding_model=OTHER_EMBEDDING_MODEL,
@@ -348,7 +348,7 @@ def test_a_chunk_recorded_against_another_model_is_excluded_not_demoted(one_chun
     from the candidate set — rather than a position within it — is what says the
     chunk was never a candidate at all.
     """
-    candidates = list(candidate_chunks(role_name=EMPLOYEE_ROLE_NAME, embedding_model=STUB_EMBEDDING_MODEL))
+    candidates = list(candidate_chunks(role_name=APPLICANT_ROLE_NAME, embedding_model=STUB_EMBEDDING_MODEL))
     mismatched = one_chunk_per_combination["in_scope_other_model"]
 
     assert mismatched not in candidates
@@ -360,7 +360,7 @@ def test_a_chunk_recorded_against_another_model_is_excluded_not_demoted(one_chun
 
 def test_both_predicates_must_pass(one_chunk_per_combination):
     """Four chunks, one candidate. Failing either predicate is enough to be excluded."""
-    candidates = list(candidate_chunks(role_name=EMPLOYEE_ROLE_NAME, embedding_model=STUB_EMBEDDING_MODEL))
+    candidates = list(candidate_chunks(role_name=APPLICANT_ROLE_NAME, embedding_model=STUB_EMBEDDING_MODEL))
     assert candidates == [one_chunk_per_combination["in_scope_same_model"]]
     for key in (
         "in_scope_other_model",
@@ -374,7 +374,7 @@ def test_both_predicates_must_pass(one_chunk_per_combination):
 # Each role's candidates from ``one_chunk_per_combination``: the comparable rows it may read.
 # Under D-66 the Administrator reads the Employee's row as well as its own.
 CANDIDATE_KEYS = {
-    EMPLOYEE_ROLE_NAME: {"in_scope_same_model"},
+    APPLICANT_ROLE_NAME: {"in_scope_same_model"},
     ADMINISTRATOR_ROLE_NAME: {"in_scope_same_model", "out_of_scope_same_model"},
 }
 
@@ -415,7 +415,7 @@ def test_a_corpus_indexed_by_a_model_the_provider_no_longer_serves_yields_nothin
     the remedy; until it has run, the honest no-answer is the correct outcome.
     """
     assert candidate_chunks(
-        role_name=EMPLOYEE_ROLE_NAME, embedding_model=OTHER_EMBEDDING_MODEL
+        role_name=APPLICANT_ROLE_NAME, embedding_model=OTHER_EMBEDDING_MODEL
     ).count() == 0
 
 

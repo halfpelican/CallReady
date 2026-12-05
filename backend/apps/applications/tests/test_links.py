@@ -21,8 +21,8 @@ from apps.applications.models import ApplicationDocument, ApplicationMeeting
 from apps.applications.tests.builders import make_application, make_document, make_meeting
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     APPLICATION_DOCUMENT_RESUME,
-    EMPLOYEE_ROLE_NAME,
     ROLE_NAMES,
     SOURCE_TYPES,
 )
@@ -33,7 +33,7 @@ from apps.retrieval.scoping import scoped_documents
 pytestmark = pytest.mark.django_db
 
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
-BOTH = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 
 
 def chunk(source_type, source, index=0, *, ai_generated=False):
@@ -56,8 +56,8 @@ def stamps(source):
 
 @pytest.mark.parametrize(
     "visible_to_roles",
-    [[], [EMPLOYEE_ROLE_NAME], [ADMINISTRATOR_ROLE_NAME], BOTH, ["Nobody we know"],
-     [EMPLOYEE_ROLE_NAME, "Nobody we know"]],
+    [[], [APPLICANT_ROLE_NAME], [ADMINISTRATOR_ROLE_NAME], BOTH, ["Nobody we know"],
+     [APPLICANT_ROLE_NAME, "Nobody we know"]],
     ids=["empty", "employee", "administrator", "both", "unknown role", "employee and unknown"],
 )
 @pytest.mark.parametrize("role_name", [*ROLE_NAMES, "Nobody we know"])
@@ -72,12 +72,12 @@ def test_reads_answers_as_scoped_documents_does(employee, role_name, visible_to_
 @pytest.mark.parametrize(
     "current, narrowed, losing",
     [
-        (BOTH, [ADMINISTRATOR_ROLE_NAME], [EMPLOYEE_ROLE_NAME]),
-        ([EMPLOYEE_ROLE_NAME], [ADMINISTRATOR_ROLE_NAME], [EMPLOYEE_ROLE_NAME]),
-        (BOTH, [EMPLOYEE_ROLE_NAME], []),
-        ([EMPLOYEE_ROLE_NAME], [EMPLOYEE_ROLE_NAME], []),
+        (BOTH, [ADMINISTRATOR_ROLE_NAME], [APPLICANT_ROLE_NAME]),
+        ([APPLICANT_ROLE_NAME], [ADMINISTRATOR_ROLE_NAME], [APPLICANT_ROLE_NAME]),
+        (BOTH, [APPLICANT_ROLE_NAME], []),
+        ([APPLICANT_ROLE_NAME], [APPLICANT_ROLE_NAME], []),
         ([ADMINISTRATOR_ROLE_NAME], [ADMINISTRATOR_ROLE_NAME], []),
-        ([EMPLOYEE_ROLE_NAME, "Nobody we know"], [EMPLOYEE_ROLE_NAME], []),
+        ([APPLICANT_ROLE_NAME, "Nobody we know"], [APPLICANT_ROLE_NAME], []),
     ],
     ids=["both to administrator", "employee to administrator", "both to employee",
          "employee unchanged", "administrator unchanged", "an unknown name dropped"],
@@ -92,12 +92,12 @@ def test_the_roles_a_narrowing_takes_access_from(current, narrowed, losing):
 @pytest.mark.parametrize(
     "current, narrowed, gaining",
     [
-        ([ADMINISTRATOR_ROLE_NAME], [EMPLOYEE_ROLE_NAME], [EMPLOYEE_ROLE_NAME]),
-        ([], [EMPLOYEE_ROLE_NAME], sorted(ROLE_NAMES)),
+        ([ADMINISTRATOR_ROLE_NAME], [APPLICANT_ROLE_NAME], [APPLICANT_ROLE_NAME]),
+        ([], [APPLICANT_ROLE_NAME], sorted(ROLE_NAMES)),
         (["Nobody we know"], [ADMINISTRATOR_ROLE_NAME], [ADMINISTRATOR_ROLE_NAME]),
         (BOTH, [ADMINISTRATOR_ROLE_NAME], []),
-        (BOTH, [EMPLOYEE_ROLE_NAME], []),
-        ([EMPLOYEE_ROLE_NAME], [EMPLOYEE_ROLE_NAME], []),
+        (BOTH, [APPLICANT_ROLE_NAME], []),
+        ([APPLICANT_ROLE_NAME], [APPLICANT_ROLE_NAME], []),
     ],
     ids=["administrator to employee widens", "nobody's to employee widens", "an unknown name to administrator",
          "both to administrator", "both to employee", "unchanged"],
@@ -122,7 +122,7 @@ def test_an_administrator_owners_link_narrows_the_document_and_every_chunk(admin
     assert link.pk is not None
     assert Document.objects.get(pk=document.pk).visible_to_roles == [ADMINISTRATOR_ROLE_NAME]
     assert stamps(document) == [(ADMINISTRATOR_ROLE_NAME,)] * 3
-    assert not scoped_documents(role_name=EMPLOYEE_ROLE_NAME).filter(pk=document.pk).exists()
+    assert not scoped_documents(role_name=APPLICANT_ROLE_NAME).filter(pk=document.pk).exists()
 
 
 def test_a_meetings_summary_passages_are_restamped_with_its_transcript(administrator):
@@ -146,14 +146,14 @@ def test_an_employee_owners_link_narrows_to_the_employee_role_and_administrators
 
     links.link_document(application, document, APPLICATION_DOCUMENT_RESUME)
 
-    assert Document.objects.get(pk=document.pk).visible_to_roles == [EMPLOYEE_ROLE_NAME]
-    assert stamps(document) == [(EMPLOYEE_ROLE_NAME,)]
+    assert Document.objects.get(pk=document.pk).visible_to_roles == [APPLICANT_ROLE_NAME]
+    assert stamps(document) == [(APPLICANT_ROLE_NAME,)]
     assert scoped_documents(role_name=ADMINISTRATOR_ROLE_NAME).filter(pk=document.pk).exists()
 
 
 def test_a_target_already_visible_to_exactly_the_owners_role_is_not_saved(employee):
     application = make_application(employee)
-    document = make_document(employee, visible_to_roles=[EMPLOYEE_ROLE_NAME])
+    document = make_document(employee, visible_to_roles=[APPLICANT_ROLE_NAME])
     assert links.narrow_to_owner(application, document) is False
     assert links.narrow_to_owner(make_application(employee), make_document(employee, visible_to_roles=BOTH)) is True
 
@@ -215,7 +215,7 @@ def test_a_narrowed_list_passed_in_is_held_to_the_same_guard(administrator, empl
     before = snapshot_of(document)
     with pytest.raises(links.NarrowingWouldWidenError):
         links.link_document(make_application(administrator), document, APPLICATION_DOCUMENT_RESUME,
-                            owner_scope_just_read=[EMPLOYEE_ROLE_NAME])
+                            owner_scope_just_read=[APPLICANT_ROLE_NAME])
     assert snapshot_of(document) == before
 
 

@@ -306,8 +306,6 @@ def test_derived_names_point_into_their_vocabularies():
     assert constants.DEFAULT_DOCUMENT_STATUS == "Processing"
     assert constants.DEFAULT_MEETING_STATUS == "Received"
     assert (constants.APPLICANT_ROLE_NAME, constants.ADMINISTRATOR_ROLE_NAME) == PINNED_ROLE_NAMES
-    # The temporary alias C-18 keeps until S3-0c moves the tests to APPLICANT_ROLE_NAME.
-    assert constants.EMPLOYEE_ROLE_NAME == constants.APPLICANT_ROLE_NAME
 
 
 @pytest.mark.parametrize("name", VOCABULARIES)

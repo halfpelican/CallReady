@@ -33,7 +33,7 @@ from apps.api.tests.cr06_routes import SYNC_URL, make_token, token_client
 from apps.applications.demo_data import MANIFEST, default_data_directory, load_demo_data
 from apps.applications.models import Application
 from apps.applications.phone_numbers import normalise_phone_number
-from apps.core.constants import ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME, SOURCE_TYPES
+from apps.core.constants import ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME, SOURCE_TYPES
 from apps.documents.models import ContentChunk, Document
 from apps.meetings.models import Meeting
 from conftest import PASSWORD
@@ -214,9 +214,9 @@ def test_an_employee_owners_demo_material_is_their_roles_and_administrators_stil
     employee, administrator_client, employee_client
 ):
     load_demo_data(owner_email=employee.email)
-    assert stamps() == {(EMPLOYEE_ROLE_NAME,)}
-    assert all(roles == [EMPLOYEE_ROLE_NAME] for roles in Document.objects.values_list("visible_to_roles", flat=True))
-    assert all(roles == [EMPLOYEE_ROLE_NAME] for roles in Meeting.objects.values_list("visible_to_roles", flat=True))
+    assert stamps() == {(APPLICANT_ROLE_NAME,)}
+    assert all(roles == [APPLICANT_ROLE_NAME] for roles in Document.objects.values_list("visible_to_roles", flat=True))
+    assert all(roles == [APPLICANT_ROLE_NAME] for roles in Meeting.objects.values_list("visible_to_roles", flat=True))
     for client in (employee_client, administrator_client):
         for document in Document.objects.all():
             assert client.get(f"/api/documents/{document.pk}").status_code == 200

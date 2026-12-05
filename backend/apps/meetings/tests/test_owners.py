@@ -36,16 +36,16 @@ from django.contrib.auth import get_user_model
 
 import apps.meetings.owners as owners
 from apps.accounts.models import Role
-from apps.core.constants import ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME
+from apps.core.constants import ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME
 from apps.meetings.models import Meeting, MeetingAttendee
 from apps.meetings.owners import OwnerDirectory, can_read_meeting, normalise_name, readers_among
 
 pytestmark = pytest.mark.django_db
 
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 
 
-def person(name: str, *, email: str | None = None, role_name: str = EMPLOYEE_ROLE_NAME):
+def person(name: str, *, email: str | None = None, role_name: str = APPLICANT_ROLE_NAME):
     """A user with no usable password: nobody signs in as these."""
     address = email or f"{'.'.join(name.lower().split())}@kmp.example"
     role = Role.objects.get(role_name=role_name)
@@ -207,7 +207,7 @@ def test_an_attendee_whose_role_cannot_read_the_meeting_is_never_the_owner(roste
 def test_an_administrator_attendee_can_own_an_item_from_a_meeting_marked_for_employees(roster):
     """Administrator generalises Employee in scope (D-66), so reads a meeting marked for Employees."""
     director = person("Grace Okafor", role_name=ADMINISTRATOR_ROLE_NAME)
-    meeting = meeting_with(roster["Priya Raman"], director, visible_to_roles=[EMPLOYEE_ROLE_NAME])
+    meeting = meeting_with(roster["Priya Raman"], director, visible_to_roles=[APPLICANT_ROLE_NAME])
 
     assert match(meeting, "Grace") == director
     assert match(meeting, "Priya") == roster["Priya Raman"]
@@ -237,12 +237,12 @@ def test_an_attendee_who_cannot_read_still_makes_a_shared_name_ambiguous(roster)
 @pytest.mark.parametrize(
     "role_name, visible_to_roles, readable",
     [
-        (EMPLOYEE_ROLE_NAME, BOTH_ROLES, True),
-        (EMPLOYEE_ROLE_NAME, [EMPLOYEE_ROLE_NAME], True),
-        (EMPLOYEE_ROLE_NAME, [ADMINISTRATOR_ROLE_NAME], False),
-        (EMPLOYEE_ROLE_NAME, [], False),
+        (APPLICANT_ROLE_NAME, BOTH_ROLES, True),
+        (APPLICANT_ROLE_NAME, [APPLICANT_ROLE_NAME], True),
+        (APPLICANT_ROLE_NAME, [ADMINISTRATOR_ROLE_NAME], False),
+        (APPLICANT_ROLE_NAME, [], False),
         (ADMINISTRATOR_ROLE_NAME, BOTH_ROLES, True),
-        (ADMINISTRATOR_ROLE_NAME, [EMPLOYEE_ROLE_NAME], True),
+        (ADMINISTRATOR_ROLE_NAME, [APPLICANT_ROLE_NAME], True),
         (ADMINISTRATOR_ROLE_NAME, [ADMINISTRATOR_ROLE_NAME], True),
         (ADMINISTRATOR_ROLE_NAME, [], False),
     ],

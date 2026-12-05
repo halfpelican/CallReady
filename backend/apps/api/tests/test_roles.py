@@ -28,7 +28,7 @@ from apps.accounts.models import Permission, Role, RolePermission
 from apps.accounts.audit import AUDIT_LOGGER_NAME, ROLE_CHANGED
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     CONTRIBUTE_CONTENT_PERMISSION,
     MANAGE_DOCUMENTS_PERMISSION,
     MANAGE_MEETINGS_PERMISSION,
@@ -88,7 +88,7 @@ def test_roles_lists_both_roles_with_their_permissions(session_client):
     # D-99), review_knowledge_gaps (accounts 0007, D-107), manage_tags (accounts 0008, D-119
     # finding 5) and release_account_locks (accounts 0010, FR-03, D-130) are Administrator's
     # alone. Listed by name.
-    assert by_name[EMPLOYEE_ROLE_NAME]["permissions"] == [
+    assert by_name[APPLICANT_ROLE_NAME]["permissions"] == [
         CONTRIBUTE_CONTENT_PERMISSION,
         VIEW_KNOWLEDGE_MAP_PERMISSION,
     ]
@@ -182,9 +182,9 @@ def test_role_change_is_403_for_an_employee(employee_client, employee, administr
     response = change_role(employee_client, employee, ADMINISTRATOR_ROLE_NAME)
     assert response.status_code == 403
     employee.refresh_from_db()
-    assert employee.role.role_name == EMPLOYEE_ROLE_NAME
+    assert employee.role.role_name == APPLICANT_ROLE_NAME
     # Nor can an Employee demote an Administrator.
-    assert change_role(employee_client, administrator, EMPLOYEE_ROLE_NAME).status_code == 403
+    assert change_role(employee_client, administrator, APPLICANT_ROLE_NAME).status_code == 403
     administrator.refresh_from_db()
     assert administrator.role.role_name == ADMINISTRATOR_ROLE_NAME
 
@@ -202,9 +202,9 @@ def test_administrator_promotes_an_employee(administrator_client, employee):
 
 def test_administrator_demotes_an_administrator(administrator_client, administrator_role):
     other = User.objects.create_user("other@example.com", PASSWORD, name="Other", role=administrator_role)
-    response = change_role(administrator_client, other, EMPLOYEE_ROLE_NAME)
+    response = change_role(administrator_client, other, APPLICANT_ROLE_NAME)
     assert response.status_code == 200
-    assert response.json()["role"] == EMPLOYEE_ROLE_NAME
+    assert response.json()["role"] == APPLICANT_ROLE_NAME
 
 
 # --- FR-05: "a user cannot remove their own administrator role" (D-25) --------------
@@ -215,7 +215,7 @@ def test_an_administrator_cannot_demote_themselves(administrator_client, adminis
     preventing accidental lockout of the last administrator." 403 is a convention:
     FR-05 enumerates only 200, 403 and 404, and this is an authorised requester
     being refused an action. This was permitted before the proposal arrived."""
-    response = change_role(administrator_client, administrator, EMPLOYEE_ROLE_NAME)
+    response = change_role(administrator_client, administrator, APPLICANT_ROLE_NAME)
 
     assert response.status_code == 403
     assert response.json() == {"detail": "You cannot remove your own Administrator role."}
@@ -225,13 +225,13 @@ def test_an_administrator_cannot_demote_themselves(administrator_client, adminis
 
 def test_the_refusal_leaves_the_administrator_able_to_manage_roles(administrator_client, administrator):
     # The point of the clause: the system is never left with no way back in.
-    change_role(administrator_client, administrator, EMPLOYEE_ROLE_NAME)
+    change_role(administrator_client, administrator, APPLICANT_ROLE_NAME)
     assert administrator_client.get(USERS).status_code == 200
 
 
 def test_a_refused_self_demotion_writes_no_audit_entry(administrator_client, administrator, caplog):
     caplog.set_level(logging.INFO, logger=AUDIT_LOGGER_NAME)
-    change_role(administrator_client, administrator, EMPLOYEE_ROLE_NAME)
+    change_role(administrator_client, administrator, APPLICANT_ROLE_NAME)
     assert not [record for record in caplog.records if record.name == AUDIT_LOGGER_NAME]
 
 
@@ -248,10 +248,10 @@ def test_the_refusal_does_not_stop_an_administrator_demoting_someone_else(
     other = User.objects.create_user(
         "other.admin@example.com", PASSWORD, name="Other", role=administrator_role
     )
-    assert change_role(administrator_client, other, EMPLOYEE_ROLE_NAME).status_code == 200
+    assert change_role(administrator_client, other, APPLICANT_ROLE_NAME).status_code == 200
     # And the refusal is about the requester, not about the Administrator role as
     # such: the same administrator still cannot demote themselves.
-    assert change_role(administrator_client, administrator, EMPLOYEE_ROLE_NAME).status_code == 403
+    assert change_role(administrator_client, administrator, APPLICANT_ROLE_NAME).status_code == 403
 
 
 def test_a_second_administrator_may_demote_the_first(administrator, administrator_role):
@@ -263,15 +263,15 @@ def test_a_second_administrator_may_demote_the_first(administrator, administrato
     client = APIClient()
     client.force_login(second)
 
-    assert change_role(client, administrator, EMPLOYEE_ROLE_NAME).status_code == 200
+    assert change_role(client, administrator, APPLICANT_ROLE_NAME).status_code == 200
     administrator.refresh_from_db()
-    assert administrator.role.role_name == EMPLOYEE_ROLE_NAME
+    assert administrator.role.role_name == APPLICANT_ROLE_NAME
 
 
 def test_setting_the_same_role_is_200(administrator_client, employee):
-    response = change_role(administrator_client, employee, EMPLOYEE_ROLE_NAME)
+    response = change_role(administrator_client, employee, APPLICANT_ROLE_NAME)
     assert response.status_code == 200
-    assert response.json()["role"] == EMPLOYEE_ROLE_NAME
+    assert response.json()["role"] == APPLICANT_ROLE_NAME
 
 
 def test_an_unknown_role_id_is_404(administrator_client, employee):
@@ -284,7 +284,7 @@ def test_an_unknown_role_id_is_404(administrator_client, employee):
     assert response.status_code == 404
     assert response.json() == {"detail": "No role with that role_id exists."}
     employee.refresh_from_db()
-    assert employee.role.role_name == EMPLOYEE_ROLE_NAME
+    assert employee.role.role_name == APPLICANT_ROLE_NAME
 
 
 @pytest.mark.parametrize(
@@ -304,7 +304,7 @@ def test_a_malformed_body_is_400(administrator_client, employee, body):
     assert response.status_code == 400
     assert list(response.json()) == ["role_id"]
     employee.refresh_from_db()
-    assert employee.role.role_name == EMPLOYEE_ROLE_NAME
+    assert employee.role.role_name == APPLICANT_ROLE_NAME
 
 
 def test_unknown_user_is_404(administrator_client):
@@ -321,7 +321,7 @@ def test_a_malformed_body_is_400_before_the_user_is_looked_up(administrator_clie
 
 def test_a_path_that_is_not_a_uuid_is_a_json_404(administrator_client):
     response = administrator_client.patch(
-        "/api/users/not-a-uuid/role", {"role_id": role_id_for(EMPLOYEE_ROLE_NAME)}, format="json"
+        "/api/users/not-a-uuid/role", {"role_id": role_id_for(APPLICANT_ROLE_NAME)}, format="json"
     )
     assert response.status_code == 404
     assert response["Content-Type"].startswith("application/json")
@@ -331,7 +331,7 @@ def test_a_path_that_is_not_a_uuid_is_a_json_404(administrator_client):
 def test_role_change_only_accepts_patch(administrator_client, employee):
     assert administrator_client.get(role_url(employee)).status_code == 405
     assert administrator_client.post(
-        role_url(employee), {"role_id": role_id_for(EMPLOYEE_ROLE_NAME)}, format="json"
+        role_url(employee), {"role_id": role_id_for(APPLICANT_ROLE_NAME)}, format="json"
     ).status_code == 405
 
 
@@ -351,7 +351,7 @@ def test_role_change_writes_an_audit_entry(administrator_client, administrator, 
     assert entry["actor_email"] == administrator.email
     assert entry["target_id"] == str(employee.id)
     assert entry["target_email"] == employee.email
-    assert entry["old_role"] == EMPLOYEE_ROLE_NAME
+    assert entry["old_role"] == APPLICANT_ROLE_NAME
     assert entry["new_role"] == ADMINISTRATOR_ROLE_NAME
     assert entry["timestamp"]
 
@@ -365,13 +365,13 @@ def test_a_refused_role_change_writes_no_audit_entry(employee_client, employee, 
 def test_audit_entries_are_json_lines_in_the_audit_file(audit_file, administrator_client, employee):
     # audit_file (conftest.py) is AUDIT_LOG_PATH overridden to a temporary path.
     change_role(administrator_client, employee, ADMINISTRATOR_ROLE_NAME)
-    change_role(administrator_client, employee, EMPLOYEE_ROLE_NAME)
+    change_role(administrator_client, employee, APPLICANT_ROLE_NAME)
 
     lines = audit_file.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 2
     first, second = (json.loads(line) for line in lines)
-    assert (first["old_role"], first["new_role"]) == (EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME)
-    assert (second["old_role"], second["new_role"]) == (ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME)
+    assert (first["old_role"], first["new_role"]) == (APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME)
+    assert (second["old_role"], second["new_role"]) == (ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME)
 
 
 def test_audit_log_path_is_configured_from_settings():
@@ -396,7 +396,7 @@ def test_a_role_change_without_the_csrf_header_is_refused(employee, administrato
 
     assert refused.status_code == 403
     employee.refresh_from_db()
-    assert employee.role.role_name == EMPLOYEE_ROLE_NAME
+    assert employee.role.role_name == APPLICANT_ROLE_NAME
 
     header = {"HTTP_X_CSRFTOKEN": client.cookies[django_settings.CSRF_COOKIE_NAME].value}
     accepted = client.patch(url, body, format="json", **header)
@@ -415,15 +415,15 @@ def test_the_last_administrator_cannot_be_demoted_by_anyone(administrator_client
             role_name=ADMINISTRATOR_ROLE_NAME
         )
     )
-    employee_role = Role.objects.get(role_name=EMPLOYEE_ROLE_NAME)
+    employee_role = Role.objects.get(role_name=APPLICANT_ROLE_NAME)
 
     # Two administrators exist, so demoting one is allowed.
-    assert change_role(administrator_client, second, EMPLOYEE_ROLE_NAME).status_code == 200
+    assert change_role(administrator_client, second, APPLICANT_ROLE_NAME).status_code == 200
 
     # The requester is now the only administrator left; it may not be emptied.
     second.refresh_from_db()
     assert second.role == employee_role
-    refused = change_role(administrator_client, administrator, EMPLOYEE_ROLE_NAME)
+    refused = change_role(administrator_client, administrator, APPLICANT_ROLE_NAME)
     assert refused.status_code == 403
     # The self-demotion guard is checked first, so this is the branch that answers.
     # The set-level branch is reached by the test below, where requester != target.
@@ -452,8 +452,8 @@ def test_two_administrators_cannot_race_each_other_to_zero(administrator):
     a_client.force_login(administrator)
     b_client.force_login(other)
 
-    first = change_role(a_client, other, EMPLOYEE_ROLE_NAME)
-    second = change_role(b_client, administrator, EMPLOYEE_ROLE_NAME)
+    first = change_role(a_client, other, APPLICANT_ROLE_NAME)
+    second = change_role(b_client, administrator, APPLICANT_ROLE_NAME)
 
     assert first.status_code == 200
     assert second.status_code == 403  # would have been 200, leaving zero administrators
@@ -473,11 +473,11 @@ def test_a_permitted_non_administrator_cannot_empty_the_administrator_set(
     alone.
     """
     RolePermission.objects.create(
-        role=Role.objects.get(role_name=EMPLOYEE_ROLE_NAME),
+        role=Role.objects.get(role_name=APPLICANT_ROLE_NAME),
         permission=Permission.objects.get(permission_name=MANAGE_ROLES_PERMISSION),
     )
 
-    response = change_role(employee_client, administrator, EMPLOYEE_ROLE_NAME)
+    response = change_role(employee_client, administrator, APPLICANT_ROLE_NAME)
 
     assert response.status_code == 403
     assert response.json() == {"detail": LAST_ADMINISTRATOR_MESSAGE}

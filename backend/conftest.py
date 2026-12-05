@@ -47,7 +47,7 @@ import apps.ai
 from apps.ai.testing import UNROUTABLE_PROVIDER_HOST, UNROUTABLE_PROVIDER_URL, StubAIService
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     LOCKOUT_DURATION,
     LOCKOUT_THRESHOLD,
     ROLE_NAMES,
@@ -224,7 +224,7 @@ def attempts_log_file(log_files):
 def employee_role(db):
     from apps.accounts.models import Role
 
-    return Role.objects.get(role_name=EMPLOYEE_ROLE_NAME)
+    return Role.objects.get(role_name=APPLICANT_ROLE_NAME)
 
 
 @pytest.fixture
@@ -260,7 +260,7 @@ def document(employee):
         title="Leave policy",
         file_type="pdf",
         uploaded_by=employee,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
     )
 
 
@@ -323,7 +323,7 @@ class RoleSession:
 # role cannot be left out of the dual-role tests unnoticed. apps/core/tests/test_role_spelling.py
 # holds each fixture's user to the role it is listed for.
 ROLE_FIXTURES = {
-    EMPLOYEE_ROLE_NAME: "employee",
+    APPLICANT_ROLE_NAME: "employee",
     ADMINISTRATOR_ROLE_NAME: "administrator",
 }
 ROLE_IDS = [ROLE_FIXTURES[role_name] for role_name in ROLE_NAMES]

@@ -25,8 +25,8 @@ from django.db.migrations.executor import MigrationExecutor
 from apps.accounts.models import LoginAttempt, Permission, Role, RolePermission
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     CONTRIBUTE_CONTENT_PERMISSION,
-    EMPLOYEE_ROLE_NAME,
     MANAGE_DOCUMENTS_PERMISSION,
     MANAGE_MEETINGS_PERMISSION,
     MANAGE_ROLES_PERMISSION,
@@ -79,7 +79,7 @@ def test_the_migration_uses_the_permission_constant():
     # Its role names are frozen: read as the roles are called today (frozen_role_names.py).
     assert by_todays_names(seed.ROLE_PERMISSIONS) == {
         ADMINISTRATOR_ROLE_NAME: (RELEASE_ACCOUNT_LOCKS_PERMISSION,),
-        EMPLOYEE_ROLE_NAME: (),
+        APPLICANT_ROLE_NAME: (),
     }
 
 

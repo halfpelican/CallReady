@@ -48,11 +48,11 @@ from apps.api.serializers import DEPARTMENT_NAME_CHARACTERS_MESSAGE
 from apps.api.views import DEPARTMENT_ALREADY_EXISTS_MESSAGE
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     ASSIGNMENT_APPLIED,
     ASSIGNMENT_DISCARDED,
     DOCUMENT_INDEXED,
     DOCUMENT_TYPES,
-    EMPLOYEE_ROLE_NAME,
     MANAGE_TAGS_PERMISSION,
     TAGGING_THROTTLE_RATE,
     TOPIC_DIMENSION,
@@ -67,7 +67,7 @@ pytestmark = pytest.mark.django_db
 
 DEPARTMENTS_URL = "/api/departments"
 DOCUMENTS_URL = "/api/documents"
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 FORBIDDEN_BODY = {"detail": f"Your role does not hold the '{MANAGE_TAGS_PERMISSION}' permission."}
 NOT_FOUND_BODY = {"detail": "No Department matches the given query."}
 ENTRY_KEYS = {"department_id", "name", "active", "item_count"}
@@ -510,10 +510,10 @@ def test_a_hidden_department_seeded_from_administrator_only_documents_is_never_i
     make_document(administrator, title="Board pack", department="Board Office",
                   roles=[frozen_name(ADMINISTRATOR_ROLE_NAME)])
     make_document(administrator, title="Leave policy", department="People",
-                  roles=[frozen_name(EMPLOYEE_ROLE_NAME)])
+                  roles=[frozen_name(APPLICANT_ROLE_NAME)])
     seed_migration.seed_departments(django_apps, SimpleNamespace(connection=connection))
     assert rows() == [("Board Office", True, True), ("People", True, False)]
-    staff = make_document(session_client.user, title="Rota", roles=[EMPLOYEE_ROLE_NAME])
+    staff = make_document(session_client.user, title="Rota", roles=[APPLICANT_ROLE_NAME])
     board = make_document(administrator, title="Succession plan", roles=[ADMINISTRATOR_ROLE_NAME])
 
     # Named anyway: outside this document's scheme, so discarded, as a name no list holds is.
@@ -581,12 +581,12 @@ def test_a_reader_who_makes_a_document_carry_a_hidden_department_learns_nothing_
             assert response.status_code == 201, response.content
             body = response.json()
         else:
-            carrier = make_document(session_client.user, title=f"Rota, {world}", roles=[EMPLOYEE_ROLE_NAME])
+            carrier = make_document(session_client.user, title=f"Rota, {world}", roles=[APPLICANT_ROLE_NAME])
             classify(client, carrier)
             edited = client.post(f"{DOCUMENTS_URL}/{carrier.id}/classification",
                                  {"department": "Projects"}, format="json")
             assert edited.status_code == 200, edited.content
-            probe = make_document(session_client.user, title=f"Kickoff, {world}", roles=[EMPLOYEE_ROLE_NAME],
+            probe = make_document(session_client.user, title=f"Kickoff, {world}", roles=[APPLICANT_ROLE_NAME],
                                   text="Kickoff notes for the Projects department and its milestones.")
             body = classify(client, probe)
         shown = stub_ai_service.classify_calls[-1][2].departments

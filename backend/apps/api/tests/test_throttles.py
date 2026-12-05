@@ -73,6 +73,7 @@ from apps.api.views import ASK_IN_FLIGHT_CODE, ASK_IN_FLIGHT_MESSAGE
 from apps.core.constants import (
     ACTION_ITEM_THROTTLE_RATE,
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     APPLICATION_THROTTLE_RATE,
     ASK_THROTTLE_RATE,
     AUTHENTICATION_THROTTLE_RATE,
@@ -80,7 +81,6 @@ from apps.core.constants import (
     CONVERSATION_CREATE_THROTTLE_RATE,
     DEVICE_THROTTLE_RATE,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     INGESTION_THROTTLE_RATE,
     KNOWLEDGE_MAP_THROTTLE_RATE,
     PASSWORD_CHANGE_THROTTLE_RATE,
@@ -426,7 +426,7 @@ def test_the_tagging_scope_answers_429_past_its_rate_and_writes_nothing(session_
     """Every apply below types a Topic name nothing has, so each writes one Tag and one link, and
     the rows count the applies that ran. The one past the rate writes neither."""
     client = session_client.client
-    document = make_document(session_client.user, [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME])
+    document = make_document(session_client.user, [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME])
     tags_before = Tag.objects.count()
     for number in range(1, TAGGING_LIMIT + 1):
         assert type_topic(client, document.id, f"topic {number}").status_code == 201, number
@@ -452,14 +452,14 @@ def test_past_the_tagging_rate_every_document_gets_the_same_429_before_its_404_o
     RolePermission.objects.filter(
         role=session_client.user.role, permission__permission_name=CONTRIBUTE_CONTENT_PERMISSION
     ).delete()
-    readable = make_document(session_client.user, [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME])
+    readable = make_document(session_client.user, [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME])
     restricted = make_document(administrator, [ADMINISTRATOR_ROLE_NAME])
     ids = {"names nothing": uuid.uuid4(), "Administrator-only": restricted.id, "readable": readable.id}
 
     below = {name: type_topic(client, doc_id, "night shifts").status_code for name, doc_id in ids.items()}
     assert below == {
         "names nothing": 404,
-        "Administrator-only": 404 if session_client.role_name == EMPLOYEE_ROLE_NAME else 403,
+        "Administrator-only": 404 if session_client.role_name == APPLICANT_ROLE_NAME else 403,
         "readable": 403,
     }
     for number in range(len(ids), TAGGING_LIMIT):
@@ -471,14 +471,14 @@ def test_past_the_tagging_rate_every_document_gets_the_same_429_before_its_404_o
     assert not Tag.objects.filter(tag_name="night shifts").exists()
 
 
-@pytest.mark.parametrize("spender", [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME])
+@pytest.mark.parametrize("spender", [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME])
 def test_one_users_tagging_budget_is_not_anothers(
     employee, employee_client, administrator_client, spender
 ):
     """Each way round, so that each role is both the one held and the one still answered."""
-    clients = {EMPLOYEE_ROLE_NAME: employee_client, ADMINISTRATOR_ROLE_NAME: administrator_client}
+    clients = {APPLICANT_ROLE_NAME: employee_client, ADMINISTRATOR_ROLE_NAME: administrator_client}
     [other] = set(clients) - {spender}
-    document = make_document(employee, [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME])
+    document = make_document(employee, [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME])
     for number in range(TAGGING_LIMIT):
         assert type_topic(clients[spender], uuid.uuid4(), "night shifts").status_code == 404, number
     assert_rate_throttled(type_topic(clients[spender], document.id, "night shifts"))
@@ -535,7 +535,7 @@ def readable_meeting():
 
     return Meeting.objects.create(
         title="Fit-out", meeting_date=date(2026, 11, 10), transcript_text="Alex: I will chase it.",
-        visible_to_roles=[EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],
     )
 
 
@@ -595,9 +595,9 @@ def test_past_the_action_item_rate_every_meeting_gets_the_same_429(session_clien
     assert not ActionItem.objects.exists()
 
 
-@pytest.mark.parametrize("spender", [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME])
+@pytest.mark.parametrize("spender", [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME])
 def test_one_users_action_item_budget_is_not_anothers(employee_client, administrator_client, spender):
-    clients = {EMPLOYEE_ROLE_NAME: employee_client, ADMINISTRATOR_ROLE_NAME: administrator_client}
+    clients = {APPLICANT_ROLE_NAME: employee_client, ADMINISTRATOR_ROLE_NAME: administrator_client}
     [other] = set(clients) - {spender}
     meeting = readable_meeting()
     for number in range(ACTION_ITEM_LIMIT):
@@ -643,11 +643,11 @@ def test_the_password_change_scope_answers_429_past_its_rate_and_changes_nothing
     assert second_session.get("/api/auth/me").status_code == 200
 
 
-@pytest.mark.parametrize("spender", [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME])
+@pytest.mark.parametrize("spender", [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME])
 def test_one_users_password_change_budget_is_not_anothers(employee_client, administrator_client, spender):
     """Spent on empty bodies, each a 400 that runs no hash, because the rate counts a request before
     its body is read."""
-    clients = {EMPLOYEE_ROLE_NAME: employee_client, ADMINISTRATOR_ROLE_NAME: administrator_client}
+    clients = {APPLICANT_ROLE_NAME: employee_client, ADMINISTRATOR_ROLE_NAME: administrator_client}
     [other] = set(clients) - {spender}
     for number in range(PASSWORD_CHANGE_LIMIT):
         assert clients[spender].post(PASSWORD_CHANGE_URL, {}, format="json").status_code == 400, number
@@ -729,9 +729,9 @@ def test_the_picture_scope_answers_429_past_its_rate_on_post_only(session_client
         assert client.delete(OWN_PICTURE_URL).status_code == 200, number
 
 
-@pytest.mark.parametrize("spender", [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME])
+@pytest.mark.parametrize("spender", [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME])
 def test_one_users_picture_budget_is_not_anothers(employee_client, administrator_client, spender):
-    clients = {EMPLOYEE_ROLE_NAME: employee_client, ADMINISTRATOR_ROLE_NAME: administrator_client}
+    clients = {APPLICANT_ROLE_NAME: employee_client, ADMINISTRATOR_ROLE_NAME: administrator_client}
     [other] = set(clients) - {spender}
     for number in range(PICTURE_LIMIT):
         assert upload_without_a_picture(clients[spender]).status_code == 400, number

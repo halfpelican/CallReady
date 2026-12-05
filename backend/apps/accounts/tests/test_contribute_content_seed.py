@@ -19,8 +19,8 @@ from django.apps import apps as registry
 from apps.accounts.models import Permission, RolePermission
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     CONTRIBUTE_CONTENT_PERMISSION,
-    EMPLOYEE_ROLE_NAME,
 )
 from apps.core.tests.frozen_role_names import by_todays_names, frozen_role_rows
 
@@ -38,7 +38,7 @@ def test_the_migration_uses_the_permission_constant():
     check a code nothing holds and refuse every upload."""
     assert seed.CONTRIBUTE_CONTENT == CONTRIBUTE_CONTENT_PERMISSION
     # Its role names are frozen: read as the roles are called today (frozen_role_names.py).
-    assert set(by_todays_names(seed.ROLE_PERMISSIONS)) == {EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME}
+    assert set(by_todays_names(seed.ROLE_PERMISSIONS)) == {APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME}
 
 
 def test_both_roles_may_contribute_content(employee_role, administrator_role):

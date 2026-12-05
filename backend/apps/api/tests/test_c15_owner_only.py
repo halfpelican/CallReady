@@ -61,10 +61,10 @@ from apps.applications.tests.builders import (
 )
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     APPLICATION_APPLIED,
     APPLICATION_DOCUMENT_JOB_AD,
     APPLICATION_DOCUMENT_OTHER,
-    EMPLOYEE_ROLE_NAME,
     MANAGE_DOCUMENTS_PERMISSION,
     MANAGE_MEETINGS_PERMISSION,
     MAXIMUM_DOCUMENTS_PER_APPLICATION,
@@ -80,7 +80,7 @@ from conftest import FIXTURE_CORPUS
 pytestmark = pytest.mark.django_db
 
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
-BOTH = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 ADMINISTRATOR_ONLY = [ADMINISTRATOR_ROLE_NAME]
 
 DOCUMENT_TITLE = "Synthetic resume for the Quokkaware analyst role"
@@ -205,9 +205,9 @@ def test_an_employee_owners_link_narrows_to_the_employee_role_with_no_permission
     documents, meetings = link_by_route(employee_client, application, material)
 
     assert (documents.status_code, meetings.status_code) == (201, 201)
-    assert Document.objects.get(pk=material.document.pk).visible_to_roles == [EMPLOYEE_ROLE_NAME]
-    assert Meeting.objects.get(pk=material.meeting.pk).visible_to_roles == [EMPLOYEE_ROLE_NAME]
-    assert material.stamps() == [(EMPLOYEE_ROLE_NAME,)] * 3
+    assert Document.objects.get(pk=material.document.pk).visible_to_roles == [APPLICANT_ROLE_NAME]
+    assert Meeting.objects.get(pk=material.meeting.pk).visible_to_roles == [APPLICANT_ROLE_NAME]
+    assert material.stamps() == [(APPLICANT_ROLE_NAME,)] * 3
     assert administrator_client.get(f"/api/documents/{material.document.pk}").status_code == 200
     assert administrator_client.get(f"/api/meetings/{material.meeting.pk}").status_code == 200
     assert material.disclosed_in(administrator_client.get("/api/search", {"q": SEARCH_TERM}))
@@ -530,7 +530,7 @@ def test_the_narrowed_list_is_the_role_read_at_the_top(administrator, administra
                                          {"document": str(document.pk), "kind": "other"}, format="json")
 
     assert response.status_code == 201
-    assert Document.objects.get(pk=document.pk).visible_to_roles == [EMPLOYEE_ROLE_NAME]
+    assert Document.objects.get(pk=document.pk).visible_to_roles == [APPLICANT_ROLE_NAME]
 
 
 def test_a_demotion_during_the_request_cannot_make_the_link_widen(

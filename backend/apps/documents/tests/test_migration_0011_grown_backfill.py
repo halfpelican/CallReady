@@ -21,7 +21,7 @@ from django.db.migrations.executor import MigrationExecutor
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     AI_APPLIED,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     PROJECT_DIMENSION,
     SOURCE_TYPES,
     USER_APPLIED,
@@ -36,7 +36,7 @@ pytestmark = pytest.mark.django_db
 BEFORE = ("documents", "0010_tag_grown")
 AFTER = ("documents", "0011_grown_marks_withheld_tags")
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 
 
 def grown_by_id(ids):
@@ -61,7 +61,7 @@ def sources(employee, administrator):
         )
 
     return {
-        "employee": document("Staff handbook", [EMPLOYEE_ROLE_NAME], employee),
+        "employee": document("Staff handbook", [APPLICANT_ROLE_NAME], employee),
         "both": document("Site notice", BOTH_ROLES, employee),
         "administrator": document("Board pack", [ADMINISTRATOR_ROLE_NAME], administrator),
         "nobody": document("Orphaned", [], employee),

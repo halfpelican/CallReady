@@ -26,7 +26,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from apps.core.constants import ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME
+from apps.core.constants import ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME
 
 # The thread ids, one per kind the tests need.
 ORDINARY = "t01"
@@ -38,7 +38,7 @@ SHARED_ITEMS = ("D01", "D02")
 RESTRICTED_ITEM = "D03"
 UNKNOWN_ITEM = "D99"  # in no manifest
 
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 
 
 def manifest() -> dict:
@@ -70,14 +70,14 @@ def thread_set(manifest_path: Path) -> dict:
         # restored from history validates unchanged. Nothing reads them now that the HTTP check is
         # gone (C-16); they are here only to satisfy that rule.
         "http_check": [
-            {"thread": ORDINARY, "role": EMPLOYEE_ROLE_NAME},
+            {"thread": ORDINARY, "role": APPLICANT_ROLE_NAME},
             {"thread": SCOPED, "role": ADMINISTRATOR_ROLE_NAME},
         ],
         "threads": [
             {
                 "id": ORDINARY,
                 "kind": "ordinary",
-                "role": EMPLOYEE_ROLE_NAME,
+                "role": APPLICANT_ROLE_NAME,
                 "turns": [
                     {"question": "How late is the reading room open on weekdays?", "expected": "answer",
                      "expected_answer": ["eight in the evening"], "sources": [first]},
@@ -96,7 +96,7 @@ def thread_set(manifest_path: Path) -> dict:
                      "expected_answer": ["Northgate branch"], "sources": [second]},
                     {"question": "When does its lease end?",
                      "spelled_out": "When does the Northgate branch lease end?",
-                     "expected_by_role": {ADMINISTRATOR_ROLE_NAME: "answer", EMPLOYEE_ROLE_NAME: "no-answer"},
+                     "expected_by_role": {ADMINISTRATOR_ROLE_NAME: "answer", APPLICANT_ROLE_NAME: "no-answer"},
                      "expected_answer": ["June 2031"], "sources": [RESTRICTED_ITEM],
                      "depends_on": "the branch named in turn 1"},
                 ],
@@ -104,7 +104,7 @@ def thread_set(manifest_path: Path) -> dict:
             {
                 "id": TOPIC_CHANGE,
                 "kind": "topic-change",
-                "role": EMPLOYEE_ROLE_NAME,
+                "role": APPLICANT_ROLE_NAME,
                 "turns": [
                     {"question": "Who approves a volunteer's first shift?", "expected": "answer",
                      "expected_answer": ["the branch coordinator"], "sources": [second]},

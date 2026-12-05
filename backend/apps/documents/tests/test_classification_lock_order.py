@@ -47,8 +47,8 @@ from django.utils import timezone
 from apps.ai.testing import STUB_KEY_POINTS, stub_document_summary
 from apps.core.constants import (
     AI_APPLIED,
+    APPLICANT_ROLE_NAME,
     ASSIGNMENT_CONFIRMED,
-    EMPLOYEE_ROLE_NAME,
     PROJECT_DIMENSION,
     SOURCE_TYPES,
 )
@@ -90,7 +90,7 @@ def make_document(title):
         f"{title.lower().replace(' ', '.')}@example.com", "Lock-order-pass-1!", name=title
     )
     return Document.objects.create(
-        title=title, file_type="txt", uploaded_by=user, visible_to_roles=[EMPLOYEE_ROLE_NAME]
+        title=title, file_type="txt", uploaded_by=user, visible_to_roles=[APPLICANT_ROLE_NAME]
     )
 
 

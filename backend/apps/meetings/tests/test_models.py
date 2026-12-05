@@ -6,7 +6,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.db.models import ProtectedError
 
-from apps.core.constants import DEFAULT_MEETING_STATUS, EMPLOYEE_ROLE_NAME, MEETING_STATUS_VALUES
+from apps.core.constants import APPLICANT_ROLE_NAME, DEFAULT_MEETING_STATUS, MEETING_STATUS_VALUES
 from apps.meetings.models import Meeting, MeetingAttendee
 
 pytestmark = pytest.mark.django_db
@@ -47,11 +47,11 @@ def test_meeting_visible_to_roles_mirrors_documents_and_ignores_attendance(emplo
     document_field = Document._meta.get_field("visible_to_roles")
     assert meeting_field.base_field.max_length == document_field.base_field.max_length
     assert meeting_field.default is list and document_field.default is list
-    meeting.visible_to_roles = [EMPLOYEE_ROLE_NAME]
+    meeting.visible_to_roles = [APPLICANT_ROLE_NAME]
     meeting.save()
-    assert Meeting.objects.get(pk=meeting.pk).visible_to_roles == [EMPLOYEE_ROLE_NAME]
+    assert Meeting.objects.get(pk=meeting.pk).visible_to_roles == [APPLICANT_ROLE_NAME]
     MeetingAttendee.objects.create(meeting=meeting, user=employee)
-    assert Meeting.objects.get(pk=meeting.pk).visible_to_roles == [EMPLOYEE_ROLE_NAME]
+    assert Meeting.objects.get(pk=meeting.pk).visible_to_roles == [APPLICANT_ROLE_NAME]
 
 
 def test_attendees_cascade_with_their_meeting(employee):

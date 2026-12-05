@@ -21,7 +21,7 @@ if it handed every Employee the role of every colleague.
 import pytest
 from django.contrib.auth import get_user_model
 
-from apps.core.constants import EMPLOYEE_ROLE_NAME
+from apps.core.constants import APPLICANT_ROLE_NAME
 
 DIRECTORY_URL = "/api/users/directory"
 USERS_URL = "/api/users"
@@ -116,4 +116,4 @@ def test_an_employee_can_name_attendees_end_to_end(employee_client, employee, ad
     # D-16 and CLAUDE.md invariant 3: recording someone as an attendee is a
     # participation record and grants nothing. The Employee named an Administrator
     # and that changed no one's access.
-    assert employee.role.role_name == EMPLOYEE_ROLE_NAME
+    assert employee.role.role_name == APPLICANT_ROLE_NAME

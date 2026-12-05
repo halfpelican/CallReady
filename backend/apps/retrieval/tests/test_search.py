@@ -30,7 +30,7 @@ from django.utils import timezone
 from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MINIMUM_SEARCH_LENGTH,
     SOURCE_TYPES,
     SUMMARY_READY,
@@ -50,7 +50,7 @@ from apps.retrieval.search import (
 
 pytestmark = pytest.mark.django_db
 
-ROLE_PAIR = (EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME)
+ROLE_PAIR = (APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME)
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
 
 TERM = "annual leave"
@@ -254,7 +254,7 @@ def test_a_role_changed_mid_session_takes_effect_on_the_next_search(
     assert search(query_text=TERM, user=employee).total_count == 1
 
     get_user_model().objects.filter(pk=employee.pk).update(role=administrator_role)
-    assert employee.role.role_name == EMPLOYEE_ROLE_NAME  # the in-memory copy is stale
+    assert employee.role.role_name == APPLICANT_ROLE_NAME  # the in-memory copy is stale
 
     widened = search(query_text=TERM, user=employee)
     assert widened.total_count == 2
@@ -289,10 +289,10 @@ def test_the_count_is_derived_from_the_rows_it_labels(two_matching_documents, ad
 
 def test_documents_and_meetings_are_separate_groups_with_their_own_counts(employee):
     """FR-12: "results grouped by type (Documents and Meetings) with a count per group"."""
-    make_document(employee, title=SHARED_TITLE, roles=[EMPLOYEE_ROLE_NAME], texts=[SHARED_TEXT])
+    make_document(employee, title=SHARED_TITLE, roles=[APPLICANT_ROLE_NAME], texts=[SHARED_TEXT])
     make_meeting(
         title="Quarterly planning",
-        roles=[EMPLOYEE_ROLE_NAME],
+        roles=[APPLICANT_ROLE_NAME],
         texts=["We discussed the annual leave backlog."],
     )
 
@@ -333,7 +333,7 @@ def test_a_meeting_is_scoped_by_role_and_not_by_attendance(employee, administrat
 
 def test_a_meeting_carries_no_department(employee):
     """Meetings model none, and an empty string is the honest rendering (see SearchResult)."""
-    make_meeting(title="Quarterly planning", roles=[EMPLOYEE_ROLE_NAME], texts=[SHARED_TEXT])
+    make_meeting(title="Quarterly planning", roles=[APPLICANT_ROLE_NAME], texts=[SHARED_TEXT])
     results = search(query_text=TERM, user=employee)
     assert results.meetings.results[0].department == ""
     assert results.meetings.results[0].date == date(2026, 1, 5)
@@ -341,7 +341,7 @@ def test_a_meeting_carries_no_department(employee):
 
 def test_a_document_result_carries_its_department_and_upload_date(employee):
     document = make_document(
-        employee, title=SHARED_TITLE, roles=[EMPLOYEE_ROLE_NAME], texts=[SHARED_TEXT], department="People"
+        employee, title=SHARED_TITLE, roles=[APPLICANT_ROLE_NAME], texts=[SHARED_TEXT], department="People"
     )
     result = search(query_text=TERM, user=employee).documents.results[0]
     assert result.department == "People"
@@ -360,7 +360,7 @@ LONG_TEXT = f"{LONG_PREFIX}Employees accrue annual leave monthly.{LONG_SUFFIX}"
 
 def test_the_snippet_is_a_window_around_the_match_not_the_whole_chunk(employee):
     """FR-12 shows "the matching passage as a snippet", and a snippet is not a chunk."""
-    make_document(employee, title=SHARED_TITLE, roles=[EMPLOYEE_ROLE_NAME], texts=[LONG_TEXT])
+    make_document(employee, title=SHARED_TITLE, roles=[APPLICANT_ROLE_NAME], texts=[LONG_TEXT])
 
     snippet = search(
         query_text=TERM, user=employee
@@ -392,7 +392,7 @@ def test_only_the_first_matching_chunk_of_a_source_supplies_the_snippet(employee
     make_document(
         employee,
         title=SHARED_TITLE,
-        roles=[EMPLOYEE_ROLE_NAME],
+        roles=[APPLICANT_ROLE_NAME],
         texts=[
             "First mention of annual leave, in chunk zero.",
             "Second mention of annual leave, in chunk one.",
@@ -416,7 +416,7 @@ def test_a_title_only_match_falls_back_to_the_opening_of_the_first_chunk(employe
     make_document(
         employee,
         title="Employee Handbook",
-        roles=[EMPLOYEE_ROLE_NAME],
+        roles=[APPLICANT_ROLE_NAME],
         texts=["This handbook opens by describing the organisation's values." + " padding" * 100],
     )
     result = search(
@@ -431,7 +431,7 @@ def test_a_title_only_match_falls_back_to_the_opening_of_the_first_chunk(employe
 
 def test_a_title_match_on_a_source_with_no_chunks_has_an_empty_snippet(employee):
     """An "Insufficient content" document is still findable, with nothing invented for it."""
-    make_document(employee, title="Employee Handbook", roles=[EMPLOYEE_ROLE_NAME], texts=[])
+    make_document(employee, title="Employee Handbook", roles=[APPLICANT_ROLE_NAME], texts=[])
     result = search(
         query_text="Handbook", user=employee
     ).documents.results[0]
@@ -443,10 +443,10 @@ def test_a_title_match_on_a_source_with_no_chunks_has_an_empty_snippet(employee)
 
 def test_the_match_is_case_insensitive_in_both_directions(employee):
     make_document(
-        employee, title="Leave policy", roles=[EMPLOYEE_ROLE_NAME], texts=["ANNUAL LEAVE IN CAPITALS."]
+        employee, title="Leave policy", roles=[APPLICANT_ROLE_NAME], texts=["ANNUAL LEAVE IN CAPITALS."]
     )
     make_document(
-        employee, title="Roster", roles=[EMPLOYEE_ROLE_NAME], texts=["annual leave in lower case."]
+        employee, title="Roster", roles=[APPLICANT_ROLE_NAME], texts=["annual leave in lower case."]
     )
 
     lower = search(query_text="annual leave", user=employee)
@@ -471,7 +471,7 @@ def test_a_phrase_that_wraps_a_line_in_the_source_is_found(employee):
     make_document(
         employee,
         title="Customer Complaints Procedure",
-        roles=[EMPLOYEE_ROLE_NAME],
+        roles=[APPLICANT_ROLE_NAME],
         texts=["Complaints not resolved follow the Willow Bridge escalation\nladder: team leader first."],
     )
 
@@ -494,13 +494,13 @@ def test_a_phrase_that_wraps_a_line_in_the_source_is_found(employee):
 )
 def test_any_run_of_whitespace_on_either_side_matches_one_space(employee, stored, typed):
     make_document(
-        employee, title="Procedure", roles=[EMPLOYEE_ROLE_NAME], texts=[f"Follow the {stored} first."]
+        employee, title="Procedure", roles=[APPLICANT_ROLE_NAME], texts=[f"Follow the {stored} first."]
     )
     assert search(query_text=typed, user=employee).documents.count == 1
 
 
 def test_a_title_is_matched_the_same_way(employee):
-    make_document(employee, title="Remote  Work\nAgreement", roles=[EMPLOYEE_ROLE_NAME], texts=[])
+    make_document(employee, title="Remote  Work\nAgreement", roles=[APPLICANT_ROLE_NAME], texts=[])
     assert search(query_text="remote work agreement", user=employee).documents.count == 1
 
 
@@ -533,7 +533,7 @@ def test_a_chunk_recorded_against_another_embedding_model_is_still_searchable(em
     make_document(
         employee,
         title=SHARED_TITLE,
-        roles=[EMPLOYEE_ROLE_NAME],
+        roles=[APPLICANT_ROLE_NAME],
         texts=[SHARED_TEXT],
         embedding_model="some-other-model",
     )
@@ -569,20 +569,20 @@ def test_documents_come_back_newest_first_and_meetings_by_meeting_date(employee)
     test assert the pk tiebreak instead of the ordering it is about.
     """
     now = timezone.now()
-    older = make_document(employee, title="Older leave policy", roles=[EMPLOYEE_ROLE_NAME], texts=[SHARED_TEXT])
-    newer = make_document(employee, title="Newer leave policy", roles=[EMPLOYEE_ROLE_NAME], texts=[SHARED_TEXT])
+    older = make_document(employee, title="Older leave policy", roles=[APPLICANT_ROLE_NAME], texts=[SHARED_TEXT])
+    newer = make_document(employee, title="Newer leave policy", roles=[APPLICANT_ROLE_NAME], texts=[SHARED_TEXT])
     Document.objects.filter(pk=older.pk).update(uploaded_at=now - timedelta(days=7))
     Document.objects.filter(pk=newer.pk).update(uploaded_at=now)
 
     make_meeting(
         title="Old meeting",
-        roles=[EMPLOYEE_ROLE_NAME],
+        roles=[APPLICANT_ROLE_NAME],
         texts=[SHARED_TEXT],
         meeting_date=date(2026, 1, 5),
     )
     make_meeting(
         title="Recent meeting",
-        roles=[EMPLOYEE_ROLE_NAME],
+        roles=[APPLICANT_ROLE_NAME],
         texts=[SHARED_TEXT],
         meeting_date=date(2026, 3, 5),
     )
@@ -612,7 +612,7 @@ def test_a_query_shorter_than_the_minimum_raises_and_writes_no_row(
 
 
 def test_a_query_at_the_minimum_length_is_accepted(employee):
-    make_document(employee, title="Leave policy", roles=[EMPLOYEE_ROLE_NAME], texts=["HR owns this."])
+    make_document(employee, title="Leave policy", roles=[APPLICANT_ROLE_NAME], texts=["HR owns this."])
     results = search(query_text="HR", user=employee)
     assert results.documents.count == 1
 
@@ -688,14 +688,14 @@ def test_search_from_both_role_sessions(session_client, two_matching_documents):
     scope from it, so what this asserts is that the identity alone decides the result set.
     """
     role_name = session_client.role_name
-    expected = {EMPLOYEE_ROLE_NAME: 1, ADMINISTRATOR_ROLE_NAME: 2}[role_name]
+    expected = {APPLICANT_ROLE_NAME: 1, ADMINISTRATOR_ROLE_NAME: 2}[role_name]
 
     results = search(query_text=TERM, user=session_client.user)
 
     assert results.documents.count == expected
     assert results.total_count == expected
     assert SearchLog.objects.get().result_count == expected
-    if role_name == EMPLOYEE_ROLE_NAME:
+    if role_name == APPLICANT_ROLE_NAME:
         assert RESTRICTED_TITLE not in repr(results)
 
 
@@ -759,7 +759,7 @@ def test_an_ordinary_query_is_unaffected_by_the_null_check(employee):
     make_document(
         employee,
         title="Encoding notes",
-        roles=[EMPLOYEE_ROLE_NAME],
+        roles=[APPLICANT_ROLE_NAME],
         texts=[r"The loader rejects a literal \x00 in a CSV column."],
     )
 
@@ -817,7 +817,7 @@ def test_a_document_result_carries_its_summary_its_key_points_and_whether_it_is_
 def test_a_document_found_by_its_title_alone_carries_its_summary_too(employee):
     """The summary comes with the document row, however the row was matched: here by title, with
     no passage at all, so the snippet is empty and the summary is not."""
-    document = make_document(employee, title="Employee Handbook", roles=[EMPLOYEE_ROLE_NAME], texts=[])
+    document = make_document(employee, title="Employee Handbook", roles=[APPLICANT_ROLE_NAME], texts=[])
     summarise(document, summary=SUMMARY, key_points=KEY_POINTS)
 
     [result] = search(query_text="Handbook", user=employee).documents.results
@@ -935,12 +935,12 @@ def test_two_document_results_cost_no_more_queries_than_one_and_the_summary_ride
     Both documents match by a passage, so neither costs the title-only match's opening-snippet
     query, which is per result by design and is not what this counts.
     """
-    first = make_document(employee, title="Leave policy", roles=[EMPLOYEE_ROLE_NAME], texts=[SHARED_TEXT])
+    first = make_document(employee, title="Leave policy", roles=[APPLICANT_ROLE_NAME], texts=[SHARED_TEXT])
     summarise(first, summary=SUMMARY, key_points=KEY_POINTS)
     with CaptureQueriesContext(connection) as one_result:
         assert search(query_text=TERM, user=employee).documents.count == 1
 
-    second = make_document(employee, title="Leave calendar", roles=[EMPLOYEE_ROLE_NAME], texts=[SHARED_TEXT])
+    second = make_document(employee, title="Leave calendar", roles=[APPLICANT_ROLE_NAME], texts=[SHARED_TEXT])
     summarise(second, summary="When leave may be taken.", key_points=["Not in December."])
     with CaptureQueriesContext(connection) as two_results:
         results = search(query_text=TERM, user=employee)

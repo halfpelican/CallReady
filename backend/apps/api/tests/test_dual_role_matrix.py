@@ -25,7 +25,7 @@ from apps.api.tests.dual_role_matrix import (
     format_matrix,
     summary_line,
 )
-from apps.core.constants import ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME, ROLE_NAMES
+from apps.core.constants import ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME, ROLE_NAMES
 
 ROLES = tuple(ROLE_NAMES)
 
@@ -98,7 +98,7 @@ def test_a_missing_administrator_test_fails_the_verdict_and_is_named():
     endpoints = [_endpoint("a"), _endpoint("b", "PATCH")]
     records = {
         ("api/a", "GET"): _seen(*ROLES),
-        ("api/b", "PATCH"): _seen(EMPLOYEE_ROLE_NAME, status=403),
+        ("api/b", "PATCH"): _seen(APPLICANT_ROLE_NAME, status=403),
     }
     verdict = evaluate(endpoints, records, ROLES)
     assert not verdict.complete
@@ -224,7 +224,7 @@ def test_a_token_request_is_credited_to_the_role_its_user_holds_now(plugin, empl
     employee.save(update_fields=["role"])
     assert token_client(second).post(REVOKE_URL).status_code == 204
     assert _pending(plugin, REVOKE_ROUTE, "POST") == [
-        (EMPLOYEE_ROLE_NAME, 204), (ADMINISTRATOR_ROLE_NAME, 204),
+        (APPLICANT_ROLE_NAME, 204), (ADMINISTRATOR_ROLE_NAME, 204),
     ]
 
 

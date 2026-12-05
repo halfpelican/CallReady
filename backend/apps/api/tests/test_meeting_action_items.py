@@ -23,8 +23,8 @@ from apps.api.serializers import OWNER_CANNOT_SEE_MEETING_MESSAGE
 from apps.api.views import ACTION_ITEM_LIMIT_MESSAGE
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     CONTRIBUTE_CONTENT_PERMISSION,
-    EMPLOYEE_ROLE_NAME,
     MAXIMUM_ACTION_ITEMS_PER_MEETING,
     ROLE_NAMES,
 )
@@ -144,7 +144,7 @@ def test_an_owner_whose_role_reads_the_meeting_is_accepted_from_either_role(sess
     """Every user can read a meeting marked for both roles, and an Administrator reads one marked
     for Employees only (D-66), so an Employee is never refused an owner: the refusal tells an
     Employee nothing about anyone's role."""
-    for visible_to_roles in (ROLE_NAMES, [EMPLOYEE_ROLE_NAME]):
+    for visible_to_roles in (ROLE_NAMES, [APPLICANT_ROLE_NAME]):
         meeting = a_meeting(visible_to_roles=visible_to_roles)
         for owner in (employee, administrator):
             response = session_client.client.post(
@@ -344,7 +344,7 @@ def test_a_meeting_narrowed_out_of_the_callers_scope_before_the_lock_fails_close
 
     response = session_client.client.post(items_url(meeting.id), body, format="json")
 
-    if session_client.role_name == EMPLOYEE_ROLE_NAME:
+    if session_client.role_name == APPLICANT_ROLE_NAME:
         unknown = session_client.client.post(items_url(uuid.uuid4()), body, format="json")
         assert response.status_code == unknown.status_code == 404, response.content
         assert response.json() == unknown.json() == NOT_FOUND
@@ -372,7 +372,7 @@ def test_an_edit_of_a_meeting_narrowed_out_of_the_callers_scope_before_the_lock_
 
     response = session_client.client.patch(item_url(meeting.id, item.id), body, format="json")
 
-    if session_client.role_name == EMPLOYEE_ROLE_NAME:
+    if session_client.role_name == APPLICANT_ROLE_NAME:
         unknown = session_client.client.patch(item_url(uuid.uuid4(), item.id), body, format="json")
         assert response.status_code == unknown.status_code == 404, response.content
         assert response.json() == unknown.json() == NOT_FOUND

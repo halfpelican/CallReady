@@ -19,11 +19,11 @@ import pytest
 
 from apps.core.constants import (
     AI_APPLIED,
+    APPLICANT_ROLE_NAME,
     ASSIGNMENT_APPLIED,
     ASSIGNMENT_CONFIRMED,
     ASSIGNMENT_DISCARDED,
     ASSIGNMENT_PROVISIONAL,
-    EMPLOYEE_ROLE_NAME,
     PROJECT_DIMENSION,
     SOURCE_TYPES,
     TOPIC_DIMENSION,
@@ -64,7 +64,7 @@ def links_of(document):
 def other_document(employee):
     return Document.objects.create(
         title="Another document", file_type="txt", uploaded_by=employee,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
     )
 
 

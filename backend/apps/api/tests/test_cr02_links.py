@@ -70,6 +70,7 @@ from apps.applications.tests.builders import (
 )
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     APPLICATION_APPLIED,
     APPLICATION_DOCUMENT_COVER_LETTER,
     APPLICATION_DOCUMENT_JOB_AD,
@@ -81,7 +82,6 @@ from apps.core.constants import (
     APPLICATION_STATUS_VALUES,
     APPLICATION_THROTTLE_RATE,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     MAXIMUM_DOCUMENTS_PER_APPLICATION,
     MAXIMUM_MEETINGS_PER_APPLICATION,
     SNAPSHOT_DOCUMENT_KINDS,
@@ -564,7 +564,7 @@ def test_the_meeting_cap_comes_before_the_body(session_client):
     application = make_application(session_client.user)
     meetings = Meeting.objects.bulk_create([
         Meeting(title=f"Synthetic call {number}", meeting_date=datetime.date(2026, 11, 20),
-                transcript_text="SYNTHETIC.", visible_to_roles=[EMPLOYEE_ROLE_NAME])
+                transcript_text="SYNTHETIC.", visible_to_roles=[APPLICANT_ROLE_NAME])
         for number in range(MAXIMUM_MEETINGS_PER_APPLICATION - 1)
     ])
     ApplicationMeeting.objects.bulk_create([ApplicationMeeting(application=application, meeting=m) for m in meetings])

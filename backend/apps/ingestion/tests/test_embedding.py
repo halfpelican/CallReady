@@ -16,7 +16,7 @@ from apps.ai.prefixes import document_text
 from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_EMBED_ATTEMPTS,
     SOURCE_TYPES,
 )
@@ -60,7 +60,7 @@ def store(
         chunks=chunks,
         source_type=source_type,
         source_id=source_id or uuid.uuid4(),
-        visible_to_roles=roles if roles is not None else [EMPLOYEE_ROLE_NAME],
+        visible_to_roles=roles if roles is not None else [APPLICANT_ROLE_NAME],
         title=title,
     )
 

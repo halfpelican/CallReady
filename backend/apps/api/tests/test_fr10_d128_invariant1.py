@@ -38,8 +38,8 @@ from django.db import transaction
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     AI_APPLIED,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     REPOSITORY_TAG_DIMENSIONS,
     SOURCE_TYPES,
     TOPIC_DIMENSION,
@@ -53,7 +53,7 @@ pytestmark = pytest.mark.django_db
 
 DOCUMENTS_URL = "/api/documents"
 DOCUMENT_SOURCE_TYPE = SOURCE_TYPES[0]
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 # The classification builders' model, which every scripted reply here carries: its own threshold.
 THRESHOLD = confidence_threshold(STUB_CHAT_MODEL)
 CONFIDENCES = {"at-threshold": THRESHOLD, "below-threshold": round(THRESHOLD - EPSILON, 3)}
@@ -171,7 +171,7 @@ def test_an_employee_observes_the_same_whatever_a_value_outside_the_scheme_is(
     detail and browse after it, are observed as well. A Project or Process value is discarded and
     never shown (D-129)."""
     confidence = CONFIDENCES[side]
-    staff = make_document(session_client.user, title="Harbour works plan", roles=[EMPLOYEE_ROLE_NAME])
+    staff = make_document(session_client.user, title="Harbour works plan", roles=[APPLICANT_ROLE_NAME])
     stub_ai_service.classification = classification(tags=[(dimension, "Harbour  Upgrade", confidence)])
 
     def seen_by_the_employee():
@@ -251,7 +251,7 @@ def test_a_topic_confirmed_on_administrator_only_material_is_offered_only_to_adm
 ):
     board = make_document(administrator, title="Board pack", roles=[ADMINISTRATOR_ROLE_NAME])
     other_board = make_document(administrator, title="Remuneration review", roles=[ADMINISTRATOR_ROLE_NAME])
-    staff = make_document(employee, title="Staff handbook", roles=[EMPLOYEE_ROLE_NAME])
+    staff = make_document(employee, title="Staff handbook", roles=[APPLICANT_ROLE_NAME])
     shared = make_document(employee, title="Site notice", roles=BOTH_ROLES)
 
     created = proposed_and_confirmed(administrator_client, stub_ai_service, board, "Merger Talks")
@@ -277,8 +277,8 @@ def test_a_topic_confirmed_on_an_employee_visible_document_is_offered_to_employe
 ):
     """An Administrator reads all an Employee reads (D-66), so a value an Employee-visible document
     carries is readable by every role: offered to every audience, Administrator-only included."""
-    staff = make_document(employee, title="Staff handbook", roles=[EMPLOYEE_ROLE_NAME])
-    other_staff = make_document(employee, title="Rostering guide", roles=[EMPLOYEE_ROLE_NAME])
+    staff = make_document(employee, title="Staff handbook", roles=[APPLICANT_ROLE_NAME])
+    other_staff = make_document(employee, title="Rostering guide", roles=[APPLICANT_ROLE_NAME])
     shared = make_document(employee, title="Site notice", roles=BOTH_ROLES)
     board = make_document(administrator, title="Board pack", roles=[ADMINISTRATOR_ROLE_NAME])
 

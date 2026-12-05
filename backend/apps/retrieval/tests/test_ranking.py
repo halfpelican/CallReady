@@ -29,7 +29,7 @@ from django.conf import settings
 from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_CONTEXT_TOKENS,
     RELEVANCE_THRESHOLD,
     RELEVANCE_THRESHOLD_BY_MODEL,
@@ -165,7 +165,7 @@ def test_ranking_returns_passages_strictly_best_first(document):
     """Chunks at known angles to the query come back in descending score order."""
     angles = {"near": 0.90, "middling": 0.50, "far": 0.10}
     chunks = {
-        name: make_chunk(document, [EMPLOYEE_ROLE_NAME], index=index, cosine=cosine, text=name)
+        name: make_chunk(document, [APPLICANT_ROLE_NAME], index=index, cosine=cosine, text=name)
         for index, (name, cosine) in enumerate(angles.items(), start=1)
     }
     # Deliberately handed to rank() worst first, so the order asserted below is the
@@ -186,7 +186,7 @@ def test_ranking_returns_passages_strictly_best_first(document):
 @pytest.mark.django_db
 def test_a_ranked_passage_carries_its_identifier_text_and_source(document):
     """What citation verification and the Sources panel will read off the result."""
-    chunk = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=0.60, text="Leave policy.")
+    chunk = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=0.60, text="Leave policy.")
     (passage,) = rank([chunk], QUERY)
 
     assert passage.chunk_id == str(chunk.id)  # a string, as the prompt labels it
@@ -226,7 +226,7 @@ def thirty_chunks(document):
     return [
         make_chunk(
             document,
-            [EMPLOYEE_ROLE_NAME],
+            [APPLICANT_ROLE_NAME],
             index=index,
             cosine=0.02 * (index + 1),
             text=f"chunk {index}",
@@ -249,7 +249,7 @@ def expected_best_first(chunks):
 def test_top_k_binds_and_the_dropped_passages_are_the_lowest_scoring(thirty_chunks):
     """Exactly TOP_K come back, and the five missing ones are the five worst."""
     candidates = candidate_chunks(
-        role_name=EMPLOYEE_ROLE_NAME, embedding_model=STUB_EMBEDDING_MODEL
+        role_name=APPLICANT_ROLE_NAME, embedding_model=STUB_EMBEDDING_MODEL
     ).order_by("-chunk_index")  # handed over best first
     assert candidates.count() == OVERSIZED_COUNT
 
@@ -279,7 +279,7 @@ def test_the_sort_precedes_the_cap(thirty_chunks):
     large enough to reveal it will not say so.
     """
     candidates = candidate_chunks(
-        role_name=EMPLOYEE_ROLE_NAME, embedding_model=STUB_EMBEDDING_MODEL
+        role_name=APPLICANT_ROLE_NAME, embedding_model=STUB_EMBEDDING_MODEL
     ).order_by("chunk_index")  # worst first: the reverse of score order
     worst_first = [str(chunk.id) for chunk in candidates]
     expected = expected_best_first(thirty_chunks)
@@ -401,12 +401,12 @@ def test_end_to_end_a_restricted_chunk_that_would_have_scored_highest_is_absent(
     nothing between them to hide a mistake.
     """
     corpus = build_corpus(
-        document, role_name=EMPLOYEE_ROLE_NAME, restricted_roles=[ADMINISTRATOR_ROLE_NAME]
+        document, role_name=APPLICANT_ROLE_NAME, restricted_roles=[ADMINISTRATOR_ROLE_NAME]
     )
     restricted = corpus["restricted"]
 
     candidates = candidate_chunks(
-        role_name=EMPLOYEE_ROLE_NAME, embedding_model=STUB_EMBEDDING_MODEL
+        role_name=APPLICANT_ROLE_NAME, embedding_model=STUB_EMBEDDING_MODEL
     )
     ranked = rank(candidates, QUERY)
     admitted = admit(ranked, embedding_model=UNLISTED_MODEL)
@@ -587,12 +587,12 @@ def test_the_three_operations_compose_over_the_real_candidate_set(document):
     truncation: what reaches a prompt is what was in scope, comparable, above the floor and
     within the budget.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=0.80, text=words(100))
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=2, cosine=0.10, text=words(100))
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=0.80, text=words(100))
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=2, cosine=0.10, text=words(100))
     make_chunk(document, [ADMINISTRATOR_ROLE_NAME], index=3, cosine=0.99, text=words(100))
 
     candidates = candidate_chunks(
-        role_name=EMPLOYEE_ROLE_NAME, embedding_model=STUB_EMBEDDING_MODEL
+        role_name=APPLICANT_ROLE_NAME, embedding_model=STUB_EMBEDDING_MODEL
     )
     supplied = truncate_to_context(admit(rank(candidates, QUERY), embedding_model=UNLISTED_MODEL))
 

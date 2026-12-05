@@ -56,8 +56,8 @@ from apps.api.serializers import (
 )
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     NO_ANSWER_MESSAGE,
     PROVENANCE_REMOVED_MESSAGE,
     SOURCE_TYPES,
@@ -69,7 +69,7 @@ pytestmark = pytest.mark.django_db
 
 CONVERSATIONS_URL = "/api/conversations"
 DOCUMENT_SOURCE_TYPE = SOURCE_TYPES[0]
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 ADMINISTRATOR_ONLY = [ADMINISTRATOR_ROLE_NAME]
 
 # The keys every turn carries: five since item 11, and ``sources`` since D-78.
@@ -458,12 +458,12 @@ def test_the_scope_query_never_asks_about_a_null_chunk(employee):
     delete_chunks_of(deleted_document)
 
     readable = readable_thread_chunks(
-        [QueryLog.objects.get(pk=both.pk)], role_name=EMPLOYEE_ROLE_NAME
+        [QueryLog.objects.get(pk=both.pk)], role_name=APPLICANT_ROLE_NAME
     )
     assert set(readable) == {live_chunk.id}
     assert readable[live_chunk.id].chunk_text == LIVE_PASSAGE
     assert readable_thread_chunks(
-        [QueryLog.objects.get(pk=only_deleted.pk)], role_name=EMPLOYEE_ROLE_NAME
+        [QueryLog.objects.get(pk=only_deleted.pk)], role_name=APPLICANT_ROLE_NAME
     ) == {}
 
 

@@ -31,8 +31,8 @@ from django.utils import timezone
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     AI_APPLIED,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     REPOSITORY_TAG_DIMENSIONS,
     SOURCE_TYPES,
     TOPIC_DIMENSION,
@@ -47,7 +47,7 @@ pytestmark = pytest.mark.django_db
 DOCUMENTS_URL = "/api/documents"
 TAGS_URL = "/api/tags"
 DOCUMENT_SOURCE_TYPE = SOURCE_TYPES[0]
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 # The classification builders' model, which every scripted reply here carries: its own threshold.
 THRESHOLD = confidence_threshold(STUB_CHAT_MODEL)
 ABOVE = round(min(1.0, THRESHOLD + EPSILON), 3)
@@ -89,7 +89,7 @@ def retired_value(dimension, employee, administrator_client):
     retired = administrator_client.delete(f"{TAGS_URL}/{value.pk}")
     assert retired.status_code == 200, retired.content
     assert retired.json()["active"] is False
-    watched = make_document(employee, title="Staff handbook", roles=[EMPLOYEE_ROLE_NAME])
+    watched = make_document(employee, title="Staff handbook", roles=[APPLICANT_ROLE_NAME])
     return readable, value, watched
 
 

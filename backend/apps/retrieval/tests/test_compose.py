@@ -38,7 +38,7 @@ from apps.ai.prompting import (
 )
 from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.core.constants import (
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_CONVERSATION_TURNS,
     NO_RELEVANT_PASSAGE,
     RELEVANCE_THRESHOLD,
@@ -255,7 +255,7 @@ def test_the_pipeline_sends_composes_strings(document, monkeypatch):
         embedding=unit_vector_at(ABOVE),
         embedding_model=STUB_EMBEDDING_MODEL,
         embedding_dimension=settings.EMBEDDING_DIMENSION,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
     )
     double = RecordingService()
     monkeypatch.setattr(apps.ai, "get_ai_service", lambda: double)

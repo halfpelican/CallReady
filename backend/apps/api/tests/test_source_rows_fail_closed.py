@@ -65,7 +65,7 @@ from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.api.tests.dual_role_matrix import enumerate_endpoints
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     RELEVANCE_THRESHOLD,
     SOURCE_TYPES,
 )
@@ -75,7 +75,7 @@ from apps.retrieval.models import AnswerCitation, QueryLog
 from apps.retrieval.scoping import scoped_chunks, scoped_documents, scoped_meetings
 
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 APPS_DIRECTORY = REPOSITORY_ROOT / "apps"
@@ -321,10 +321,10 @@ def disagreement(administrator):
     # The premise, asserted rather than assumed: the chunk predicate admits the Employee and
     # the source predicate does not. Without both halves the tests below test nothing.
     assert {chunk.id for chunk in chunks} <= set(
-        scoped_chunks(role_name=EMPLOYEE_ROLE_NAME).values_list("id", flat=True)
+        scoped_chunks(role_name=APPLICANT_ROLE_NAME).values_list("id", flat=True)
     )
-    assert not scoped_documents(role_name=EMPLOYEE_ROLE_NAME).filter(id=document.id).exists()
-    assert not scoped_meetings(role_name=EMPLOYEE_ROLE_NAME).filter(id=meeting.id).exists()
+    assert not scoped_documents(role_name=APPLICANT_ROLE_NAME).filter(id=document.id).exists()
+    assert not scoped_meetings(role_name=APPLICANT_ROLE_NAME).filter(id=meeting.id).exists()
     return Disagreement(document=document, meeting=meeting)
 
 
@@ -383,7 +383,7 @@ def _downloads(client, case, monkeypatch):
     own stamp, because the original is one file: exactly the case this fixture builds."""
     _store_an_original(case.document)
     # The premise, still: the Employee's chunk predicate admits this document's chunk.
-    assert scoped_chunks(role_name=EMPLOYEE_ROLE_NAME).filter(source_id=case.document.id).exists()
+    assert scoped_chunks(role_name=APPLICANT_ROLE_NAME).filter(source_id=case.document.id).exists()
     response = client.get(f"/api/documents/{case.document.id}/download")
     if response.streaming:
         # Read to the end, which closes the response and the stored file it holds open.

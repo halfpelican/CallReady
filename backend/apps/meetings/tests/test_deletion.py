@@ -20,7 +20,7 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 
-from apps.core.constants import EMPLOYEE_ROLE_NAME, PROJECT_DIMENSION, SOURCE_TYPES
+from apps.core.constants import APPLICANT_ROLE_NAME, PROJECT_DIMENSION, SOURCE_TYPES
 from apps.documents.models import ContentChunk, ContentTag, Tag
 from apps.meetings.deletion import delete_meeting
 from apps.meetings.models import Meeting, MeetingAttendee
@@ -43,7 +43,7 @@ def chunk(source_type, source_id, index=0):
         embedding=[0.0] * settings.EMBEDDING_DIMENSION,
         embedding_model="stub-embed",
         embedding_dimension=settings.EMBEDDING_DIMENSION,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
     )
 
 
@@ -56,7 +56,7 @@ def tag_link(source_type, source_id):
 def make_meeting(title, attendee):
     meeting = Meeting.objects.create(
         title=title, meeting_date=date(2026, 10, 20), transcript_text="The transcript.",
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
     )
     MeetingAttendee.objects.create(meeting=meeting, user=attendee)
     chunk(MEETING_SOURCE_TYPE, meeting.id, 0)

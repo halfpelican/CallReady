@@ -30,9 +30,9 @@ from rest_framework.throttling import ScopedRateThrottle
 from apps.api.views import TAG_ALREADY_EXISTS_MESSAGE
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DEPARTMENT_DIMENSION,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     MANAGE_TAGS_PERMISSION,
     PROJECT_DIMENSION,
     REPOSITORY_TAG_DIMENSIONS,
@@ -48,7 +48,7 @@ pytestmark = pytest.mark.django_db
 
 TAGS_URL = "/api/tags"
 DOCUMENTS_URL = "/api/documents"
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 FORBIDDEN_BODY = {"detail": f"Your role does not hold the '{MANAGE_TAGS_PERMISSION}' permission."}
 ENTRY_KEYS = {"tag_id", "dimension", "tag_name", "active", "item_count"}
 TAGGING_LIMIT = ScopedRateThrottle().parse_rate(TAGGING_THROTTLE_RATE)[0]
@@ -301,7 +301,7 @@ def test_an_employees_refusals_come_before_the_throttle_and_spend_none_of_it(emp
         assert response.status_code == 403, (number, response.content)
         assert response.json() == FORBIDDEN_BODY
 
-    typed = type_topic(employee_client, make_document(employee, roles=[EMPLOYEE_ROLE_NAME]))
+    typed = type_topic(employee_client, make_document(employee, roles=[APPLICANT_ROLE_NAME]))
 
     assert typed.status_code == 201, typed.content
 
@@ -316,7 +316,7 @@ def test_an_added_value_is_offered_and_listed_for_every_audience(
     """Not grown, so in every document's scheme (``tag_scheme``), offered in its ``tag_options`` and
     listed in its classification prompt: an Employee-visible document and an Administrator-only one
     alike, although no source carries the value."""
-    staff = make_document(employee, title="Staff handbook", roles=[EMPLOYEE_ROLE_NAME])
+    staff = make_document(employee, title="Staff handbook", roles=[APPLICANT_ROLE_NAME])
     board = make_document(administrator, title="Board pack", roles=[ADMINISTRATOR_ROLE_NAME])
 
     response = add(administrator_client, dimension, "Harbour Upgrade")

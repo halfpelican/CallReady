@@ -30,8 +30,8 @@ from apps.api.tests.dual_role_matrix import enumerate_endpoints
 from apps.api.tests.cr06_routes import TOKEN_ROUTES
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     CONTRIBUTE_CONTENT_PERMISSION,
-    EMPLOYEE_ROLE_NAME,
     MANAGE_DOCUMENTS_PERMISSION,
     MANAGE_MEETINGS_PERMISSION,
     MANAGE_ROLES_PERMISSION,
@@ -289,7 +289,7 @@ def test_permissioned_routes_are_403_for_an_employee_and_200_for_an_administrato
     assert session_client.client.get(USERS).status_code == expected
     response = session_client.client.patch(
         reverse("user-role", kwargs={"pk": employee.pk}),
-        {"role_id": role_id_for(EMPLOYEE_ROLE_NAME)},
+        {"role_id": role_id_for(APPLICANT_ROLE_NAME)},
         format="json",
     )
     assert response.status_code == expected
@@ -307,7 +307,7 @@ def test_403_names_the_missing_permission(employee_client):
 def test_403_comes_before_404_so_nothing_is_disclosed(employee_client):
     response = employee_client.patch(
         reverse("user-role", kwargs={"pk": uuid.uuid4()}),
-        {"role_id": role_id_for(EMPLOYEE_ROLE_NAME)},
+        {"role_id": role_id_for(APPLICANT_ROLE_NAME)},
         format="json",
     )
     assert response.status_code == 403
@@ -345,13 +345,13 @@ def test_demotion_takes_effect_on_the_next_request(administrator, administrator_
 
     response = administrator_client.patch(
         reverse("user-role", kwargs={"pk": other.pk}),
-        {"role_id": role_id_for(EMPLOYEE_ROLE_NAME)},
+        {"role_id": role_id_for(APPLICANT_ROLE_NAME)},
         format="json",
     )
     assert response.status_code == 200
 
     assert other_session.get(USERS).status_code == 403
-    assert other_session.get(reverse("auth-me")).json()["role"] == EMPLOYEE_ROLE_NAME
+    assert other_session.get(reverse("auth-me")).json()["role"] == APPLICANT_ROLE_NAME
 
 
 def test_self_demotion_is_refused_so_the_administrator_keeps_their_access(administrator, administrator_client):
@@ -362,7 +362,7 @@ def test_self_demotion_is_refused_so_the_administrator_keeps_their_access(admini
     manage_roles is the only permission."""
     response = administrator_client.patch(
         reverse("user-role", kwargs={"pk": administrator.pk}),
-        {"role_id": role_id_for(EMPLOYEE_ROLE_NAME)},
+        {"role_id": role_id_for(APPLICANT_ROLE_NAME)},
         format="json",
     )
     assert response.status_code == 403
@@ -450,12 +450,12 @@ def test_every_permission_code_in_use_is_seeded():
     assert Role.objects.filter(role_name=ADMINISTRATOR_ROLE_NAME, permissions__permission_name=MANAGE_DOCUMENTS_PERMISSION).exists()
     assert Role.objects.filter(role_name=ADMINISTRATOR_ROLE_NAME, permissions__permission_name=MANAGE_MEETINGS_PERMISSION).exists()
     assert Role.objects.filter(role_name=ADMINISTRATOR_ROLE_NAME, permissions__permission_name=REVIEW_KNOWLEDGE_GAPS_PERMISSION).exists()
-    assert not Role.objects.filter(role_name=EMPLOYEE_ROLE_NAME, permissions__permission_name=REVIEW_KNOWLEDGE_GAPS_PERMISSION).exists()
+    assert not Role.objects.filter(role_name=APPLICANT_ROLE_NAME, permissions__permission_name=REVIEW_KNOWLEDGE_GAPS_PERMISSION).exists()
     assert Role.objects.filter(role_name=ADMINISTRATOR_ROLE_NAME, permissions__permission_name=MANAGE_TAGS_PERMISSION).exists()
-    assert not Role.objects.filter(role_name=EMPLOYEE_ROLE_NAME, permissions__permission_name=MANAGE_TAGS_PERMISSION).exists()
+    assert not Role.objects.filter(role_name=APPLICANT_ROLE_NAME, permissions__permission_name=MANAGE_TAGS_PERMISSION).exists()
     # FR-03's release (D-130): Administrator only, seeded by accounts 0010.
     assert Role.objects.filter(role_name=ADMINISTRATOR_ROLE_NAME, permissions__permission_name=RELEASE_ACCOUNT_LOCKS_PERMISSION).exists()
-    assert not Role.objects.filter(role_name=EMPLOYEE_ROLE_NAME, permissions__permission_name=RELEASE_ACCOUNT_LOCKS_PERMISSION).exists()
+    assert not Role.objects.filter(role_name=APPLICANT_ROLE_NAME, permissions__permission_name=RELEASE_ACCOUNT_LOCKS_PERMISSION).exists()
     # FR-20's code is held by both roles (accounts 0011, D-132), as contribute_content is.
     assert Role.objects.filter(role_name=ADMINISTRATOR_ROLE_NAME, permissions__permission_name=VIEW_KNOWLEDGE_MAP_PERMISSION).exists()
-    assert Role.objects.filter(role_name=EMPLOYEE_ROLE_NAME, permissions__permission_name=VIEW_KNOWLEDGE_MAP_PERMISSION).exists()
+    assert Role.objects.filter(role_name=APPLICANT_ROLE_NAME, permissions__permission_name=VIEW_KNOWLEDGE_MAP_PERMISSION).exists()

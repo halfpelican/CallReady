@@ -54,11 +54,11 @@ from apps.applications.device_tokens import (
 from apps.applications.models import DeviceToken
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DEVICE_THROTTLE_RATE,
     DEVICE_TOKEN_IDLE_LIFETIME,
     DEVICE_TOKEN_MAXIMUM_LIFETIME,
     DEVICE_TOKEN_USE_RECORD_INTERVAL,
-    EMPLOYEE_ROLE_NAME,
     LOCKOUT_DURATION,
     LOCKOUT_THRESHOLD,
     MANAGE_ROLES_PERMISSION,
@@ -215,11 +215,11 @@ def test_a_role_changed_between_two_token_requests_decides_the_second(employee, 
         request.user = user
         return user.role.role_name, holds_manage_roles.has_permission(request, view=None)
 
-    assert permitted() == (EMPLOYEE_ROLE_NAME, False)
+    assert permitted() == (APPLICANT_ROLE_NAME, False)
     User.objects.filter(pk=employee.pk).update(role=administrator_role)
     assert permitted() == (ADMINISTRATOR_ROLE_NAME, True)
     User.objects.filter(pk=employee.pk).update(role=employee_role)
-    assert permitted() == (EMPLOYEE_ROLE_NAME, False)
+    assert permitted() == (APPLICANT_ROLE_NAME, False)
 
 
 def test_a_locked_accounts_existing_token_still_works(employee):

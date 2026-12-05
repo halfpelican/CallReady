@@ -72,6 +72,7 @@ from apps.applications.tests.builders import (
 from apps.applications.tests.test_phone_number_cases import phones_allow_list
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     APPLICATION_CONTACTED,
     APPLICATION_DOCUMENT_COVER_LETTER,
     APPLICATION_DOCUMENT_JOB_AD,
@@ -80,7 +81,6 @@ from apps.core.constants import (
     APPLICATION_SOURCE_SEEK,
     DEVICE_TOKEN_IDLE_LIFETIME,
     DEVICE_TOKEN_MAXIMUM_LIFETIME,
-    EMPLOYEE_ROLE_NAME,
     SYNC_THROTTLE_RATE,
 )
 from conftest import PASSWORD
@@ -92,7 +92,7 @@ pytestmark = pytest.mark.django_db
 NOT_PROVIDED = {"detail": "Authentication credentials were not provided."}
 REFUSED = {"detail": DEVICE_TOKEN_REFUSED_MESSAGE}
 ADMINISTRATOR_ONLY = [ADMINISTRATOR_ROLE_NAME]
-EMPLOYEE_SCOPE = [EMPLOYEE_ROLE_NAME]  # read by Employees and, since D-66, Administrators
+EMPLOYEE_SCOPE = [APPLICANT_ROLE_NAME]  # read by Employees and, since D-66, Administrators
 SYNC_LIMIT = ScopedRateThrottle().parse_rate(SYNC_THROTTLE_RATE)[0]
 
 # Exactly the keys at each level of the reply. Anything else, at any depth, fails.
@@ -494,10 +494,10 @@ def test_a_link_the_role_cannot_read_is_left_out_by_the_reads_own_query(employee
         ("meeting links", application_sync.read_meeting_links, "meeting_id", readable_meeting, hidden_meeting),
     ]
     for what, read, key, readable, hidden in reads:
-        links, sql = one_query_of(read, employee, EMPLOYEE_ROLE_NAME)
+        links, sql = one_query_of(read, employee, APPLICANT_ROLE_NAME)
         assert [getattr(link, key) for link in links] == [readable.pk], what
         assert '"visible_to_roles" &&' in sql, (what, sql)
-        assert f"'{EMPLOYEE_ROLE_NAME}'" in sql and f"'{ADMINISTRATOR_ROLE_NAME}'" not in sql, (what, sql)
+        assert f"'{APPLICANT_ROLE_NAME}'" in sql and f"'{ADMINISTRATOR_ROLE_NAME}'" not in sql, (what, sql)
         assert restricts_to_owner(sql, employee), (what, sql)
 
         mirror, _ = one_query_of(read, employee, ADMINISTRATOR_ROLE_NAME)

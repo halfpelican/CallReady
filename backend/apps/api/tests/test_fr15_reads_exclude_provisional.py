@@ -14,8 +14,8 @@ import pytest
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     AI_APPLIED,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     PROJECT_DIMENSION,
     SOURCE_TYPES,
 )
@@ -25,7 +25,7 @@ pytestmark = pytest.mark.django_db
 
 DOCUMENTS_URL = "/api/documents"
 DOCUMENT_SOURCE_TYPE = SOURCE_TYPES[0]
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 NAME = "harbour upgrade"
 
 

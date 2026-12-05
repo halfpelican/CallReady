@@ -32,8 +32,8 @@ from apps.ai.base import ProviderUnavailable
 from apps.api.views import KNOWLEDGE_GAP_CYCLE_UNAVAILABLE_MESSAGE
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DASHBOARD_GAP_ITEMS,
-    EMPLOYEE_ROLE_NAME,
     KNOWLEDGE_GAP_ADDRESSED,
     KNOWLEDGE_GAP_OPEN,
     NO_RELEVANT_PASSAGE,
@@ -221,7 +221,7 @@ def test_no_payload_names_who_asked_or_why(administrator_client, employee):
     assert question in listing.content.decode()
     for response in (cycle, listing, dashboard):
         raw = response.content.decode()
-        for trace in (employee.email, employee.name, str(employee.pk), EMPLOYEE_ROLE_NAME,
+        for trace in (employee.email, employee.name, str(employee.pk), APPLICANT_ROLE_NAME,
                       NO_RELEVANT_PASSAGE, '"user', '"role', '"reason', "left_out", "excluded"):
             assert trace not in raw, (response.request["PATH_INFO"], trace)
 

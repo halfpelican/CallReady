@@ -17,13 +17,13 @@ from django.db import connection
 from apps.ai.base import ProviderUnavailable
 from apps.ai.testing import STUB_CONFIDENCE
 from apps.core.constants import (
+    APPLICANT_ROLE_NAME,
     ASSIGNMENT_APPLIED,
     DOCUMENT_EXTRACTION_FAILED,
     DOCUMENT_INDEXED,
     DOCUMENT_PARTIALLY_INDEXED,
     DOCUMENT_PROCESSING,
     DOCUMENT_TYPES,
-    EMPLOYEE_ROLE_NAME,
     PROJECT_DIMENSION,
 )
 from apps.documents.management.commands import classify_documents as command_module
@@ -46,7 +46,7 @@ COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 def make_document(user, title, *, status=DOCUMENT_INDEXED, text=TEXT, department="People"):
     document = Document.objects.create(
         title=title, file_type="txt", uploaded_by=user, status=status, department=department,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
     )
     if text is not None:
         ExtractedContent.objects.create(document=document, extracted_text=text)

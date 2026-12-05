@@ -19,7 +19,7 @@ import pytest
 from apps.ai.prefixes import document_text
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_EMBED_ATTEMPTS,
     MEETING_INDEXED,
     MEETING_PROCESSING_FAILED,
@@ -94,7 +94,7 @@ def test_meeting_chunks_carry_the_meetings_visibility_not_its_attendance(employe
     assert chunk.visible_to_roles == [ADMINISTRATOR_ROLE_NAME]
     assert MeetingAttendee.objects.filter(meeting=outcome.meeting, user=employee).exists()
     # Nothing on the row says who attended, so no retrieval path can scope by it.
-    assert EMPLOYEE_ROLE_NAME not in chunk.visible_to_roles
+    assert APPLICANT_ROLE_NAME not in chunk.visible_to_roles
 
 
 def test_a_long_transcript_produces_the_same_chunks_a_document_would():

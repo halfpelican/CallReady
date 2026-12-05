@@ -34,7 +34,7 @@ from apps.ai.prefixes import query_text
 from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_QUESTION_LENGTH,
     MINIMUM_QUESTION_LENGTH,
     NO_ANSWER_MESSAGE,
@@ -224,8 +224,8 @@ def test_path_a_returns_the_no_answer_response_without_calling_generation(docume
     embedded and a candidate set was ranked — so the empty result is a decision taken on
     the scores, not a short circuit that never looked.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=BELOW, text="Barely related.")
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=2, cosine=ALSO_BELOW, text="Less related.")
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=BELOW, text="Barely related.")
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=2, cosine=ALSO_BELOW, text="Less related.")
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
 
@@ -268,7 +268,7 @@ def test_a_chunk_from_another_embedding_model_leaves_nothing_to_answer_from(docu
     answers with a different model name, it is not in the candidate set at all, and the
     honest no-answer is the outcome until ``manage.py reindex`` has run.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=NEAREST, text="Indexed earlier.")
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=NEAREST, text="Indexed earlier.")
     double = ControlledService(model="some-other-model")
     monkeypatch.setattr(apps.ai, "get_ai_service", lambda: double)
 
@@ -292,7 +292,7 @@ def test_a_voyage_question_is_held_to_voyages_threshold(document, monkeypatch):
     """The pipeline passes the model the question was embedded with, so a passage scoring
     between the two thresholds is admitted for a Voyage question and generation is called."""
     chunk = make_chunk(
-        document, [EMPLOYEE_ROLE_NAME], index=1, cosine=BETWEEN_THE_THRESHOLDS,
+        document, [APPLICANT_ROLE_NAME], index=1, cosine=BETWEEN_THE_THRESHOLDS,
         text="Twenty days.", embedding_model=VOYAGE,
     )
     double = install(monkeypatch, ControlledService(model=VOYAGE))
@@ -307,7 +307,7 @@ def test_a_voyage_question_is_held_to_voyages_threshold(document, monkeypatch):
 @pytest.mark.django_db
 def test_the_same_score_under_a_model_without_its_own_threshold_takes_path_a(document, service):
     """The other side of the test above: the stub's model is not listed, so 0.30 applies."""
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=BETWEEN_THE_THRESHOLDS, text="Twenty days.")
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=BETWEEN_THE_THRESHOLDS, text="Twenty days.")
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
 
@@ -320,7 +320,7 @@ def test_a_voyage_no_answer_offers_nothing_below_voyages_floor(document, monkeyp
     """D-56 on Voyage: an item scoring under 0.2468 is not offered beside a no-answer, where
     the default floor (none) would offer it."""
     make_chunk(
-        document, [EMPLOYEE_ROLE_NAME], index=1, cosine=PARTIAL_MATCH_FLOOR_BY_MODEL[VOYAGE] - 0.02,
+        document, [APPLICANT_ROLE_NAME], index=1, cosine=PARTIAL_MATCH_FLOOR_BY_MODEL[VOYAGE] - 0.02,
         text="Unrelated.", embedding_model=VOYAGE,
     )
     double = install(monkeypatch, ControlledService(model=VOYAGE))
@@ -350,8 +350,8 @@ def test_a_passage_above_the_threshold_comes_back_as_a_passage_and_not_as_an_ans
     when its identifier has been checked for set membership against the identifiers the
     prompt supplied (invariant 5).
     """
-    chunk = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
-    below = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=2, cosine=BELOW, text="Unrelated.")
+    chunk = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
+    below = make_chunk(document, [APPLICANT_ROLE_NAME], index=2, cosine=BELOW, text="Unrelated.")
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
 
@@ -393,7 +393,7 @@ def test_the_outcome_is_frozen(document, service):
     """Nothing downstream edits a reason code or a result count after the fact."""
     from dataclasses import FrozenInstanceError
 
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
 
     with pytest.raises(FrozenInstanceError):
@@ -556,7 +556,7 @@ def test_an_out_of_scope_chunk_that_would_have_scored_highest_cannot_even_cause_
     restricted = make_chunk(
         document, [ADMINISTRATOR_ROLE_NAME], index=1, cosine=NEAREST, text="Restricted, nearest."
     )
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=2, cosine=BELOW, text="Permitted, too far.")
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=2, cosine=BELOW, text="Permitted, too far.")
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
 
@@ -585,7 +585,7 @@ def test_an_out_of_scope_chunk_is_absent_where_a_permitted_passage_is_admitted(d
         document, [ADMINISTRATOR_ROLE_NAME], index=1, cosine=NEAREST, text="Restricted, nearest."
     )
     permitted = make_chunk(
-        document, [EMPLOYEE_ROLE_NAME], index=2, cosine=ABOVE, text="Permitted, relevant."
+        document, [APPLICANT_ROLE_NAME], index=2, cosine=ABOVE, text="Permitted, relevant."
     )
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
@@ -666,13 +666,13 @@ def test_every_call_that_reaches_retrieval_writes_one_query_log_row(document, se
     """
     from apps.retrieval.models import QueryLog
 
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=BELOW)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=BELOW)
 
     path_a = answer_question(question=QUESTION, user=document.uploaded_by)
     assert path_a.no_answer_reason == NO_RELEVANT_PASSAGE
     assert QueryLog.objects.count() == 1
 
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=2, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=2, cosine=ABOVE)
     answered = answer_question(question=QUESTION, user=document.uploaded_by)
     assert answered.answered is True
     assert QueryLog.objects.count() == 2
@@ -691,9 +691,9 @@ def test_the_prompt_carries_the_passages_in_rank_order_and_nothing_else(document
     """
     # All three clear RELEVANCE_THRESHOLD; "worst" was 0.35 until step 7 phase 2b raised it.
     assert RELEVANCE_THRESHOLD < 0.50
-    best = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=0.90, text="Best.")
-    middle = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=2, cosine=0.60, text="Middle.")
-    worst = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=3, cosine=0.50, text="Worst.")
+    best = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=0.90, text="Best.")
+    middle = make_chunk(document, [APPLICANT_ROLE_NAME], index=2, cosine=0.60, text="Middle.")
+    worst = make_chunk(document, [APPLICANT_ROLE_NAME], index=3, cosine=0.50, text="Worst.")
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
 
@@ -712,8 +712,8 @@ def test_the_prompt_carries_the_passages_in_rank_order_and_nothing_else(document
 @pytest.mark.django_db
 def test_a_passage_below_the_threshold_never_reaches_the_prompt(document, service):
     """The floor is applied before the prompt is built, not inside it."""
-    admitted = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Relevant.")
-    weak = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=2, cosine=BELOW, text="Weak.")
+    admitted = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Relevant.")
+    weak = make_chunk(document, [APPLICANT_ROLE_NAME], index=2, cosine=BELOW, text="Weak.")
 
     answer_question(question=QUESTION, user=document.uploaded_by)
 
@@ -736,9 +736,9 @@ def test_the_context_budget_is_applied_before_generation(document, monkeypatch):
     monkeypatch.setattr(ranking, "MAXIMUM_CONTEXT_TOKENS", 10)
     double = install(monkeypatch, ControlledService())
     best = make_chunk(
-        document, [EMPLOYEE_ROLE_NAME], index=1, cosine=0.90, text=" ".join(["word"] * 8)
+        document, [APPLICANT_ROLE_NAME], index=1, cosine=0.90, text=" ".join(["word"] * 8)
     )
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=2, cosine=0.60, text=" ".join(["word"] * 8))
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=2, cosine=0.60, text=" ".join(["word"] * 8))
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
 
@@ -759,7 +759,7 @@ def test_a_fabricated_citation_is_stripped_and_its_text_does_not_reach_the_outco
     outcome, only a count. Invariant 6 says no interface state shows an uncited factual
     statement, and a view cannot render what it was never handed.
     """
-    chunk = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    chunk = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     fabricated = "00000000-0000-4000-8000-000000000000"
     double = service_with(
         statements=[
@@ -797,7 +797,7 @@ def test_the_outcome_has_no_field_carrying_rejected_statement_text(document, ser
     """
     from dataclasses import fields
 
-    chunk = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    chunk = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     service_with(
         statements=[
             Statement(text="Rejected text that must not survive.", chunk_id="fabricated-id")
@@ -855,7 +855,7 @@ def test_path_b_where_the_model_declines_with_an_empty_statement_list(document, 
     A rising rate here is the project's main quality signal (invariant 7): the passages
     scored above RELEVANCE_THRESHOLD and still did not answer the question.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     double = service_with(statements=[])
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
@@ -889,7 +889,7 @@ def test_path_b_where_verification_rejects_every_statement(document, service_wit
     independently, and item 8 is where it reaches the log. The reason code is the same for
     both, deliberately.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     double = service_with(
         statements=[
             Statement(text="Invented.", chunk_id="00000000-0000-4000-8000-000000000000"),
@@ -943,7 +943,7 @@ def test_the_two_no_answer_paths_are_one_reply_and_two_reasons(document, monkeyp
     # discloses nothing outside the caller's scope. In the band, both paths offer this
     # document and the replies are identical, which is what this test pins.
     assert in_the_band(NEAR_MISS)
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=NEAR_MISS, text="Too far.")
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=NEAR_MISS, text="Too far.")
     path_a_double = install(monkeypatch, ControlledService())
 
     path_a = answer_question(question=QUESTION, user=document.uploaded_by)
@@ -953,7 +953,7 @@ def test_the_two_no_answer_paths_are_one_reply_and_two_reasons(document, monkeyp
     assert path_a_double.generate_calls == []
 
     admitted = make_chunk(
-        document, [EMPLOYEE_ROLE_NAME], index=2, cosine=ABOVE, text="Close enough."
+        document, [APPLICANT_ROLE_NAME], index=2, cosine=ABOVE, text="Close enough."
     )
     path_b_double = install(
         monkeypatch,
@@ -1004,7 +1004,7 @@ def test_one_surviving_statement_is_an_answer_and_not_path_b(document, service_w
     response here would throw away a properly cited answer, and the reverse would show an
     answer with nothing behind it.
     """
-    chunk = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
+    chunk = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
     service_with(
         statements=[
             Statement(text="Grounded.", chunk_id=str(chunk.id)),
@@ -1100,7 +1100,7 @@ def test_three_non_conforming_replies_reach_the_view_as_an_outage_not_a_no_answe
     no-answer would tell them the organisation holds no answer, which is a different and
     false statement, and it would corrupt the one rate FR-12 asks to be watched.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     service_with(generation_failure=ProviderUnavailable("no conforming reply in 3 attempts"))
 
     with pytest.raises(ProviderUnavailable):
@@ -1115,7 +1115,7 @@ def test_generation_is_reached_through_the_module_lookup_not_a_bound_import(docu
     apps.ai.get_ai_service, which is the mistake docs/ai-provider.md section 6 warns about.
     Asserted by patching AFTER the pipeline module was imported.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     late = install(monkeypatch, ControlledService(statements=[]))
 
     answer_question(question=QUESTION, user=document.uploaded_by)
@@ -1167,10 +1167,10 @@ def test_a_citation_of_a_passage_truncated_out_of_the_prompt_is_rejected(documen
 
     monkeypatch.setattr(ranking, "MAXIMUM_CONTEXT_TOKENS", 10)
     kept = make_chunk(
-        document, [EMPLOYEE_ROLE_NAME], index=1, cosine=0.90, text=" ".join(["word"] * 8)
+        document, [APPLICANT_ROLE_NAME], index=1, cosine=0.90, text=" ".join(["word"] * 8)
     )
     dropped = make_chunk(
-        document, [EMPLOYEE_ROLE_NAME], index=2, cosine=0.60, text=" ".join(["other"] * 8)
+        document, [APPLICANT_ROLE_NAME], index=2, cosine=0.60, text=" ".join(["other"] * 8)
     )
     double = install(
         monkeypatch,
@@ -1203,8 +1203,8 @@ def test_verification_checks_against_exactly_what_was_supplied(document, service
     citations survive and the invention does not — the supplied set is the whole rule, and
     nothing about rank, score or position affects it.
     """
-    first = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=0.90, text="First.")
-    second = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=2, cosine=0.60, text="Second.")
+    first = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=0.90, text="First.")
+    second = make_chunk(document, [APPLICANT_ROLE_NAME], index=2, cosine=0.60, text="Second.")
     service_with(
         statements=[
             Statement(text="From the best.", chunk_id=str(first.id)),
@@ -1231,7 +1231,7 @@ def test_a_statement_citing_an_out_of_scope_chunk_cannot_be_verified(document, s
     cite a passage the asking role may not see, even if something upstream leaked the
     identifier.
     """
-    permitted = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Mine.")
+    permitted = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Mine.")
     restricted = make_chunk(
         document, [ADMINISTRATOR_ROLE_NAME], index=2, cosine=NEAREST, text="Not mine."
     )
@@ -1262,7 +1262,7 @@ def test_a_statement_citing_an_out_of_scope_chunk_cannot_be_verified(document, s
 def second_document(owner, title="Second"):
     """Another document of the same owner, visible to Employees, so a test can offer two."""
     return Document.objects.create(
-        title=title, file_type="pdf", uploaded_by=owner, visible_to_roles=[EMPLOYEE_ROLE_NAME]
+        title=title, file_type="pdf", uploaded_by=owner, visible_to_roles=[APPLICANT_ROLE_NAME]
     )
 
 
@@ -1283,7 +1283,7 @@ def test_the_offer_is_identical_on_both_no_answer_paths(document, monkeypatch):
     0.0). Below PARTIAL_MATCH_FLOOR that now offers nothing, by design.
     """
     assert in_the_band(NEAR_MISS)
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=NEAR_MISS)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=NEAR_MISS)
 
     install(monkeypatch, ControlledService())
     path_a = answer_question(question=QUESTION, user=document.uploaded_by)
@@ -1317,9 +1317,9 @@ def test_the_offer_is_taken_before_the_threshold_and_not_from_the_admitted_set(
     PARTIAL_MATCH_FLOOR (step 7).
     """
     assert in_the_band(NEAR_MISS)
-    near = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    near = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     far = second_document(document.uploaded_by)
-    make_chunk(far, [EMPLOYEE_ROLE_NAME], index=1, cosine=NEAR_MISS)
+    make_chunk(far, [APPLICANT_ROLE_NAME], index=1, cosine=NEAR_MISS)
     double = service_with(statements=[Statement(text="Invented.", chunk_id="not-supplied")])
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
@@ -1341,8 +1341,8 @@ def test_an_answered_outcome_offers_no_partial_matches(document, service):
     did, would present unadmitted material as though it supported the answer. The field
     stays on the dataclass — the reply's key must not vary between outcomes — and is empty.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=2, cosine=BELOW)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=2, cosine=BELOW)
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
 
@@ -1361,7 +1361,7 @@ def test_a_restricted_source_is_not_offered_as_a_partial_match(document, service
     The visible passage is a NEAR_MISS, so it is offered on path A (step 7's floor).
     """
     assert in_the_band(NEAR_MISS)
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=NEAR_MISS, text="Barely related.")
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=NEAR_MISS, text="Barely related.")
     restricted_source = second_document(document.uploaded_by, title="Board remuneration")
     restricted_source.visible_to_roles = [ADMINISTRATOR_ROLE_NAME]
     restricted_source.save(update_fields=["visible_to_roles"])
@@ -1415,7 +1415,7 @@ def test_path_a_at_the_threshold_for_the_highest_no_answer_score_it_declines(
     declines them, when it does.)
     """
     make_chunk(
-        document, [EMPLOYEE_ROLE_NAME], index=1, cosine=HIGHEST_DECLINED_NO_ANSWER_SCORE
+        document, [APPLICANT_ROLE_NAME], index=1, cosine=HIGHEST_DECLINED_NO_ANSWER_SCORE
     )
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
@@ -1436,7 +1436,7 @@ def test_the_lowest_expected_source_score_kept_at_the_threshold_reaches_generati
     score lower and lose their source at 0.30: u07, u24 and u27, the cost the user accepted.)
     """
     chunk = make_chunk(
-        document, [EMPLOYEE_ROLE_NAME], index=1, cosine=LOWEST_KEPT_ANSWERABLE_SCORE
+        document, [APPLICANT_ROLE_NAME], index=1, cosine=LOWEST_KEPT_ANSWERABLE_SCORE
     )
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
@@ -1458,9 +1458,9 @@ def test_a_partial_match_below_the_floor_is_not_offered_and_one_above_it_is(docu
     """
     upper, lower = PARTIAL_MATCH_FLOOR + 0.0001, PARTIAL_MATCH_FLOOR - 0.0001
     assert in_the_band(upper) and lower < PARTIAL_MATCH_FLOOR
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=upper)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=upper)
     below_floor = second_document(document.uploaded_by)
-    make_chunk(below_floor, [EMPLOYEE_ROLE_NAME], index=1, cosine=lower)
+    make_chunk(below_floor, [APPLICANT_ROLE_NAME], index=1, cosine=lower)
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
 
@@ -1479,9 +1479,9 @@ def test_path_b_offers_its_admitted_item_and_not_one_below_the_floor(document, s
     far item is placed below the floor relative to the constant (with no floor, 0.0, that is a
     negative cosine), so the mechanism stays tested if a floor is set later.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     far = second_document(document.uploaded_by)
-    make_chunk(far, [EMPLOYEE_ROLE_NAME], index=1, cosine=PARTIAL_MATCH_FLOOR - 0.05)
+    make_chunk(far, [APPLICANT_ROLE_NAME], index=1, cosine=PARTIAL_MATCH_FLOOR - 0.05)
     service_with(statements=[Statement(text="Invented.", chunk_id="not-supplied")])
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)

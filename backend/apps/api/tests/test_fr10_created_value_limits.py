@@ -18,8 +18,8 @@ import pytest
 
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     TOPIC_DIMENSION,
 )
 from apps.documents.classification import confidence_threshold
@@ -43,7 +43,7 @@ def test_a_value_the_database_cannot_hold_is_discarded_and_the_classify_route_an
     confidence = CONFIDENCES[side]
     document = Document.objects.create(
         title="Payroll calendar", file_type="txt", uploaded_by=session_client.user,
-        status=DOCUMENT_INDEXED, visible_to_roles=[EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],
+        status=DOCUMENT_INDEXED, visible_to_roles=[APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],
     )
     ExtractedContent.objects.create(document=document, extracted_text="Pay runs every second Thursday.")
     stub_ai_service.classification = classification(

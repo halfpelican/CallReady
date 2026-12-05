@@ -30,9 +30,9 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_EXTRACTION_FAILED,
     DOCUMENT_STATUS_VALUES,
-    EMPLOYEE_ROLE_NAME,
 )
 from apps.documents.models import Document
 from apps.retrieval.tests.scopes import unreadable_scope
@@ -40,7 +40,7 @@ from conftest import FIXTURE_CORPUS
 
 pytestmark = pytest.mark.django_db
 
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 # The download view's module logger, where a missing original is reported (D-75).
 VIEW_LOGGER = "apps.api.views"
 
@@ -225,7 +225,7 @@ def test_an_administrator_only_document_is_an_employees_unknown_id_and_the_admin
 def test_an_employee_only_document_downloads_for_both_roles(session_client, employee):
     """D-66: Administrator generalises Employee in scope, so an Employee-only original is the
     Administrator's to download too."""
-    document = stored_document(employee, roles=[EMPLOYEE_ROLE_NAME])
+    document = stored_document(employee, roles=[APPLICANT_ROLE_NAME])
 
     result = download(session_client.client, document.id)
 

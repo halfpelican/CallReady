@@ -11,11 +11,11 @@ Written out per role rather than derived from ``EFFECTIVE_ROLES``: derived, a mi
 mapping would move every test's premise along with it and nothing would fail.
 """
 
-from apps.core.constants import ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME
+from apps.core.constants import ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME
 
 UNREADABLE_SCOPE = {
     # The row an Employee must never read: the Administrator's.
-    EMPLOYEE_ROLE_NAME: [ADMINISTRATOR_ROLE_NAME],
+    APPLICANT_ROLE_NAME: [ADMINISTRATOR_ROLE_NAME],
     # D-66: an Administrator reads both roles' content, so the only scope it cannot read is
     # the empty array.
     ADMINISTRATOR_ROLE_NAME: [],

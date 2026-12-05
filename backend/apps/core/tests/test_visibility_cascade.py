@@ -41,7 +41,7 @@ import apps.core.visibility as visibility
 from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     SOURCE_TYPES,
 )
 from apps.core.models import VOCABULARY_MAX_LENGTH
@@ -52,9 +52,9 @@ from apps.meetings.models import Meeting
 pytestmark = pytest.mark.django_db
 
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 ADMINISTRATOR_ONLY = [ADMINISTRATOR_ROLE_NAME]
-EMPLOYEE_ONLY = [EMPLOYEE_ROLE_NAME]
+EMPLOYEE_ONLY = [APPLICANT_ROLE_NAME]
 
 EMBEDDING = [0.25] * settings.EMBEDDING_DIMENSION
 CONTENT_HASH = "c" * 64  # the length of the SHA-256 hex digest FR-08 stores
@@ -452,7 +452,7 @@ def test_a_queryset_update_reads_the_stored_scope_back_rather_than_the_argument(
     Document.objects.filter(pk__in=[wide.pk, already_narrow.pk]).update(
         visible_to_roles=Func(
             F("visible_to_roles"),
-            Value(EMPLOYEE_ROLE_NAME),
+            Value(APPLICANT_ROLE_NAME),
             function="array_remove",
             output_field=ArrayField(CharField(max_length=VOCABULARY_MAX_LENGTH)),
         )
@@ -533,7 +533,7 @@ def _narrow_by_expression_update(source):
     type(source).objects.filter(pk=source.pk).update(
         visible_to_roles=Func(
             F(VISIBILITY_FIELD),
-            Value(EMPLOYEE_ROLE_NAME),
+            Value(APPLICANT_ROLE_NAME),
             function="array_remove",
             output_field=ArrayField(CharField(max_length=VOCABULARY_MAX_LENGTH)),
         )

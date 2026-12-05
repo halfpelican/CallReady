@@ -25,9 +25,9 @@ import pytest
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     AI_APPLIED,
+    APPLICANT_ROLE_NAME,
     DEPARTMENT_DIMENSION,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     MANAGE_TAGS_PERMISSION,
     PROCESS_DIMENSION,
     PROJECT_DIMENSION,
@@ -43,7 +43,7 @@ pytestmark = pytest.mark.django_db
 TAGS_URL = "/api/tags"
 DOCUMENTS_URL = "/api/documents"
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 FORBIDDEN_BODY = {"detail": f"Your role does not hold the '{MANAGE_TAGS_PERMISSION}' permission."}
 TAG_NOT_FOUND_BODY = {"detail": "No Tag matches the given query."}
 ENTRY_KEYS = {"tag_id", "dimension", "tag_name", "active", "item_count"}

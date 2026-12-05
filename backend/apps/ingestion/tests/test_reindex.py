@@ -17,9 +17,9 @@ from django.test import override_settings
 from apps.ai.testing import STUB_EMBEDDING_MODEL, StubAIService
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     EMBEDDING_DIMENSION_BY_PROVIDER,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     MEETING_INDEXED,
     SOURCE_TYPES,
 )
@@ -70,7 +70,7 @@ def indexed_document(document):
         embedding=[0.0] * settings.EMBEDDING_DIMENSION,
         embedding_model=STALE_MODEL,
         embedding_dimension=settings.EMBEDDING_DIMENSION,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
     )
     return document
 
@@ -83,7 +83,7 @@ def meeting(db):
         title="Operations coordination",
         meeting_date="2026-08-14",
         transcript_text=ENOUGH_TEXT,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
     )
 
 

@@ -19,7 +19,7 @@ import apps.ai
 from apps.ai.base import INPUT_TYPE_QUERY, EmbeddingResult, ProviderUnavailable
 from apps.ai.prefixes import query_text
 from apps.ai.testing import STUB_EMBEDDING_MODEL
-from apps.core.constants import EMPLOYEE_ROLE_NAME, MAXIMUM_EMBED_ATTEMPTS, SOURCE_TYPES
+from apps.core.constants import APPLICANT_ROLE_NAME, MAXIMUM_EMBED_ATTEMPTS, SOURCE_TYPES
 from apps.documents.models import ContentChunk
 from apps.retrieval.query_embedding import embed_question
 from apps.retrieval.scoping import candidate_chunks
@@ -101,7 +101,7 @@ def make_chunk(document, *, index, embedding_model):
         embedding=[0.0] * settings.EMBEDDING_DIMENSION,
         embedding_model=embedding_model,
         embedding_dimension=settings.EMBEDDING_DIMENSION,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
     )
 
 
@@ -321,7 +321,7 @@ def test_the_query_model_and_the_chunk_model_are_the_same_name(document, stub_ai
     stale = make_chunk(document, index=2, embedding_model=OTHER_EMBEDDING_MODEL)
 
     result = embed_question(QUESTION)
-    candidates = list(candidate_chunks(role_name=EMPLOYEE_ROLE_NAME, embedding_model=result.model))
+    candidates = list(candidate_chunks(role_name=APPLICANT_ROLE_NAME, embedding_model=result.model))
 
     assert result.model == STUB_EMBEDDING_MODEL
     assert candidates == [comparable]

@@ -29,8 +29,8 @@ import pytest
 
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     REPOSITORY_TAG_DIMENSIONS,
     SOURCE_TYPES,
     TOPIC_DIMENSION,
@@ -45,7 +45,7 @@ pytestmark = pytest.mark.django_db
 DOCUMENTS_URL = "/api/documents"
 TAGS_URL = "/api/tags"
 DOCUMENT_SOURCE_TYPE = SOURCE_TYPES[0]
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 # The classification builders' model, which every scripted reply here carries: its own threshold.
 THRESHOLD = confidence_threshold(STUB_CHAT_MODEL)
 BELOW = round(THRESHOLD - EPSILON, 3)

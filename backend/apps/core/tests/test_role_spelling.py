@@ -20,7 +20,7 @@ from django.db.migrations.loader import MigrationLoader
 from django.urls import reverse
 
 from apps.accounts.models import Role
-from apps.core.constants import ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME, ROLE_NAMES
+from apps.core.constants import ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME, ROLE_NAMES
 from apps.core.tests import frozen_role_names
 from apps.core.tests.frozen_role_names import (
     by_todays_names,
@@ -127,12 +127,12 @@ def test_every_role_a_frozen_migration_names_is_called_something_today():
 def test_under_a_rename_the_names_translate_and_the_rows_are_renamed_only_inside_the_block(
     monkeypatch, employee_role, administrator_role
 ):
-    monkeypatch.setattr(frozen_role_names, "RENAMED_SINCE_FROZEN", {SYNTHETIC_FROZEN_NAME: EMPLOYEE_ROLE_NAME})
-    assert (frozen_name(EMPLOYEE_ROLE_NAME), todays_name(SYNTHETIC_FROZEN_NAME)) == (
-        SYNTHETIC_FROZEN_NAME, EMPLOYEE_ROLE_NAME)
+    monkeypatch.setattr(frozen_role_names, "RENAMED_SINCE_FROZEN", {SYNTHETIC_FROZEN_NAME: APPLICANT_ROLE_NAME})
+    assert (frozen_name(APPLICANT_ROLE_NAME), todays_name(SYNTHETIC_FROZEN_NAME)) == (
+        SYNTHETIC_FROZEN_NAME, APPLICANT_ROLE_NAME)
     assert frozen_name(ADMINISTRATOR_ROLE_NAME) == todays_name(ADMINISTRATOR_ROLE_NAME) == ADMINISTRATOR_ROLE_NAME
     assert by_todays_names({SYNTHETIC_FROZEN_NAME: "a", ADMINISTRATOR_ROLE_NAME: "b"}) == {
-        EMPLOYEE_ROLE_NAME: "a", ADMINISTRATOR_ROLE_NAME: "b"}
+        APPLICANT_ROLE_NAME: "a", ADMINISTRATOR_ROLE_NAME: "b"}
 
     def names():
         return dict(Role.objects.values_list("pk", "role_name"))
@@ -140,28 +140,28 @@ def test_under_a_rename_the_names_translate_and_the_rows_are_renamed_only_inside
     # stored_name follows the table: the frozen name while the rows hold it, today's after.
     with frozen_role_rows():
         assert names() == {employee_role.pk: SYNTHETIC_FROZEN_NAME, administrator_role.pk: ADMINISTRATOR_ROLE_NAME}
-        assert stored_name(EMPLOYEE_ROLE_NAME) == SYNTHETIC_FROZEN_NAME
+        assert stored_name(APPLICANT_ROLE_NAME) == SYNTHETIC_FROZEN_NAME
         assert stored_name(ADMINISTRATOR_ROLE_NAME) == ADMINISTRATOR_ROLE_NAME
-    assert names() == {employee_role.pk: EMPLOYEE_ROLE_NAME, administrator_role.pk: ADMINISTRATOR_ROLE_NAME}
-    assert stored_name(EMPLOYEE_ROLE_NAME) == EMPLOYEE_ROLE_NAME
+    assert names() == {employee_role.pk: APPLICANT_ROLE_NAME, administrator_role.pk: ADMINISTRATOR_ROLE_NAME}
+    assert stored_name(APPLICANT_ROLE_NAME) == APPLICANT_ROLE_NAME
 
 
 @pytest.mark.django_db
 def test_the_rows_get_todays_names_back_when_the_block_raises(monkeypatch, employee_role):
-    monkeypatch.setattr(frozen_role_names, "RENAMED_SINCE_FROZEN", {SYNTHETIC_FROZEN_NAME: EMPLOYEE_ROLE_NAME})
+    monkeypatch.setattr(frozen_role_names, "RENAMED_SINCE_FROZEN", {SYNTHETIC_FROZEN_NAME: APPLICANT_ROLE_NAME})
 
     with pytest.raises(LookupError), frozen_role_rows():
         assert Role.objects.get(pk=employee_role.pk).role_name == SYNTHETIC_FROZEN_NAME
         raise LookupError("a frozen seed failing inside the block")
 
-    assert Role.objects.get(pk=employee_role.pk).role_name == EMPLOYEE_ROLE_NAME
+    assert Role.objects.get(pk=employee_role.pk).role_name == APPLICANT_ROLE_NAME
 
 
 @pytest.mark.django_db
 def test_stored_name_refuses_to_choose_when_the_table_holds_both_names(monkeypatch, employee_role):
     """Both names at once is a database neither side of a rename leaves, so no spelling is right."""
-    monkeypatch.setattr(frozen_role_names, "RENAMED_SINCE_FROZEN", {SYNTHETIC_FROZEN_NAME: EMPLOYEE_ROLE_NAME})
+    monkeypatch.setattr(frozen_role_names, "RENAMED_SINCE_FROZEN", {SYNTHETIC_FROZEN_NAME: APPLICANT_ROLE_NAME})
     Role.objects.create(role_name=SYNTHETIC_FROZEN_NAME, description="Synthetic")
 
     with pytest.raises(LookupError):
-        stored_name(EMPLOYEE_ROLE_NAME)
+        stored_name(APPLICANT_ROLE_NAME)

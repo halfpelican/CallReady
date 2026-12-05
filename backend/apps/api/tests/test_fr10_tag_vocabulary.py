@@ -37,8 +37,8 @@ from django.db import transaction
 
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     PROJECT_DIMENSION,
     SOURCE_TYPES,
     TOPIC_DIMENSION,
@@ -52,7 +52,7 @@ pytestmark = pytest.mark.django_db
 
 DOCUMENTS_URL = "/api/documents"
 DOCUMENT_SOURCE_TYPE = SOURCE_TYPES[0]
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 backfill = importlib.import_module("apps.documents.migrations.0011_grown_marks_withheld_tags")
 
 
@@ -150,7 +150,7 @@ def test_removing_a_seeded_values_readable_links_answers_alike_whether_or_not_re
 def test_restricted_material_taking_up_a_seeded_value_leaves_an_employees_options_unchanged(
     employee, employee_client, administrator_client, restricted, stub_ai_service, uptake
 ):
-    staff = make_document(employee, title="Staff handbook", roles=[EMPLOYEE_ROLE_NAME])
+    staff = make_document(employee, title="Staff handbook", roles=[APPLICANT_ROLE_NAME])
     value = Tag.objects.create(tag_name="finance", dimension=TOPIC_DIMENSION)  # seeded, unlinked
     before = options(employee_client, staff)
     assert "finance" in names(before[TOPIC_DIMENSION])
@@ -180,7 +180,7 @@ def test_restricted_material_taking_up_a_seeded_value_leaves_an_employees_option
 def test_a_backfilled_restricted_value_stays_out_of_an_employees_options_when_its_restricted_links_go(
     employee, employee_client, administrator_client, restricted, how
 ):
-    staff = make_document(employee, title="Staff handbook", roles=[EMPLOYEE_ROLE_NAME])
+    staff = make_document(employee, title="Staff handbook", roles=[APPLICANT_ROLE_NAME])
     value = Tag.objects.create(tag_name="atlas", dimension=PROJECT_DIMENSION)  # seeded
     carrier = link(value, restricted)  # the only carrier, Administrator-only
     # documents 0011 judges the tag by its one carrier, which names only the Administrator role,
@@ -233,7 +233,7 @@ def confirm_proposal(client, document, name):
 def test_confirming_a_stale_proposal_on_restricted_material_leaves_an_employees_options_unchanged(
     employee, employee_client, administrator_client, restricted
 ):
-    staff = make_document(employee, title="Staff handbook", roles=[EMPLOYEE_ROLE_NAME])
+    staff = make_document(employee, title="Staff handbook", roles=[APPLICANT_ROLE_NAME])
     propose(restricted, "finance")
     value = Tag.objects.create(tag_name="finance", dimension=TOPIC_DIMENSION)  # the seed, run after
     before = options(employee_client, staff)
@@ -276,7 +276,7 @@ def test_a_topic_named_on_restricted_material_stays_out_of_an_employees_options(
     left retired, its ``grown`` unchanged (D-128's security review, finding 1): reactivated from
     material some role cannot read, it would be offered again wherever a readable carrier makes it
     eligible. Until that fix it was reactivated and grown here."""
-    staff = make_document(employee, title="Staff handbook", roles=[EMPLOYEE_ROLE_NAME])
+    staff = make_document(employee, title="Staff handbook", roles=[APPLICANT_ROLE_NAME])
     if brought_in == "a retired seeded Topic":
         Tag.objects.create(tag_name="merger talks", dimension=TOPIC_DIMENSION, active=False)
     before = options(employee_client, staff)

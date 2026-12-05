@@ -100,6 +100,7 @@ from apps.applications.tests.test_phone_agreement import SOURCES, read, stored_v
 from apps.applications.tests.test_phone_number_cases import phones_allow_list
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     APPLICATION_APPLIED,
     APPLICATION_DOCUMENT_JOB_AD,
     APPLICATION_DOCUMENT_RESUME,
@@ -108,7 +109,6 @@ from apps.core.constants import (
     CONTRIBUTE_CONTENT_PERMISSION,
     DOCUMENT_INDEXED,
     DOCUMENT_INDEXING_FAILED,
-    EMPLOYEE_ROLE_NAME,
     MEETING_INDEXED,
     MEETING_PROCESSING_FAILED,
     MINIMUM_CONTENT_LENGTH,
@@ -173,7 +173,7 @@ def call_logs():
     return [(entry, call) for entry in APPLICATIONS for call in entry.get("callLogs", [])]
 
 
-def plan(visible_to_roles=(EMPLOYEE_ROLE_NAME,), directory=DEMO_DATA):
+def plan(visible_to_roles=(APPLICANT_ROLE_NAME,), directory=DEMO_DATA):
     return read_demo_set(directory, today=timezone.localdate(), visible_to_roles=list(visible_to_roles))
 
 
@@ -861,7 +861,7 @@ def test_role_names_exchanged_meet_the_widening_guard_and_is_a_clean_refusal(
     def exchange():
         Role.objects.filter(pk=administrator_role.pk).update(role_name="Synthetic placeholder")
         Role.objects.filter(pk=employee_role.pk).update(role_name=ADMINISTRATOR_ROLE_NAME)
-        Role.objects.filter(pk=administrator_role.pk).update(role_name=EMPLOYEE_ROLE_NAME)
+        Role.objects.filter(pk=administrator_role.pk).update(role_name=APPLICANT_ROLE_NAME)
 
     change_roles_before_the_first_link(monkeypatch, exchange)
     message = refused(media_root, owner_email=administrator.email,

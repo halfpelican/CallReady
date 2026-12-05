@@ -36,7 +36,7 @@ from apps.ai.base import EmbeddingResult, Statement, StatementList
 from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MANAGE_DOCUMENTS_PERMISSION,
     MANAGE_MEETINGS_PERMISSION,
     NO_ANSWER_MESSAGE,
@@ -56,7 +56,7 @@ pytestmark = pytest.mark.django_db
 
 MEETINGS_URL = "/api/meetings"
 MEETING_SOURCE_TYPE = SOURCE_TYPES[1]
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 FORBIDDEN_BODY = {"detail": f"Your role does not hold the '{MANAGE_MEETINGS_PERMISSION}' permission."}
 
 TITLE = "Willow Bridge fault review"
@@ -225,7 +225,7 @@ def test_an_administrator_deletes_a_meeting_and_everything_derived_from_it(
 def test_an_administrator_can_delete_a_meeting_visible_only_to_employees(administrator_client):
     """D-66 puts every Employee-only meeting in an Administrator's scope, so none is undeletable
     (D-99, as D-73 says of documents)."""
-    meeting = stored_meeting(roles=[EMPLOYEE_ROLE_NAME])
+    meeting = stored_meeting(roles=[APPLICANT_ROLE_NAME])
 
     assert delete(administrator_client, meeting.id).status_code == 204
 

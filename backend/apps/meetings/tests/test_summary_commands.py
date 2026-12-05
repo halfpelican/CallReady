@@ -25,7 +25,7 @@ from apps.ai.base import ProviderUnavailable
 from apps.ai.testing import STUB_CHAT_MODEL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_SUMMARY_RETRY_RUNS,
     MINIMUM_SUMMARY_TRANSCRIPT_LENGTH,
     SUMMARY_FAILED_ORPHANED,
@@ -194,7 +194,7 @@ def a_meeting_without_a_run(**kwargs) -> Meeting:
         title=kwargs.get("title", "Older meeting"),
         meeting_date=kwargs.get("meeting_date", timezone.localdate()),
         transcript_text=kwargs.get("text", transcript()),
-        visible_to_roles=[EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],
     )
 
 

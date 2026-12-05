@@ -20,10 +20,10 @@ from apps.ai.base import ProviderUnavailable
 from apps.ai.testing import STUB_CHAT_MODEL, STUB_KEY_POINTS, stub_document_summary
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     ASSIGNMENT_APPLIED,
     ASSIGNMENT_CONFIRMED,
     CLASSIFICATION_INPUT_TOKENS,
-    EMPLOYEE_ROLE_NAME,
     MAXIMUM_SUMMARY_SECTIONS,
     PROCESS_DIMENSION,
     PROJECT_DIMENSION,
@@ -510,7 +510,7 @@ def test_summarise_now_builds_its_prompt_for_the_documents_own_audience(
     )
     shared = Document.objects.create(
         title="Staff handbook", file_type="txt", uploaded_by=employee,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],
     )
     grown = Tag.objects.create(tag_name=GROWN_PROJECT, dimension=PROJECT_DIMENSION, grown=True)
     ContentTag.objects.create(

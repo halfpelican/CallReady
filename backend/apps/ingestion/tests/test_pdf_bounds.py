@@ -18,7 +18,7 @@ import pytest
 
 import apps.ingestion.extraction as extraction
 from apps.core.constants import (
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_PDF_PAGES,
     PDF_MAXIMUM_OPERATORS,
     PDF_MAXIMUM_STORED_STREAM_BYTES,
@@ -327,7 +327,7 @@ def ingest_pdf(data, employee):
         content_hash=compute_content_hash(file),
         title="A PDF",
         department="People",
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
         uploaded_by=employee,
     )
 

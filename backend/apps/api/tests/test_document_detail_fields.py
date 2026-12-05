@@ -21,10 +21,10 @@ from apps.accounts.models import Permission, RolePermission
 from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DEPARTMENT_DIMENSION,
     DOCUMENT_EXTRACTION_FAILED,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     MANAGE_DOCUMENTS_PERMISSION,
     PROCESS_DIMENSION,
     PROJECT_DIMENSION,
@@ -38,7 +38,7 @@ pytestmark = pytest.mark.django_db
 
 DOCUMENTS_URL = "/api/documents"
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 # FR-15's three (D-63, D-73), and FR-10's three (D-105 and its dated note of 10 November 2026,
 # night): the classification object, every tag link with its provenance, and the tags a person may
 # apply. apps/api/tests/test_document_classification.py and test_fr10_person_applied_tags.py test

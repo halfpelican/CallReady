@@ -28,9 +28,9 @@ import pytest
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     AI_APPLIED,
+    APPLICANT_ROLE_NAME,
     DEPARTMENT_DIMENSION,
     DOCUMENT_TYPES,
-    EMPLOYEE_ROLE_NAME,
     PROCESS_DIMENSION,
     PROJECT_DIMENSION,
     REPOSITORY_TAG_DIMENSIONS,
@@ -72,7 +72,7 @@ def link(tag, source_type, source_id, **fields):
 
 @pytest.fixture
 def employee_document(employee):
-    return make_document(employee, "Staff handbook", [EMPLOYEE_ROLE_NAME], "People")
+    return make_document(employee, "Staff handbook", [APPLICANT_ROLE_NAME], "People")
 
 
 @pytest.fixture
@@ -344,7 +344,7 @@ def test_the_scheme_has_the_fixed_types_the_three_tag_dimensions_and_sorted_tupl
 
 
 def test_blank_departments_are_never_offered(corpus, employee, employee_document):
-    make_document(employee, "Undepartmented", [EMPLOYEE_ROLE_NAME], "")
+    make_document(employee, "Undepartmented", [APPLICANT_ROLE_NAME], "")
     assert "" not in tag_scheme(employee_document).departments
 
 
@@ -389,7 +389,7 @@ def test_a_grown_department_is_in_only_for_an_audience_that_reads_everything(
     both = make_document(employee, "Site notice", list(ROLE_NAMES))
     nobody = make_document(employee, "Orphaned", [])
     unknown = make_document(employee, "Audit file", ["Auditor"])
-    make_document(employee, "Roster", [EMPLOYEE_ROLE_NAME], "Atlas Office")
+    make_document(employee, "Roster", [APPLICANT_ROLE_NAME], "Atlas Office")
     make_document(administrator, "Board minutes", [ADMINISTRATOR_ROLE_NAME], "Board Office")
     everything = ("Atlas Office", "Board Office", "Ghost Office")
     for name in everything:
@@ -407,7 +407,7 @@ def test_a_document_that_carries_a_grown_department_itself_is_not_offered_it(emp
     through the confirm/edit control. It admits nothing, so the scheme cannot tell the reader whether
     the hidden row exists."""
     Department.objects.create(name="Projects", grown=True)
-    carrier = make_document(employee, "Rota", [EMPLOYEE_ROLE_NAME], "Projects")
+    carrier = make_document(employee, "Rota", [APPLICANT_ROLE_NAME], "Projects")
     both = make_document(employee, "Kickoff", list(ROLE_NAMES), "Projects")
     for document in (carrier, both):
         assert tag_scheme(document).departments == (), document.title
@@ -417,7 +417,7 @@ def test_reads_everything_is_true_of_a_role_whose_effective_roles_cover_every_ro
     """The helper finding F1 added to apps/retrieval/scoping.py, read from EFFECTIVE_ROLES and
     ROLE_NAMES; a role scoping does not know reads nothing."""
     assert reads_everything(ADMINISTRATOR_ROLE_NAME) is True
-    assert reads_everything(EMPLOYEE_ROLE_NAME) is False
+    assert reads_everything(APPLICANT_ROLE_NAME) is False
     assert reads_everything("Auditor") is False
 
 
@@ -429,7 +429,7 @@ def test_a_department_that_is_not_grown_is_in_every_scheme_whatever_its_document
     if documents == "only on restricted documents":
         make_document(administrator, "Board minutes", [ADMINISTRATOR_ROLE_NAME], "Operations")
     elif documents == "on readable documents":
-        make_document(employee, "Roster", [EMPLOYEE_ROLE_NAME], "Operations")
+        make_document(employee, "Roster", [APPLICANT_ROLE_NAME], "Operations")
     Department.objects.create(name="Operations")
     both = make_document(employee, "Site notice", list(ROLE_NAMES))
     unknown = make_document(employee, "Audit file", ["Auditor"])

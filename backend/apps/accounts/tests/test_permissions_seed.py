@@ -9,7 +9,7 @@ import pytest
 from django.apps import apps as registry
 
 from apps.accounts.models import Permission, Role, RolePermission
-from apps.core.constants import ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME, MANAGE_ROLES_PERMISSION
+from apps.core.constants import ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME, MANAGE_ROLES_PERMISSION
 from apps.core.tests.frozen_role_names import by_todays_names, frozen_role_rows
 
 pytestmark = pytest.mark.django_db
@@ -40,7 +40,7 @@ def test_seed_migration_uses_the_permission_constant():
     # The seed's role names are frozen: read as the roles are called today
     # (apps/core/tests/frozen_role_names.py), as every seed test below reads them.
     assert seed.MANAGE_ROLES == MANAGE_ROLES_PERMISSION
-    assert set(by_todays_names(seed.ROLE_PERMISSIONS)) == {EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME}
+    assert set(by_todays_names(seed.ROLE_PERMISSIONS)) == {APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME}
     assert by_todays_names(seed.ROLE_PERMISSIONS)[ADMINISTRATOR_ROLE_NAME] == (MANAGE_ROLES_PERMISSION,)
 
 

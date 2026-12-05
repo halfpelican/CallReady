@@ -24,8 +24,8 @@ from django.urls import reverse
 
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     MAX_UPLOAD_BYTES,
     ROLE_NAMES,
 )
@@ -377,7 +377,7 @@ def test_the_repository_list_is_scoped_to_the_callers_role(
 
     assert response.status_code == 200
     titles = {row["title"] for row in response.data}
-    if session_client.role_name == EMPLOYEE_ROLE_NAME:
+    if session_client.role_name == APPLICANT_ROLE_NAME:
         assert titles == {"Leave policy"}
         assert len(response.data) == 1  # the count discloses nothing either
     else:

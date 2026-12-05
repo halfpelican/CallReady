@@ -41,7 +41,7 @@ import apps.api.views as views
 from apps.accounts.models import LoginAttempt, Role
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     LOCKOUT_DURATION,
     LOCKOUT_THRESHOLD,
     LOGIN_ATTEMPT_RELEASE,
@@ -119,7 +119,7 @@ def test_a_release_and_a_role_change_on_the_same_account_both_complete(monkeypat
     employee.failed_attempts = LOCKOUT_THRESHOLD
     employee.locked_until = timezone.now() + LOCKOUT_DURATION
     employee.save(update_fields=["failed_attempts", "locked_until"])
-    employee_role_id = str(Role.objects.get(role_name=EMPLOYEE_ROLE_NAME).pk)
+    employee_role_id = str(Role.objects.get(role_name=APPLICANT_ROLE_NAME).pk)
 
     release_holds_its_locks = threading.Event()
     role_change_has_waited = threading.Event()
@@ -162,7 +162,7 @@ def test_a_release_and_a_role_change_on_the_same_account_both_complete(monkeypat
     assert waited is True
     assert (release.response.status_code, role_change.response.status_code) == (200, 200)
     stored = User.objects.select_related("role").get(pk=employee.pk)
-    assert (stored.failed_attempts, stored.locked_until, stored.role.role_name) == (0, None, EMPLOYEE_ROLE_NAME)
+    assert (stored.failed_attempts, stored.locked_until, stored.role.role_name) == (0, None, APPLICANT_ROLE_NAME)
     release_row = LoginAttempt.objects.get()
     assert (release_row.event, release_row.user_id, release_row.released_by_id) == (
         LOGIN_ATTEMPT_RELEASE, employee.pk, administrator.pk,

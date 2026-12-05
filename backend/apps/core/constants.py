@@ -776,10 +776,6 @@ DEFAULT_MEETING_STATUS = MEETING_STATUS_VALUES[0]
 # applications 0004), and applied migrations still name it "Employee", as they must.
 ROLE_NAMES = ("Applicant", "Administrator")
 APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME = ROLE_NAMES
-# TEMPORARY ALIAS (C-18). The tests still name the base role through this constant; ticket
-# S3-0c moves them to APPLICANT_ROLE_NAME and removes this line. Production code uses
-# APPLICANT_ROLE_NAME.
-EMPLOYEE_ROLE_NAME = APPLICANT_ROLE_NAME
 
 # The role names whose content each role may read (FR-11, docs/decisions.md D-66).
 # Administrator generalises Applicant in scope as well as in permissions — the proposal's

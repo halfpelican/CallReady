@@ -68,7 +68,7 @@ from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.api.answers import RECORD_ONLY_FIELDS
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_QUESTION_LENGTH,
     MINIMUM_QUESTION_LENGTH,
     NO_ANSWER_MESSAGE,
@@ -92,7 +92,7 @@ MEETINGS_URL = "/api/meetings"
 CONVERSATIONS_URL = "/api/conversations"
 
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 
 # The question the whole file asks. Its only *good* answer lives in an Administrator-only
 # document; the in-scope material is topically adjacent, which is the realistic shape — a
@@ -669,7 +669,7 @@ def test_both_roles_reach_the_answer_path_and_each_sees_only_its_own_scope(
     assert response.status_code == 200
     body = response.json()
     assert body["answered"] is True
-    if session_client.role_name == EMPLOYEE_ROLE_NAME:
+    if session_client.role_name == APPLICANT_ROLE_NAME:
         assert body["result_count"] == 2
         assert_nothing_restricted_reached(response, service, overlapping_corpus)
     else:
@@ -766,7 +766,7 @@ def test_both_roles_search_and_a_role_change_lands_on_the_next_search(
     must return different results once the user's role row changes — no re-login, and the
     in-memory user object is never touched.
     """
-    started_as_employee = session_client.role_name == EMPLOYEE_ROLE_NAME
+    started_as_employee = session_client.role_name == APPLICANT_ROLE_NAME
     other_role = administrator_role if started_as_employee else employee_role
 
     before = session_client.client.get(SEARCH_URL, {"q": TERM})
@@ -989,7 +989,7 @@ def test_both_roles_list_meetings_and_each_list_is_its_own_scope(
     """The dual-role gate on the listing, with the contents stated for each role."""
     titles = {row["title"] for row in session_client.client.get(MEETINGS_URL).json()}
 
-    if session_client.role_name == EMPLOYEE_ROLE_NAME:
+    if session_client.role_name == APPLICANT_ROLE_NAME:
         assert titles == {SHARED_MEETING_TITLE}
     else:
         assert titles == {
@@ -1472,7 +1472,7 @@ def test_both_roles_see_the_cascade_take_effect_on_the_route_they_share(
 
     assert response.status_code == 200
     body = response.json()
-    if session_client.role_name == EMPLOYEE_ROLE_NAME:
+    if session_client.role_name == APPLICANT_ROLE_NAME:
         assert body["answered"] is False
         assert_nothing_restricted_reached(response, service, corpus)
     else:

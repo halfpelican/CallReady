@@ -51,9 +51,9 @@ from apps.api.knowledge_map import Edge, contributor_node, source_node, tag_node
 from apps.api.serializers import FOCUS_INCOMPLETE_MESSAGE
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_EXTRACTION_FAILED,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     KNOWLEDGE_MAP_NODE_TYPES,
     KNOWLEDGE_MAP_RELATIONSHIPS,
     KNOWLEDGE_MAP_TRUNCATION_REASONS,
@@ -73,7 +73,7 @@ pytestmark = pytest.mark.django_db
 User = get_user_model()
 
 MAP_URL = "/api/knowledge-map"
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 ADMINISTRATOR_ONLY = [ADMINISTRATOR_ROLE_NAME]
 DOCUMENT, MEETING, TAG, CONTRIBUTOR = KNOWLEDGE_MAP_NODE_TYPES
 TAGGED, UPLOADED, ATTENDED = KNOWLEDGE_MAP_RELATIONSHIPS
@@ -977,7 +977,7 @@ def test_a_contributor_is_a_name_and_an_identifier_and_nothing_else(
     for selection in (None, uploader, attendee, document, meeting):
         response = the_map(session_client.client, selection)
         raw = response.content.decode()
-        for trace in (uploader.email, attendee.email, "@", EMPLOYEE_ROLE_NAME,
+        for trace in (uploader.email, attendee.email, "@", APPLICANT_ROLE_NAME,
                       ADMINISTRATOR_ROLE_NAME, "TRANSCRIPT-BODY", session_client.user.email):
             assert trace not in raw, (selection, trace)
     by_id = {node["id"]: node for node in graph(session_client.client)["nodes"]}
@@ -1559,7 +1559,7 @@ def test_a_role_without_view_knowledge_map_is_forbidden(session_client, employee
         assert VISIBLE_DOCUMENT.encode() not in response.content
 
     # Held against the role, not the user (D-14): the other role is untouched.
-    other = administrator if session_client.role_name == EMPLOYEE_ROLE_NAME else employee
+    other = administrator if session_client.role_name == APPLICANT_ROLE_NAME else employee
     assert the_map(logged_in(other)).status_code == 200
 
 

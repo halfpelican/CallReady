@@ -33,8 +33,8 @@ from apps.api import evidence_map
 from apps.api.serializers import EVIDENCE_FOCUS_MALFORMED_MESSAGE, FOCUS_INCOMPLETE_MESSAGE
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     EVIDENCE_MAP_NODE_TYPES,
     EVIDENCE_MAP_RELATIONSHIPS,
     KNOWLEDGE_MAP_THROTTLE_RATE,
@@ -55,7 +55,7 @@ pytestmark = pytest.mark.django_db
 User = get_user_model()
 
 EVIDENCE_URL = "/api/knowledge-map/evidence"
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 CLAIM, PASSAGE = EVIDENCE_MAP_NODE_TYPES
 (CITES,) = EVIDENCE_MAP_RELATIONSHIPS
 NODE_COUNT, DEPTH = KNOWLEDGE_MAP_TRUNCATION_REASONS
@@ -287,7 +287,7 @@ def test_a_role_without_view_knowledge_map_is_forbidden(session_client, handbook
         }
         assert LEAVE.encode() not in response.content
 
-    other = administrator if session_client.role_name == EMPLOYEE_ROLE_NAME else employee
+    other = administrator if session_client.role_name == APPLICANT_ROLE_NAME else employee
     assert LEAVE in the_map(logged_in(other)).content.decode()
 
 
@@ -909,7 +909,7 @@ def test_each_view_is_limited_for_each_user_in_one_budget_for_the_two(
     assert int(refused["Retry-After"]) > 0
     other_view = FIRST_VIEW_URL if url == EVIDENCE_URL else EVIDENCE_URL
     assert client.get(other_view).status_code == 429
-    other = administrator if session_client.role_name == EMPLOYEE_ROLE_NAME else employee
+    other = administrator if session_client.role_name == APPLICANT_ROLE_NAME else employee
     assert logged_in(other).get(url).status_code == 200
 
 

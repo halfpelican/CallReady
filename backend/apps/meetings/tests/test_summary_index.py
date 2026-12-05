@@ -35,7 +35,7 @@ from apps.ai.prefixes import document_text
 from apps.ai.testing import STUB_EMBEDDING_MODEL, StubAIService
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_EMBED_ATTEMPTS,
     MEETING_INDEXED,
     SOURCE_TYPES,
@@ -72,9 +72,9 @@ from apps.retrieval.scoping import candidate_chunks, scoped_chunks
 pytestmark = pytest.mark.django_db
 
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 ADMINISTRATOR_ONLY = [ADMINISTRATOR_ROLE_NAME]
-EMPLOYEE_ONLY = [EMPLOYEE_ROLE_NAME]
+EMPLOYEE_ONLY = [APPLICANT_ROLE_NAME]
 
 TITLE = "Zeppelin procurement"
 # A word that is in the summary and nowhere in the transcript, the title or an action item.
@@ -254,8 +254,8 @@ def test_a_summary_of_an_administrator_only_meeting_is_administrator_only_and_no
     assert_every_chunk_carries_the_meetings_scope(restricted)
 
     for employee_scope in (
-        scoped_chunks(role_name=EMPLOYEE_ROLE_NAME),
-        candidate_chunks(role_name=EMPLOYEE_ROLE_NAME, embedding_model=STUB_EMBEDDING_MODEL),
+        scoped_chunks(role_name=APPLICANT_ROLE_NAME),
+        candidate_chunks(role_name=APPLICANT_ROLE_NAME, embedding_model=STUB_EMBEDDING_MODEL),
     ):
         assert not employee_scope.filter(source_id=restricted.id).exists()
         assert not employee_scope.filter(pk=chunk.pk).exists()
@@ -272,10 +272,10 @@ def test_a_summary_of_an_administrator_only_meeting_is_administrator_only_and_no
 @pytest.mark.parametrize(
     "visible_to_roles,readers",
     [
-        (BOTH_ROLES, {EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME}),
+        (BOTH_ROLES, {APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME}),
         (ADMINISTRATOR_ONLY, {ADMINISTRATOR_ROLE_NAME}),
         # D-66: an Administrator reads everything marked for Employees.
-        (EMPLOYEE_ONLY, {EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME}),
+        (EMPLOYEE_ONLY, {APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME}),
         # Visible to nobody: the summary is too.
         ([], set()),
     ],
@@ -290,7 +290,7 @@ def test_a_summarys_chunks_are_readable_by_exactly_the_roles_that_read_the_meeti
 
     assert MeetingSummary.objects.get(meeting=meeting).status == SUMMARY_READY
     assert assert_every_chunk_carries_the_meetings_scope(meeting) == visible_to_roles
-    for role_name in (EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME):
+    for role_name in (APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME):
         selected = scoped_chunks(role_name=role_name).filter(source_id=meeting.id)
         assert selected.filter(ai_generated=True).exists() == (role_name in readers), role_name
         # And never a different answer for the summary than for the transcript it restates.
@@ -327,7 +327,7 @@ def test_a_meeting_narrowed_while_the_model_was_working_yields_chunks_with_the_n
     [chunk] = summary_chunks(meeting)
     assert chunk.visible_to_roles == ADMINISTRATOR_ONLY
     assert assert_every_chunk_carries_the_meetings_scope(meeting) == ADMINISTRATOR_ONLY
-    assert not scoped_chunks(role_name=EMPLOYEE_ROLE_NAME).filter(source_id=meeting.id).exists()
+    assert not scoped_chunks(role_name=APPLICANT_ROLE_NAME).filter(source_id=meeting.id).exists()
 
 
 def test_a_meeting_widened_while_the_model_was_working_yields_chunks_with_the_new_scope(
@@ -344,7 +344,7 @@ def test_a_meeting_widened_while_the_model_was_working_yields_chunks_with_the_ne
     callbacks[0]()
 
     assert assert_every_chunk_carries_the_meetings_scope(meeting) == BOTH_ROLES
-    assert scoped_chunks(role_name=EMPLOYEE_ROLE_NAME).filter(source_id=meeting.id, ai_generated=True).exists()
+    assert scoped_chunks(role_name=APPLICANT_ROLE_NAME).filter(source_id=meeting.id, ai_generated=True).exists()
 
 
 # --- The cascade (D-47): the summary's chunks follow the meeting, as the transcript's do -------------
@@ -383,12 +383,12 @@ def test_narrowing_the_meeting_re_stamps_its_summary_chunks_with_its_transcripts
     transaction." Every one includes the summary's. Before: an Employee query selects the summary.
     After: it selects nothing of the meeting, by ``save()`` and by ``update()`` alike."""
     meeting = summarised_meeting
-    assert scoped_chunks(role_name=EMPLOYEE_ROLE_NAME).filter(source_id=meeting.id, ai_generated=True).exists()
+    assert scoped_chunks(role_name=APPLICANT_ROLE_NAME).filter(source_id=meeting.id, ai_generated=True).exists()
 
     write_path(meeting, ADMINISTRATOR_ONLY)
 
     assert assert_every_chunk_carries_the_meetings_scope(meeting) == ADMINISTRATOR_ONLY  # the write happened
-    assert not scoped_chunks(role_name=EMPLOYEE_ROLE_NAME).filter(source_id=meeting.id).exists()
+    assert not scoped_chunks(role_name=APPLICANT_ROLE_NAME).filter(source_id=meeting.id).exists()
     assert scoped_chunks(role_name=ADMINISTRATOR_ROLE_NAME).filter(source_id=meeting.id, ai_generated=True).exists()
 
 
@@ -398,12 +398,12 @@ def test_widening_the_meeting_re_stamps_its_summary_chunks_too(
 ):
     stub_ai_service.summary = DRAFT
     meeting = summarised(django_capture_on_commit_callbacks, visible_to_roles=ADMINISTRATOR_ONLY)
-    assert not scoped_chunks(role_name=EMPLOYEE_ROLE_NAME).filter(source_id=meeting.id).exists()
+    assert not scoped_chunks(role_name=APPLICANT_ROLE_NAME).filter(source_id=meeting.id).exists()
 
     write_path(meeting, BOTH_ROLES)
 
     assert assert_every_chunk_carries_the_meetings_scope(meeting) == BOTH_ROLES
-    assert scoped_chunks(role_name=EMPLOYEE_ROLE_NAME).filter(source_id=meeting.id, ai_generated=True).exists()
+    assert scoped_chunks(role_name=APPLICANT_ROLE_NAME).filter(source_id=meeting.id, ai_generated=True).exists()
 
 
 def test_the_cascade_moves_the_stamp_on_a_summary_chunk_and_nothing_else(summarised_meeting):

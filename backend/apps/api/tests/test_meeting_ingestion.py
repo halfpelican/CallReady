@@ -27,7 +27,7 @@ from django.utils import timezone
 
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MEETING_INDEXED,
     ROLE_NAMES,
     SOURCE_TYPES,
@@ -391,7 +391,7 @@ def test_the_listing_is_scoped_to_the_callers_role(session_client, administrator
 
     assert response.status_code == 200
     titles = {row["title"] for row in response.data}
-    if session_client.role_name == EMPLOYEE_ROLE_NAME:
+    if session_client.role_name == APPLICANT_ROLE_NAME:
         assert titles == set()
     else:
         assert titles == {"Board minutes"}

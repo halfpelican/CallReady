@@ -29,7 +29,7 @@ from apps.ai.anthropic import AnthropicService
 from apps.ai.testing import anthropic_status_error, scripted_openai_client
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_EMBED_ATTEMPTS,
     MAXIMUM_GENERATION_ATTEMPTS,
     NO_ANSWER_MESSAGE,
@@ -44,7 +44,7 @@ ASK_URL = "/api/ask"
 QUESTION = "How much annual leave do I get?"
 VOYAGE_URL = "https://voyage.test/v1"
 VOYAGE_MODEL = "voyage-4"
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 # The question's vector and the passage's are the same unit vector, so the passage scores
 # 1.0, clears the threshold, and generation is reached.
 VECTOR = [1.0] + [0.0] * (settings.EMBEDDING_DIMENSION - 1)

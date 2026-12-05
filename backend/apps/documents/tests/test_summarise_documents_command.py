@@ -20,9 +20,9 @@ from apps.ai.base import ProviderUnavailable
 from apps.ai.testing import STUB_CHAT_MODEL, STUB_KEY_POINTS, stub_document_summary
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_EXTRACTION_FAILED,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     PROJECT_DIMENSION,
     SOURCE_TYPES,
 )
@@ -44,7 +44,7 @@ COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 def make_document(user, title, *, text=TEXT, roles=None, status=DOCUMENT_INDEXED, department=""):
     document = Document.objects.create(
         title=title, file_type="txt", uploaded_by=user, status=status, department=department,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME] if roles is None else roles,
+        visible_to_roles=[APPLICANT_ROLE_NAME] if roles is None else roles,
     )
     if text is not None:
         ExtractedContent.objects.create(document=document, extracted_text=text)

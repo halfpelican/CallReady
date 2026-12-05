@@ -34,6 +34,7 @@ from apps.api.views import (
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     AI_APPLIED,
+    APPLICANT_ROLE_NAME,
     ASSIGNMENT_APPLIED,
     ASSIGNMENT_CONFIRMED,
     ASSIGNMENT_DISCARDED,
@@ -41,7 +42,6 @@ from apps.core.constants import (
     CONTRIBUTE_CONTENT_PERMISSION,
     DOCUMENT_INDEXED,
     DOCUMENT_TYPES,
-    EMPLOYEE_ROLE_NAME,
     INGESTION_THROTTLE_RATE,
     MAXIMUM_EMBED_ATTEMPTS,
     MAXIMUM_PROPOSED_TAG_LENGTH,
@@ -75,7 +75,7 @@ pytestmark = pytest.mark.django_db
 
 DOCUMENTS_URL = "/api/documents"
 DOCUMENT_SOURCE_TYPE = SOURCE_TYPES[0]
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 NOT_FOUND_BODY = {"detail": "No Document matches the given query."}
 FORBIDDEN_BODY = {
     "detail": f"Your role does not hold the '{CONTRIBUTE_CONTENT_PERMISSION}' permission."

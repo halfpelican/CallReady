@@ -30,7 +30,7 @@ import pytest
 from apps.ai.testing import UNROUTABLE_PROVIDER_URL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_QUESTION_LENGTH,
     MINIMUM_QUESTION_LENGTH,
 )
@@ -41,7 +41,7 @@ SCRIPTS = REPOSITORY_ROOT / "scripts"
 # and its manifest left the working tree with CallReady's C-16: the tests that read the set read
 # this one instead, and the corpus gate's tests use invented titles (manifest_titles below).
 PLACEHOLDER = SCRIPTS / "citation_questions.json"
-ROLES = (ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME)
+ROLES = (ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME)
 GOOD_HASH = "a" * 64
 
 
@@ -300,11 +300,11 @@ def test_the_placeholder_set_still_expands_as_it_always_measured(scripts):
         ({"id": "s01", "kind": "scoped", "role": "both", "expected_by_role": None},
          "needs expected_by_role"),
         ({"id": "s01", "kind": "scoped", "role": "both",
-          "expected_by_role": {ADMINISTRATOR_ROLE_NAME: "yes", EMPLOYEE_ROLE_NAME: "no-answer"}},
+          "expected_by_role": {ADMINISTRATOR_ROLE_NAME: "yes", APPLICANT_ROLE_NAME: "no-answer"}},
          "values must be one of"),
-        ({"id": "q02", "kind": "ordinary", "role": EMPLOYEE_ROLE_NAME, "expected_answer": None},
+        ({"id": "q02", "kind": "ordinary", "role": APPLICANT_ROLE_NAME, "expected_answer": None},
          "needs an expected_answer"),
-        ({"id": "n01", "kind": "no-answer", "role": EMPLOYEE_ROLE_NAME, "source": "D01"}, "source null"),
+        ({"id": "n01", "kind": "no-answer", "role": APPLICANT_ROLE_NAME, "source": "D01"}, "source null"),
         ({"id": "q03", "kind": "ordinary", "role": "Manager"}, "role must be one of"),
         ({"id": "q04", "question": "Too short"}, "question length"),
     ],
@@ -1102,14 +1102,14 @@ def test_currency_and_percent_forms_match_at_a_sentence_end(scripts):
 
 def test_accepted_must_be_a_list_of_alternatives_beside_an_expected_answer(scripts):
     question_set = scripts("question_set")
-    base = {"id": "x1", "kind": "ordinary", "role": EMPLOYEE_ROLE_NAME, "source": "D01",
+    base = {"id": "x1", "kind": "ordinary", "role": APPLICANT_ROLE_NAME, "source": "D01",
             "question": "How much annual leave do I earn?", "expected_answer": "1.67 days"}
     bounds = {"minimum_length": 10, "maximum_length": 500,
-              "roles": (EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME)}
+              "roles": (APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME)}
     assert not question_set.problems([{**base, "accepted": ["1.67"]}], **bounds)
     assert question_set.problems([{**base, "accepted": "1.67"}], **bounds)
     assert question_set.problems([{**base, "accepted": [""]}], **bounds)
-    no_answer = {"id": "n1", "kind": "no-answer", "role": EMPLOYEE_ROLE_NAME, "source": None,
+    no_answer = {"id": "n1", "kind": "no-answer", "role": APPLICANT_ROLE_NAME, "source": None,
                  "question": "What is the dress code for staff?", "expected_answer": None,
                  "accepted": ["anything"]}
     assert question_set.problems([no_answer], **bounds)
@@ -1121,20 +1121,20 @@ def test_a_scoped_runs_alternatives_go_only_to_the_role_that_expects_the_answer(
     expects none and carries neither. Since CallReady's C-16 this is the one test of the expansion;
     the frozen thirty-question set showed it on four questions until then."""
     question_set = scripts("question_set")
-    roles = (EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME)
+    roles = (APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME)
     scoped = {"id": "s9", "kind": "scoped", "role": "both", "source": "D15",
               "question": "How much of each budget is held back?", "expected_answer": "ten percent",
               "accepted": ["10%"],
-              "expected_by_role": {ADMINISTRATOR_ROLE_NAME: "answer", EMPLOYEE_ROLE_NAME: "no-answer"}}
+              "expected_by_role": {ADMINISTRATOR_ROLE_NAME: "answer", APPLICANT_ROLE_NAME: "no-answer"}}
     assert question_set.problems([scoped], minimum_length=10, maximum_length=500, roles=roles) == []
 
     runs = {run["role"]: run for run in question_set.expand_runs([scoped], roles)}
-    administrator, employee = runs[ADMINISTRATOR_ROLE_NAME], runs[EMPLOYEE_ROLE_NAME]
+    administrator, employee = runs[ADMINISTRATOR_ROLE_NAME], runs[APPLICANT_ROLE_NAME]
     assert (administrator["run_id"], administrator["expects_answer"], administrator["expected_answer"]) == (
         f"s9@{ADMINISTRATOR_ROLE_NAME}", True, "ten percent")
     assert administrator["accepted"] == ["10%"]
     assert (employee["run_id"], employee["expects_answer"], employee["expected_answer"]) == (
-        f"s9@{EMPLOYEE_ROLE_NAME}", False, None)
+        f"s9@{APPLICANT_ROLE_NAME}", False, None)
     assert employee["accepted"] == []
 
 
@@ -1150,7 +1150,7 @@ def test_a_miss_says_where_the_source_stood_and_where_the_run_ended(scripts):
     QuestionResult = harness.QuestionResult
 
     def result(**overrides):
-        fields = {"question_id": "q01", "kind": "ordinary", "role": EMPLOYEE_ROLE_NAME,
+        fields = {"question_id": "q01", "kind": "ordinary", "role": APPLICANT_ROLE_NAME,
                   "question": "How much leave?", "expects_answer": True, "base_id": "q01",
                   "source": "D01", "expected_answer": "1.67 days"}
         fields.update(overrides)
@@ -1175,7 +1175,7 @@ def test_a_miss_row_is_judged_against_the_threshold_its_own_run_applied(scripts)
     full run: after every question had been asked, and before the record was written.
     """
     harness = scripts("citation_harness")
-    voyage = harness.QuestionResult(question_id="q01", kind="ordinary", role=EMPLOYEE_ROLE_NAME,
+    voyage = harness.QuestionResult(question_id="q01", kind="ordinary", role=APPLICANT_ROLE_NAME,
                                     question="How much leave?", source="D01",
                                     expected_answer="1.67 days", source_rank=1,
                                     source_score=0.28, threshold=0.2687)
@@ -1225,11 +1225,11 @@ def test_a_run_records_the_threshold_its_embedding_model_gets(scripts, monkeypat
         id=uuid4(), source_type="document", source_id=uuid4(), chunk_index=0,
         chunk_text="Ridgeline.", embedding=[cosine, (1 - cosine * cosine) ** 0.5] + [0.0] * (dimension - 2),
         embedding_model=STUB_EMBEDDING_MODEL, embedding_dimension=dimension,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
     )
     service = FixedVectorService(dimension)
     monkeypatch.setattr(apps.ai, "get_ai_service", lambda: service)
-    question = {"id": "q01", "kind": "ordinary", "role": EMPLOYEE_ROLE_NAME,
+    question = {"id": "q01", "kind": "ordinary", "role": APPLICANT_ROLE_NAME,
                 "question": "Who caters the offsite?"}
 
     unlisted = harness.run_question(question, [chunk], service)

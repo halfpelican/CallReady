@@ -74,8 +74,8 @@ from apps.api.answers import RECORD_ONLY_FIELDS
 from apps.api.serializers import PROVENANCE_REMOVED_FIELD
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_INDEXED,
-    EMPLOYEE_ROLE_NAME,
     NO_ANSWER_MESSAGE,
     NO_ANSWER_REASONS,
     PROVENANCE_REMOVED_MESSAGE,
@@ -89,7 +89,7 @@ pytestmark = pytest.mark.django_db
 
 CONVERSATIONS_URL = "/api/conversations"
 DOCUMENT_SOURCE_TYPE = SOURCE_TYPES[0]
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 ADMINISTRATOR_ONLY = [ADMINISTRATOR_ROLE_NAME]
 
 # The keys every turn carries: five since item 11, and ``sources`` since D-78, on every turn so
@@ -325,7 +325,7 @@ def test_a_re_scoped_turn_renders_exactly_as_a_never_answered_one(
     order_after(never_answered, re_scoped)
     get_user_model().objects.filter(pk=administrator.pk).update(role=employee_role)
     # The premise: the uncited consulted passage is still in the demoted reader's scope.
-    assert scoped_chunks(role_name=EMPLOYEE_ROLE_NAME).filter(id=readable_chunk.id).exists()
+    assert scoped_chunks(role_name=APPLICANT_ROLE_NAME).filter(id=readable_chunk.id).exists()
 
     response = administrator_client.get(detail_url(conversation.pk))
 

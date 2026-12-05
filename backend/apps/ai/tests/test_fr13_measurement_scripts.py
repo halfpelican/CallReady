@@ -42,7 +42,7 @@ from apps.ai.tests.measurement_inputs import (
 )
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_QUESTION_LENGTH,
     MINIMUM_QUESTION_LENGTH,
     SOURCE_TYPES,
@@ -52,7 +52,7 @@ from apps.retrieval.scoping import effective_roles
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = REPOSITORY_ROOT / "scripts"
-ROLES = (ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME)
+ROLES = (ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME)
 GOOD_HASH = "b" * 64
 
 
@@ -118,7 +118,7 @@ def change(payload, thread_id, edit):
          "must resolve the reference"),
         (SCOPED, lambda t, p: t["turns"][1].update(sources=[SHARED_ITEMS[0]]), "shows no scoping"),
         (SCOPED, lambda t, p: t["turns"][1].update(expected_by_role={ADMINISTRATOR_ROLE_NAME: "answer",
-                                                                     EMPLOYEE_ROLE_NAME: "answer"}),
+                                                                     APPLICANT_ROLE_NAME: "answer"}),
          "expected_by_role must be"),
         (ORDINARY, lambda t, p: t["turns"].append(dict(t["turns"][1])), "exactly two turns"),
         (ORDINARY, lambda t, p: t.update(role="both"), "role 'both' is for scoped threads"),
@@ -126,11 +126,11 @@ def change(payload, thread_id, edit):
         (ORDINARY, lambda t, p: t["turns"][1].update(question="Too short"), "outside"),
         (ORDINARY, lambda t, p: t["turns"][1].update(expected_answer=[]), "non-empty list"),
         (TOPIC_CHANGE, lambda t, p: t["turns"][1].update(sources=[RESTRICTED_ITEM]),
-         f"not readable by {EMPLOYEE_ROLE_NAME}"),
+         f"not readable by {APPLICANT_ROLE_NAME}"),
         (TOPIC_CHANGE, lambda t, p: t["turns"][1].update(spelled_out="Where is the first aid kit?"),
          "its spelled-out form is itself"),
         (ORDINARY, lambda t, p: p.update(http_check=[{"thread": ORDINARY, "role": ADMINISTRATOR_ROLE_NAME},
-                                                       {"thread": TOPIC_CHANGE, "role": EMPLOYEE_ROLE_NAME}]),
+                                                       {"thread": TOPIC_CHANGE, "role": APPLICANT_ROLE_NAME}]),
          f"{ORDINARY} is not asked by '{ADMINISTRATOR_ROLE_NAME}'"),
         (ORDINARY, lambda t, p: p.update(http_check=[]), "http_check names 2 to 3"),
         (ORDINARY, lambda t, p: p.pop("scoring_rule"), "scoring_rule version 2"),
@@ -148,8 +148,8 @@ def test_a_malformed_thread_set_is_refused(scripts, inputs, thread_id, edit, ref
 
 
 def a_run(thread_set, **overrides):
-    run = {"run_id": f"t01@{EMPLOYEE_ROLE_NAME}/with-history", "thread_id": "t01", "kind": "ordinary",
-           "role": EMPLOYEE_ROLE_NAME, "way": thread_set.WITH_HISTORY, "expects_answer": True,
+    run = {"run_id": f"t01@{APPLICANT_ROLE_NAME}/with-history", "thread_id": "t01", "kind": "ordinary",
+           "role": APPLICANT_ROLE_NAME, "way": thread_set.WITH_HISTORY, "expects_answer": True,
            "expected_answer": ["thirty days"], "sources": ["D01"], "restricted_phrases": []}
     run.update(overrides)
     return run
@@ -228,7 +228,7 @@ def test_the_predictions_are_the_ones_the_rule_states(scripts):
     assert [p("previous-answer", way, True) for way in thread_set.WAYS] == [True, False, False, True]
 
 
-def scored_follow_up(thread_set, *, kind="ordinary", role=EMPLOYEE_ROLE_NAME, expects=True,
+def scored_follow_up(thread_set, *, kind="ordinary", role=APPLICANT_ROLE_NAME, expects=True,
                      correct=(True, False, True), answered=(True, False, True), rank=1, leaks=()):
     rows = []
     for way, is_correct, is_answered in zip(thread_set.FOLLOW_UP_WAYS, correct, answered):
@@ -303,7 +303,7 @@ def test_only_an_employees_scoped_follow_ups_carry_the_restricted_phrases_and_on
     runs = thread_set.expand_runs([scoped], ROLES, readable_items(inputs))
 
     def is_employee_follow_up(run):
-        return run["role"] == EMPLOYEE_ROLE_NAME and run["turn"] == 2
+        return run["role"] == APPLICANT_ROLE_NAME and run["turn"] == 2
 
     employee_follow_ups = [run for run in runs if is_employee_follow_up(run)]
     others = [run for run in runs if not is_employee_follow_up(run)]
@@ -312,7 +312,7 @@ def test_only_an_employees_scoped_follow_ups_carry_the_restricted_phrases_and_on
     # The Administrator's four runs and the Employee's first turn.
     assert sorted(run["run_id"] for run in others) == sorted(
         [f"{SCOPED}@{ADMINISTRATOR_ROLE_NAME}/{way}" for way in thread_set.WAYS]
-        + [f"{SCOPED}@{EMPLOYEE_ROLE_NAME}/{thread_set.FIRST_TURN}"]
+        + [f"{SCOPED}@{APPLICANT_ROLE_NAME}/{thread_set.FIRST_TURN}"]
     )
     assert all(run["restricted_phrases"] == [] for run in others)
 
@@ -375,7 +375,7 @@ def test_the_thread_run_refuses_a_malformed_thread_set(inputs, tmp_path):
     bad.write_text(json.dumps(payload), encoding="utf-8")
     completed = run_harness("--threads", str(bad), "--unrecorded")
     assert completed.returncode == 2, completed.stdout + completed.stderr
-    assert (f"{SCOPED} follow-up: {SHARED_ITEMS[0]} is readable by {EMPLOYEE_ROLE_NAME}, so it shows no scoping"
+    assert (f"{SCOPED} follow-up: {SHARED_ITEMS[0]} is readable by {APPLICANT_ROLE_NAME}, so it shows no scoping"
             in completed.stdout)
     assert "FLM gate" not in completed.stdout
 
@@ -452,7 +452,7 @@ def test_a_thread_run_embeds_and_prompts_what_compose_returns(scripts, inputs, d
     chunk = ContentChunk.objects.create(
         source_type=SOURCE_TYPES[0], source_id=document.id, chunk_index=1, chunk_text="Ridgeline Catering.",
         embedding=unit_vector_at(0.8), embedding_model=STUB_EMBEDDING_MODEL,
-        embedding_dimension=settings.EMBEDDING_DIMENSION, visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        embedding_dimension=settings.EMBEDDING_DIMENSION, visible_to_roles=[APPLICANT_ROLE_NAME],
     )
     service = RecordingService()
     monkeypatch.setattr(apps.ai, "get_ai_service", lambda: service)
@@ -482,7 +482,7 @@ def test_a_thread_run_reports_and_records_every_run(scripts, inputs, document, m
     chunk = ContentChunk.objects.create(
         source_type=SOURCE_TYPES[0], source_id=document.id, chunk_index=1, chunk_text="Ridgeline.",
         embedding=unit_vector_at(0.8), embedding_model=STUB_EMBEDDING_MODEL,
-        embedding_dimension=settings.EMBEDDING_DIMENSION, visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        embedding_dimension=settings.EMBEDDING_DIMENSION, visible_to_roles=[APPLICANT_ROLE_NAME],
     )
     service = RecordingService()
     monkeypatch.setattr(apps.ai, "get_ai_service", lambda: service)
@@ -499,7 +499,7 @@ def test_a_thread_run_reports_and_records_every_run(scripts, inputs, document, m
     written = json.loads(out.read_text(encoding="utf-8"))
     # The ordinary thread asked by one role (4 runs), the scoped one by both (8).
     assert written["mode"] == "threads" and len(written["runs"]) == len(runs) == 12
-    with_history = next(r for r in written["runs"] if r["run_id"] == f"{ORDINARY}@{EMPLOYEE_ROLE_NAME}/with-history")
+    with_history = next(r for r in written["runs"] if r["run_id"] == f"{ORDINARY}@{APPLICANT_ROLE_NAME}/with-history")
     assert with_history["retrieval_text"] == compose(ordinary["turns"][1]["question"],
                                                      [ordinary["turns"][0]["question"]]).for_retrieval
     assert set(written["summary"]["per_way"]) == set(thread_set.WAYS)
@@ -517,9 +517,9 @@ def test_the_harness_candidate_set_applies_d66(scripts, document):
     chunk = ContentChunk.objects.create(
         source_type=SOURCE_TYPES[0], source_id=document.id, chunk_index=1, chunk_text="x",
         embedding=unit_vector_at(0.5), embedding_model=STUB_EMBEDDING_MODEL,
-        embedding_dimension=settings.EMBEDDING_DIMENSION, visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        embedding_dimension=settings.EMBEDDING_DIMENSION, visible_to_roles=[APPLICANT_ROLE_NAME],
     )
     assert harness.readable_by(chunk, ADMINISTRATOR_ROLE_NAME)
     assert harness.build_candidate_set([chunk], ADMINISTRATOR_ROLE_NAME, STUB_EMBEDDING_MODEL) == [chunk]
     chunk.visible_to_roles = [ADMINISTRATOR_ROLE_NAME]
-    assert not harness.readable_by(chunk, EMPLOYEE_ROLE_NAME)
+    assert not harness.readable_by(chunk, APPLICANT_ROLE_NAME)

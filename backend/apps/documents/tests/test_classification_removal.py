@@ -28,7 +28,7 @@ import pytest
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     AI_APPLIED,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     PROCESS_DIMENSION,
     PROJECT_DIMENSION,
     SOURCE_TYPES,
@@ -180,7 +180,7 @@ def test_tag_scheme_counts_a_removed_link_on_a_restricted_document(employee, adm
     restricted document, not a reason to offer its value to everybody (invariant 1)."""
     staff = Document.objects.create(
         title="Staff handbook", file_type="pdf", uploaded_by=employee,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME],
     )
     board = Document.objects.create(
         title="Board pack", file_type="pdf", uploaded_by=administrator,

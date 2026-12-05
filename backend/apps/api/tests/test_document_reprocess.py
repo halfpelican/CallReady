@@ -34,11 +34,11 @@ from apps.api.ingestion_slot import ingestion_slot_key, release_ingestion_slot, 
 from apps.api.views import ALREADY_INDEXED_MESSAGE, NO_STORED_ORIGINAL_MESSAGE
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     DOCUMENT_EXTRACTION_FAILED,
     DOCUMENT_INDEXED,
     DOCUMENT_INDEXING_FAILED,
     DOCUMENT_INSUFFICIENT_CONTENT,
-    EMPLOYEE_ROLE_NAME,
     MAXIMUM_EMBED_ATTEMPTS,
     SOURCE_TYPES,
 )
@@ -263,7 +263,7 @@ def failed_document_with_an_original(uploader, *, name="harbour_lease.txt"):
         title="Harbour lease schedule",
         file_type="txt",
         uploaded_by=uploader,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],
         status=DOCUMENT_INDEXING_FAILED,
     )
     document.file_path.save(name, ContentFile(STORED_TEXT), save=True)
@@ -279,7 +279,7 @@ def earlier_attempts_chunk(document):
         embedding=[0.0] * settings.EMBEDDING_DIMENSION,
         embedding_model="stub-embed",
         embedding_dimension=settings.EMBEDDING_DIMENSION,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],
+        visible_to_roles=[APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],
     )
 
 
@@ -350,7 +350,7 @@ def test_reprocessing_a_document_with_no_stored_original_is_a_422_and_is_logged(
     """A blank ``file_path``: no shipped path makes one, and a script can. From both roles."""
     document = Document.objects.create(
         title="Unfiled minutes", file_type="txt", uploaded_by=employee,
-        visible_to_roles=[EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME], status=DOCUMENT_INDEXING_FAILED,
+        visible_to_roles=[APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME], status=DOCUMENT_INDEXING_FAILED,
     )
     chunk = earlier_attempts_chunk(document)
     caplog.clear()
@@ -511,7 +511,7 @@ def test_a_document_narrowed_out_of_the_callers_scope_before_the_lock_fails_clos
     response = reprocess(session_client.client, document.id)
 
     assert taken == []
-    if session_client.role_name == EMPLOYEE_ROLE_NAME:
+    if session_client.role_name == APPLICANT_ROLE_NAME:
         unknown = reprocess(session_client.client, uuid.uuid4())
         assert response.status_code == unknown.status_code == 404, response.content
         assert response.json() == unknown.json() == NOT_FOUND

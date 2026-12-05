@@ -19,7 +19,7 @@ import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
-from apps.core.constants import ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME
+from apps.core.constants import ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME
 from apps.core.tests.frozen_role_names import stored_name
 from apps.core.tests.migration_executor import migrate_app_to as migrate_documents_to
 from apps.documents.models import Department, Document
@@ -29,7 +29,7 @@ pytestmark = pytest.mark.django_db
 BEFORE = ("documents", "0014_merge_fr16_and_d128")
 AFTER = ("documents", "0015_departments")
 TABLE = "departments"
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 
 
 def documents_leaf():
@@ -87,7 +87,7 @@ def test_0015_seeds_one_department_per_name_ignoring_case_and_hides_one_no_role_
     administrators_only = [ADMINISTRATOR_ROLE_NAME]
     # Most documents use "Human Resources": that spelling is kept, and every role reads it.
     make("Human Resources")
-    make("Human Resources", roles=[EMPLOYEE_ROLE_NAME])  # an Administrator reads it too (D-66)
+    make("Human Resources", roles=[APPLICANT_ROLE_NAME])  # an Administrator reads it too (D-66)
     make("human resources")
     # Normalised as save() normalises: stripped and spacing collapsed, the case kept.
     make("  Finance  ")
@@ -104,7 +104,7 @@ def test_0015_seeds_one_department_per_name_ignoring_case_and_hides_one_no_role_
     # On a document nobody reads: no role reads it, so it is hidden.
     make("Archive", roles=[])
     # On an Employee-only document: every role reads it.
-    make("Payroll", roles=[EMPLOYEE_ROLE_NAME])
+    make("Payroll", roles=[APPLICANT_ROLE_NAME])
     # Blank, after normalising: nothing.
     make("")
     make("   ")

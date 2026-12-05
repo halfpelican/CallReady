@@ -12,13 +12,13 @@ import pytest
 
 from apps.ai.prefixes import document_text
 from apps.core.constants import (
+    APPLICANT_ROLE_NAME,
     DOCUMENT_INDEXED,
     DOCUMENT_INDEXING_FAILED,
     DOCUMENT_INSUFFICIENT_CONTENT,
     DOCUMENT_PARTIALLY_INDEXED,
     DOCUMENT_STATUS_VALUES,
     DOCUMENT_TOO_LARGE_TO_INDEX,
-    EMPLOYEE_ROLE_NAME,
     MAXIMUM_CHUNKS_PER_SOURCE,
     MAXIMUM_EMBED_ATTEMPTS,
     MINIMUM_CONTENT_LENGTH,
@@ -59,7 +59,7 @@ def ingest(text=ONE_CHUNK_TEXT, *, user, roles=None, name="policy.txt"):
         content_hash=compute_content_hash(file),
         title=DOCUMENT_TITLE,
         department="People",
-        visible_to_roles=roles if roles is not None else [EMPLOYEE_ROLE_NAME],
+        visible_to_roles=roles if roles is not None else [APPLICANT_ROLE_NAME],
         uploaded_by=user,
     )
 
@@ -85,12 +85,12 @@ def test_a_document_is_extracted_chunked_embedded_and_indexed(employee, stub_ai_
 def test_chunks_are_keyed_to_the_document_and_carry_its_visibility(employee):
     """D-17: stamped at ingestion from the owning Document, so FR-11 can filter
     before ranking without a join."""
-    outcome = ingest(TWO_CHUNK_TEXT, user=employee, roles=[EMPLOYEE_ROLE_NAME])
+    outcome = ingest(TWO_CHUNK_TEXT, user=employee, roles=[APPLICANT_ROLE_NAME])
 
     chunks = ContentChunk.objects.filter(source_id=outcome.document.id).order_by("chunk_index")
     assert [chunk.chunk_index for chunk in chunks] == [0, 1]
     assert {chunk.source_type for chunk in chunks} == {DOCUMENT_SOURCE_TYPE}
-    assert all(chunk.visible_to_roles == [EMPLOYEE_ROLE_NAME] for chunk in chunks)
+    assert all(chunk.visible_to_roles == [APPLICANT_ROLE_NAME] for chunk in chunks)
     # The stored chunk text is what the chunker produced, verbatim (D-31).
     assert [chunk.chunk_text for chunk in chunks] == [
         chunk.text for chunk in split_into_overlapping_chunks(TWO_CHUNK_TEXT)

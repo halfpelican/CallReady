@@ -30,7 +30,7 @@ from apps.ai.base import EmbeddingResult, ProviderUnavailable, Statement, Statem
 from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_QUESTION_LENGTH,
     MINIMUM_QUESTION_LENGTH,
     NO_ANSWER_MESSAGE,
@@ -175,7 +175,7 @@ def test_an_answered_query_writes_one_row_carrying_the_whole_traceability_clause
     traced to the material that produced it" means in practice: from this row alone, a
     reader reaches the exact chunk the statement was drawn from.
     """
-    chunk = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
+    chunk = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
 
@@ -213,7 +213,7 @@ def test_path_a_writes_a_row_with_no_identifiers_and_the_first_reason(document, 
     is FR-19's evidence that the corpus held nothing relevant rather than that retrieval
     admitted the wrong thing.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=BELOW, text="Barely related.")
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=BELOW, text="Barely related.")
 
     answer_question(question=QUESTION, user=document.uploaded_by)
 
@@ -240,7 +240,7 @@ def test_path_b_logs_the_supplied_identifiers_the_reply_no_longer_carries(
     path B from path A. The ROW carries the identifiers that were supplied — that is the
     point of logging them at all, and it is the only place the diagnostic survives.
     """
-    admitted = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Close.")
+    admitted = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Close.")
     double = service_with(statements=[Statement(text="Ungrounded.", chunk_id=FABRICATED)])
 
     outcome = answer_question(question=QUESTION, user=document.uploaded_by)
@@ -281,12 +281,12 @@ def test_the_two_no_answer_paths_are_one_reply_and_two_rows(document, monkeypatc
     # and path B offers its admitted item, so the replies would differ in that one field
     # (apps/retrieval/partial_matches.py states it). In the band both offer this document.
     assert PARTIAL_MATCH_FLOOR <= NEAR_MISS < RELEVANCE_THRESHOLD
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=NEAR_MISS, text="Too far.")
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=NEAR_MISS, text="Too far.")
     install(monkeypatch, ControlledService())
 
     path_a = answer_question(question=QUESTION, user=document.uploaded_by)
 
-    admitted = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=2, cosine=ABOVE, text="Close.")
+    admitted = make_chunk(document, [APPLICANT_ROLE_NAME], index=2, cosine=ABOVE, text="Close.")
     install(
         monkeypatch,
         ControlledService(statements=[Statement(text="Ungrounded.", chunk_id=FABRICATED)]),
@@ -346,9 +346,9 @@ def test_a_citation_row_per_verified_statement_in_the_order_they_were_verified(
     order is the order verification preserved, which is the order the model produced — the
     order the answer reads in, and the order ``answer_text`` joins them in.
     """
-    first = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
+    first = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Twenty days.")
     second = make_chunk(
-        document, [EMPLOYEE_ROLE_NAME], index=2, cosine=ALSO_ABOVE, text="Pro rata in year one."
+        document, [APPLICANT_ROLE_NAME], index=2, cosine=ALSO_ABOVE, text="Pro rata in year one."
     )
     service_with(
         statements=[
@@ -387,7 +387,7 @@ def test_where_verification_rejected_everything_no_rejected_text_is_stored_anywh
     RetrievalOutcome boundary, so it is not reachable from the recorder; this asserts the
     consequence rather than trusting it.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     service_with(
         statements=[
             Statement(text="Rejected text that must not survive.", chunk_id=FABRICATED),
@@ -415,7 +415,7 @@ def test_a_rejected_statement_beside_a_verified_one_reaches_no_column(document, 
     the row entirely. An answer is the statements that survived, not the ones the model
     offered.
     """
-    chunk = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    chunk = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     service_with(
         statements=[
             Statement(text="Grounded.", chunk_id=str(chunk.id)),
@@ -452,7 +452,7 @@ def test_an_out_of_scope_chunk_cannot_reach_a_row(document, service):
         document, [ADMINISTRATOR_ROLE_NAME], index=1, cosine=NEAREST, text="Restricted, nearest."
     )
     permitted = make_chunk(
-        document, [EMPLOYEE_ROLE_NAME], index=2, cosine=ABOVE, text="Permitted, relevant."
+        document, [APPLICANT_ROLE_NAME], index=2, cosine=ABOVE, text="Permitted, relevant."
     )
 
     answer_question(question=QUESTION, user=document.uploaded_by)
@@ -481,7 +481,7 @@ def test_a_statement_citing_an_out_of_scope_chunk_reaches_neither_a_citation_nor
     restricted = make_chunk(
         document, [ADMINISTRATOR_ROLE_NAME], index=1, cosine=NEAREST, text="Restricted, nearest."
     )
-    permitted = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=2, cosine=ABOVE, text="Permitted.")
+    permitted = make_chunk(document, [APPLICANT_ROLE_NAME], index=2, cosine=ABOVE, text="Permitted.")
     service_with(
         statements=[Statement(text="Claimed of a restricted chunk.", chunk_id=str(restricted.id))]
     )
@@ -559,7 +559,7 @@ def test_the_row_and_its_citations_commit_together_or_not_at_all(
     def fail(*args, **kwargs):
         raise DatabaseError("citations could not be written")
 
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     monkeypatch.setattr(AnswerCitation.objects, "bulk_create", fail)
 
     with pytest.raises(DatabaseError):
@@ -585,7 +585,7 @@ def test_a_logging_failure_loses_the_answer_rather_than_returning_it_unrecorded(
     def fail(**kwargs):
         raise DatabaseError("the log could not be written")
 
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     monkeypatch.setattr("apps.retrieval.pipeline.record_query", fail)
 
     # The answer existed a line earlier and is not returned. No try/except catches this,
@@ -597,7 +597,7 @@ def test_a_logging_failure_loses_the_answer_rather_than_returning_it_unrecorded(
 @pytest.mark.django_db
 def test_one_row_per_call_and_not_one_more(document, service):
     """Zero to one to two. Every call that reaches retrieval writes exactly one row."""
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
 
     assert QueryLog.objects.count() == 0
     answer_question(question=QUESTION, user=document.uploaded_by)
@@ -617,7 +617,7 @@ def test_no_search_log_row_is_written(document, service):
     ``answer_question`` must never write one, or the same question would be counted twice
     in FR-19's evidence.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
 
     answer_question(question=QUESTION, user=document.uploaded_by)
 
@@ -642,7 +642,7 @@ def test_a_clean_answered_response_records_zero_and_not_null(document, service):
     invented nothing"; NULL says "the model was not asked". A row that conflated them
     would put path A's silence into the same bucket as a clean generation.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
 
     answer_question(question=QUESTION, user=document.uploaded_by)
 
@@ -664,7 +664,7 @@ def test_an_answered_row_records_the_rejection_that_did_not_cost_the_answer(
     6 observed, it is fabrication before it has cost anything, and a column written only
     where nothing survived would not see it until it was too late to be a warning.
     """
-    chunk = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    chunk = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     service_with(
         statements=[
             Statement(text="Grounded.", chunk_id=str(chunk.id)),
@@ -694,7 +694,7 @@ def test_the_two_ways_of_reaching_path_b_are_one_reason_and_two_counts(document,
     and the item-6 finding — one failure mode removed while the other grew — would have
     been invisible behind an unmoved total.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE, text="Close enough.")
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE, text="Close enough.")
 
     install(monkeypatch, ControlledService(statements=[]))
     declined = answer_question(question=QUESTION, user=document.uploaded_by)
@@ -733,7 +733,7 @@ def test_path_a_records_null_and_null_is_not_zero(document, service):
     distinction this column carries. The database is asked as well as the attribute, so a
     0 written and read back as 0 could not pass.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=BELOW)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=BELOW)
 
     answer_question(question=QUESTION, user=document.uploaded_by)
 
@@ -794,7 +794,7 @@ def test_a_provider_outage_writes_no_row(document, service_with):
     ask" is a different event from "the corpus has no answer", and recording it as a query
     would inflate exactly the rate FR-19 reads.
     """
-    make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     service_with(generation_failure=ProviderUnavailable("three non-conforming replies"))
 
     with pytest.raises(ProviderUnavailable):
@@ -818,7 +818,7 @@ def test_answer_text_holds_the_verified_statements_and_no_citation_markers(
     freeze one marker format into the record and make the column unreadable the first time
     presentation changed its mind.
     """
-    chunk = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    chunk = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
     service_with(
         statements=[
             Statement(text="Twenty days a year.", chunk_id=str(chunk.id)),
@@ -863,7 +863,7 @@ def test_identifiers_are_stored_as_uuids_not_as_strings(document, service):
     have looked identical in a test that compared ``str`` values and been useless to the
     traceability query this table exists for.
     """
-    chunk = make_chunk(document, [EMPLOYEE_ROLE_NAME], index=1, cosine=ABOVE)
+    chunk = make_chunk(document, [APPLICANT_ROLE_NAME], index=1, cosine=ABOVE)
 
     answer_question(question=QUESTION, user=document.uploaded_by)
 

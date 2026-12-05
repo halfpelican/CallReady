@@ -16,10 +16,10 @@ from django.utils import timezone
 
 from apps.core.constants import (
     ACCEPTED_FORMATS,
+    APPLICANT_ROLE_NAME,
     CLASSIFICATION_DIMENSIONS,
     DEFAULT_DOCUMENT_STATUS,
     DOCUMENT_STATUS_VALUES,
-    EMPLOYEE_ROLE_NAME,
     SOURCE_TYPES,
     TAG_APPLIED_BY_VALUES,
 )
@@ -53,7 +53,7 @@ def test_document_vocabularies_come_from_the_constants():
 def test_new_document_starts_processing_and_visible_to_the_named_roles(document):
     document.refresh_from_db()
     assert document.status == DEFAULT_DOCUMENT_STATUS == "Processing"
-    assert document.visible_to_roles == [EMPLOYEE_ROLE_NAME]
+    assert document.visible_to_roles == [APPLICANT_ROLE_NAME]
     assert document.department == ""
     assert document.uploaded_at is not None
     document.full_clean()
@@ -111,10 +111,10 @@ def test_content_chunk_visible_to_roles_mirrors_documents(content_chunk, documen
     document_field = Document._meta.get_field("visible_to_roles")
     assert chunk_field.base_field.max_length == document_field.base_field.max_length
     assert chunk_field.default is list and document_field.default is list
-    content_chunk.visible_to_roles = [EMPLOYEE_ROLE_NAME]
+    content_chunk.visible_to_roles = [APPLICANT_ROLE_NAME]
     content_chunk.save()
-    assert ContentChunk.objects.get(pk=content_chunk.pk).visible_to_roles == [EMPLOYEE_ROLE_NAME]
-    assert ContentChunk.objects.filter(visible_to_roles__contains=[EMPLOYEE_ROLE_NAME]).count() == 1
+    assert ContentChunk.objects.get(pk=content_chunk.pk).visible_to_roles == [APPLICANT_ROLE_NAME]
+    assert ContentChunk.objects.filter(visible_to_roles__contains=[APPLICANT_ROLE_NAME]).count() == 1
 
 
 def test_content_chunk_source_is_not_a_database_foreign_key(content_chunk, document):
@@ -248,7 +248,7 @@ def test_each_analysis_has_its_own_key_points_list_and_the_model_name_fits_a_nam
     """``default=list``, the callable, so two rows never share one list; and ``summary_model`` is
     as wide as ``model``, which holds the same kind of name."""
     other = Document.objects.create(
-        title="Another document", file_type="txt", uploaded_by=employee, visible_to_roles=[EMPLOYEE_ROLE_NAME]
+        title="Another document", file_type="txt", uploaded_by=employee, visible_to_roles=[APPLICANT_ROLE_NAME]
     )
     first = DocumentAnalysis(document=document, classified_at=timezone.now())
     second = DocumentAnalysis(document=other, classified_at=timezone.now())

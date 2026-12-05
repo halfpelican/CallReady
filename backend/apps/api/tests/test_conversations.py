@@ -51,7 +51,7 @@ from apps.api.answers import RECORD_ONLY_FIELDS
 from apps.api.views import NEW_CONVERSATION_TITLE
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_QUESTION_LENGTH,
     MINIMUM_QUESTION_LENGTH,
     NO_ANSWER_MESSAGE,
@@ -285,7 +285,7 @@ def build_thread(user, chunk):
     of ``test_fr11_thread_scope.py``; what this file tests is the read of a thread whose
     citations the reader may still see, so the premise is made true rather than assumed.
     """
-    chunk.visible_to_roles = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+    chunk.visible_to_roles = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
     chunk.save(update_fields=["visible_to_roles"])
     conversation = Conversation.objects.create(user=user, title="Leave")
     answered = QueryLog.objects.create(
@@ -460,7 +460,7 @@ def test_there_is_no_delete_route(employee_client, employee):
 # the real ``record_query`` and the real reply.
 
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
-BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
+BOTH_ROLES = [APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
 
 POLICY_TITLE = "Leave policy"
 POLICY_PASSAGE = "Staff accrue twenty days of annual leave a year."

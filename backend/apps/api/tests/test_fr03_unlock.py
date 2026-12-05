@@ -28,7 +28,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import LoginAttempt
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     LOCKOUT_DURATION,
     LOCKOUT_NOTICE_CEILING,
     LOCKOUT_THRESHOLD,
@@ -246,7 +246,7 @@ def test_an_administrator_releases_another_users_lock(
     # The user as GET /api/users lists it to an Administrator, with the lock now gone.
     assert set(body) == USER_OBJECT_KEYS | {"lock"}
     assert body["lock"] is None
-    assert (body["id"], body["email"], body["role"]) == (str(employee.id), employee.email, EMPLOYEE_ROLE_NAME)
+    assert (body["id"], body["email"], body["role"]) == (str(employee.id), employee.email, APPLICANT_ROLE_NAME)
     assert SECRET_COLUMNS.isdisjoint(body)
 
     # "the state it would reach when the window expires naturally", and nothing else changed.

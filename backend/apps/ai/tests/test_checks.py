@@ -299,13 +299,13 @@ def test_a_database_from_before_fr19_still_warns_about_its_chunks(document, monk
 
 
 def _chunk(document, model_name):
-    from apps.core.constants import EMPLOYEE_ROLE_NAME, SOURCE_TYPES
+    from apps.core.constants import APPLICANT_ROLE_NAME, SOURCE_TYPES
     from apps.documents.models import ContentChunk
 
     return ContentChunk.objects.create(
         source_type=SOURCE_TYPES[0], source_id=document.id, chunk_index=ContentChunk.objects.count(),
         chunk_text="text", embedding=[0.0] * settings.EMBEDDING_DIMENSION, embedding_model=model_name,
-        embedding_dimension=settings.EMBEDDING_DIMENSION, visible_to_roles=[EMPLOYEE_ROLE_NAME],
+        embedding_dimension=settings.EMBEDDING_DIMENSION, visible_to_roles=[APPLICANT_ROLE_NAME],
     )
 
 
