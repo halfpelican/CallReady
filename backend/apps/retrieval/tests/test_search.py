@@ -9,7 +9,7 @@ The test that matters most is ``test_the_two_roles_get_different_counts_for_the_
 and its companion ``test_nothing_about_a_restricted_source_reaches_an_employee``. A search
 reply is mostly counts, and CLAUDE.md invariant 1 forbids disclosing restricted material
 "by a result count, a total, or an error message" — so the pair asserts that two roles
-searching one term over one store are told different numbers, and that the Employee's reply
+searching one term over one store are told different numbers, and that the Applicant's reply
 contains no trace of the Administrator-only source in any field, count or total.
 
 Role names come from apps.core.constants, never as literals, following
@@ -59,7 +59,7 @@ SHARED_TITLE = "Leave policy"
 SHARED_TEXT = "Staff may take annual leave once probation has ended."
 
 # The Administrator-only source. Its title, its text and its identifier must not appear
-# anywhere in an Employee's reply.
+# anywhere in an Applicant's reply.
 RESTRICTED_TITLE = "Board remuneration review"
 RESTRICTED_TEXT = "Directors accrue annual leave at twice the ordinary rate."
 
@@ -127,7 +127,7 @@ def two_matching_documents(employee):
     """One document both roles may read and one only an Administrator may, both matching.
 
     This is the shape the count test needs: the same term over the same store returns one
-    item to an Employee and two to an Administrator, so a count that leaked would have to
+    item to an Applicant and two to an Administrator, so a count that leaked would have to
     leak a different number rather than merely the same one twice.
     """
     return {
@@ -156,8 +156,8 @@ def test_the_two_roles_get_different_counts_for_the_same_term(
 ):
     """Invariant 1's result-count clause, in the path where counts are the whole reply.
 
-    Two matching documents in the store; an Employee may see one of them. The Employee is
-    told 1 and the Administrator 2 — the Employee's number is exactly what the Employee can
+    Two matching documents in the store; an Applicant may see one of them. The Applicant is
+    told 1 and the Administrator 2 — the Applicant's number is exactly what the Applicant can
     see, not a wider total with the restricted row subtracted somewhere a refactor could
     put back.
     """
@@ -226,8 +226,8 @@ def test_the_scope_is_taken_from_the_user_and_cannot_be_supplied_by_the_caller(
     """``search`` has no ``role_name`` parameter, and that is the invariant, not the style.
 
     Two arguments that must agree are two arguments that can disagree: a view passing one
-    user's identity with another's role would hand an Employee an Administrator's result set
-    and log it under the Employee, and no test inside this module could see it, because both
+    user's identity with another's role would hand an Applicant an Administrator's result set
+    and log it under the Applicant, and no test inside this module could see it, because both
     values would have arrived from the caller. Resolving the scope from ``user`` makes the
     pairing impossible to state wrongly — the same shape ``answer_question`` has.
     """
@@ -247,7 +247,7 @@ def test_a_role_changed_mid_session_takes_effect_on_the_next_search(
 
     The user instance is left deliberately stale — the role is changed with an UPDATE that
     does not touch it — so an implementation that cached the role, or took it from a
-    parameter the view resolved once, would still return the Employee's single result here.
+    parameter the view resolved once, would still return the Applicant's single result here.
     """
     from django.contrib.auth import get_user_model
 
@@ -310,13 +310,13 @@ def test_documents_and_meetings_are_separate_groups_with_their_own_counts(employ
 def test_a_meeting_is_scoped_by_role_and_not_by_attendance(employee, administrator):
     """D-16: MeetingAttendees is a participation record, not an access control.
 
-    The Employee attended and the Administrator did not; neither fact is consulted. The
+    The Applicant attended and the Administrator did not; neither fact is consulted. The
     role arrays alone decide, and they decide the opposite way round from attendance here,
     so an implementation that consulted attendance could not pass.
 
     Until D-66 this was arranged the other way — an Employee-only meeting the Administrator
-    attended and was refused. An Administrator now reads Employee-only content, so the
-    meeting is Administrator-only instead and the attendee is the Employee who is refused.
+    attended and was refused. An Administrator now reads Applicant-only content, so the
+    meeting is Administrator-only instead and the attendee is the Applicant who is refused.
     """
     from apps.meetings.models import MeetingAttendee
 
@@ -505,7 +505,7 @@ def test_a_title_is_matched_the_same_way(employee):
 
 
 def test_collapsing_whitespace_does_not_cross_the_permission_boundary(employee, administrator):
-    """The same match, out of scope: still nothing for the Employee, by the same predicate."""
+    """The same match, out of scope: still nothing for the Applicant, by the same predicate."""
     make_document(
         administrator,
         title="Board paper",
@@ -625,7 +625,7 @@ def test_one_search_log_row_per_search_holding_the_post_filter_count(
 ):
     """The logged number is the number the caller was given, and both are post-filter.
 
-    The store holds two matching documents; the Employee is told 1 and the row records 1.
+    The store holds two matching documents; the Applicant is told 1 and the row records 1.
     A row recording 2 would be the count disclosure written down instead of returned.
     """
     results = search(query_text=TERM, user=employee)
@@ -680,8 +680,8 @@ def test_the_module_does_not_import_the_ai_package():
 
 
 def test_search_from_both_role_sessions(session_client, two_matching_documents):
-    """The same search run from an Employee session and an Administrator session
-    (CLAUDE.md section 8 item 2): each is told what its own role may see, and the Employee
+    """The same search run from an Applicant session and an Administrator session
+    (CLAUDE.md section 8 item 2): each is told what its own role may see, and the Applicant
     is told a smaller number over the same store.
 
     Nothing here states a role: the session's user is passed and ``search`` resolves the
@@ -732,7 +732,7 @@ def test_a_query_containing_a_null_character_raises_its_own_exception_and_writes
 
 
 def test_a_null_character_in_q_is_400_json_from_both_role_sessions(session_client):
-    """THE FINDING at the endpoint, from an Employee session and an Administrator session
+    """THE FINDING at the endpoint, from an Applicant session and an Administrator session
     (CLAUDE.md section 8 item 2): 400 and not 500, and a JSON body rather than an HTML
     traceback page.
 
@@ -885,7 +885,7 @@ def test_nothing_of_a_restricted_documents_summary_reaches_an_employee(
     by_passage = search(query_text=TERM, user=employee)
     by_title = search(query_text="remuneration", user=employee)
 
-    # The Employee is shown the summary of the document they may read, and only that one.
+    # The Applicant is shown the summary of the document they may read, and only that one.
     assert [summary_of(result) for result in by_passage.documents.results] == [
         (SUMMARY, tuple(KEY_POINTS), False)
     ]

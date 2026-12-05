@@ -183,7 +183,7 @@ def test_deleting_the_chunk_leaves_the_row_with_a_null_chunk_and_the_identifier(
 
 
 def test_a_turn_whose_only_citation_lost_its_chunk_renders_provenance_removed(session_client):
-    """From an Employee session and an Administrator session.
+    """From an Applicant session and an Administrator session.
 
     The turn renders exactly as a turn whose rows the cascade had deleted: six keys,
     ``provenance_removed`` true, ``answered`` false, no statements, PROVENANCE_REMOVED_MESSAGE.
@@ -218,7 +218,7 @@ def test_a_turn_whose_only_citation_lost_its_chunk_renders_provenance_removed(se
 def test_a_provenance_removed_turn_carries_no_sources_though_a_consulted_passage_is_readable(
     session_client,
 ):
-    """D-78 item 1, from an Employee session and an Administrator session.
+    """D-78 item 1, from an Applicant session and an Administrator session.
 
     The turn cited one chunk, which is then deleted, and consulted a second it did not cite,
     which is still in the corpus and readable by this reader. The turn is state 3 — no row
@@ -259,7 +259,7 @@ def test_a_provenance_removed_turn_carries_no_sources_though_a_consulted_passage
 def test_a_null_citation_beside_a_live_one_shows_only_the_live_statement_numbered_from_one(
     session_client,
 ):
-    """From an Employee session and an Administrator session.
+    """From an Applicant session and an Administrator session.
 
     The deleted document's statement came FIRST, so the live statement's stored position is 2.
     It renders as 1: a "[2]" with no "[1]" would announce that something was taken out. The

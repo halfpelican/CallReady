@@ -5,7 +5,7 @@
  * (src/pages/Upload.jsx). So a row still waiting to be sent is held until the queue
  * finishes: an edit to its title would not reach the request, and a removal would
  * not stop it. A removed file that uploads anyway is stored and indexed, and an
- * Employee cannot delete it afterwards, because deletion is Administrator-only
+ * Applicant cannot delete it afterwards, because deletion is Administrator-only
  * (D-73). These were found while item 6 built D-85's screens, and fixed before the
  * measured run.
  *

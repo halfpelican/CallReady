@@ -1,7 +1,7 @@
 """The knowledge map's second view: ``GET /api/knowledge-map/evidence`` (D-138).
 
 Claims joined to the passages they cite, after the proposal's Evidence mock-up (Figure 8.7).
-The scoping rules are tested from both an Employee and an Administrator session (CLAUDE.md
+The scoping rules are tested from both an Applicant and an Administrator session (CLAUDE.md
 section 8, item 2): the row a role may not read is stamped by ``unreadable_scope``, which for
 an Administrator is a row stamped for nobody (D-66).
 
@@ -672,7 +672,7 @@ def test_a_role_the_scope_rules_do_not_know_sees_the_empty_map(handbook, employe
 
 
 def test_the_administrator_is_shown_the_claim_an_employee_is_not(handbook, employee, administrator, una):
-    """The same rows, read by the role they admit: what the Employee half hides is there."""
+    """The same rows, read by the role they admit: what the Applicant half hides is there."""
     _, (first, *_rest) = handbook
     restricted = add_document("Restructure Plan", uploader=una, roles=[ADMINISTRATOR_ROLE_NAME])
     hidden = add_chunk(restricted)

@@ -216,7 +216,7 @@ assert OVERSIZED_COUNT > TOP_K, "this fixture only means anything if the cap bin
 
 @pytest.fixture
 def thirty_chunks(document):
-    """Thirty Employee-visible chunks whose score RISES with chunk_index.
+    """Thirty Applicant-visible chunks whose score RISES with chunk_index.
 
     Score order and chunk_index order are deliberately the same relation, so a test can
     pick its input order with an order_by and know exactly what it chose:
@@ -435,10 +435,10 @@ def test_end_to_end_a_restricted_chunk_that_would_have_scored_highest_is_absent(
 
 @pytest.mark.django_db
 def test_end_to_end_from_both_role_sessions(session_client, document):
-    """The same assertion from an Employee session and an Administrator session
+    """The same assertion from an Applicant session and an Administrator session
     (CLAUDE.md section 8 item 2). The restricted chunk is one the asking role may not
-    read: Administrator-only for an Employee and, since D-66 made Administrator generalise
-    Employee, scoped to nobody for an Administrator. Each run still hides a row."""
+    read: Administrator-only for an Applicant and, since D-66 made Administrator generalise
+    Applicant, scoped to nobody for an Administrator. Each run still hides a row."""
     role_name = session_client.role_name
     corpus = build_corpus(
         document, role_name=role_name, restricted_roles=unreadable_scope(role_name)

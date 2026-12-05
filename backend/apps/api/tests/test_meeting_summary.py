@@ -2,7 +2,7 @@
 
 FR-16 Responses: "202 Accepted while processing, 200 OK with the summary and item list once ready,
 an empty item list being a valid result, 422 Unprocessable Entity where the transcript is too short
-to summarise." Each state of a summary is read here through the route, from an Employee and from an
+to summarise." Each state of a summary is read here through the route, from an Applicant and from an
 Administrator session (CLAUDE.md §8; Objective 01), with the contract's exact key sets.
 
 The order on every request is the security property: the meeting is resolved through the caller's
@@ -422,7 +422,7 @@ def test_post_for_a_meeting_narrowed_out_of_the_callers_scope_before_its_lock_fa
     session_client, monkeypatch, django_capture_on_commit_callbacks
 ):
     """The POST's lock reads through the caller's scope (D-53, D-145), so a meeting narrowed to
-    Administrators after the scoped lookup and before the lock is the 404 for an Employee, with no
+    Administrators after the scoped lookup and before the lock is the 404 for an Applicant, with no
     run written. Its mirror: the Administrator, whom the narrowed meeting still admits, has the run
     requested, the 202 the contract gives."""
     meeting = stored_meeting()

@@ -38,7 +38,7 @@ number, and it reassembles a chunked body and declares its length before Django 
 Waitress tests at the end cover the other half of D-124: Waitress refuses a body at
 ``MAX_REQUEST_BODY_BYTES`` before reading it, and every documented serve command sets that value.
 
-Every protected route here is sent requests from an Employee and an Administrator session
+Every protected route here is sent requests from an Applicant and an Administrator session
 (CLAUDE.md section 8 item 2).
 """
 

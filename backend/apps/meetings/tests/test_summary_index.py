@@ -9,7 +9,7 @@ passage is AI content (NFR-15). This file holds those rows to what the meeting's
 held to, because a summary restates the meeting and so leaks exactly what the transcript would:
 
 - **The stamp.** A summary of an Administrator-only meeting is Administrator-only from the moment
-  it is written, and no Employee query can select it.
+  it is written, and no Applicant query can select it.
 - **The stamp under a race.** A meeting narrowed while the model was working yields chunks with
   the NEW scope: the scope is read under the meeting's row lock in the storing transaction.
 - **The cascade** (D-47). Changing the meeting's visibility re-stamps the summary's chunks with
@@ -274,7 +274,7 @@ def test_a_summary_of_an_administrator_only_meeting_is_administrator_only_and_no
     [
         (BOTH_ROLES, {APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME}),
         (ADMINISTRATOR_ONLY, {ADMINISTRATOR_ROLE_NAME}),
-        # D-66: an Administrator reads everything marked for Employees.
+        # D-66: an Administrator reads everything marked for Applicants.
         (EMPLOYEE_ONLY, {APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME}),
         # Visible to nobody: the summary is too.
         ([], set()),
@@ -306,7 +306,7 @@ def test_a_meeting_narrowed_while_the_model_was_working_yields_chunks_with_the_n
 ):
     """The run read the meeting before the call, when both roles could see it. The meeting is
     narrowed while the call is out. A run that stamped what it read at the start would write an
-    Employee-readable summary of an Administrator-only meeting; the store re-reads under the
+    Applicant-readable summary of an Administrator-only meeting; the store re-reads under the
     meeting's row lock, so the chunks carry the scope the meeting has NOW."""
     with django_capture_on_commit_callbacks(execute=False) as callbacks:
         meeting = ingest(title=TITLE, visible_to_roles=BOTH_ROLES)
@@ -380,7 +380,7 @@ WRITE_PATHS = {
 @pytest.mark.parametrize("write_path", list(WRITE_PATHS.values()), ids=list(WRITE_PATHS))
 def test_narrowing_the_meeting_re_stamps_its_summary_chunks_with_its_transcripts(summarised_meeting, write_path):
     """Invariant 2: "Changing a source's visibility re-stamps every one of its chunks in the same
-    transaction." Every one includes the summary's. Before: an Employee query selects the summary.
+    transaction." Every one includes the summary's. Before: an Applicant query selects the summary.
     After: it selects nothing of the meeting, by ``save()`` and by ``update()`` alike."""
     meeting = summarised_meeting
     assert scoped_chunks(role_name=APPLICANT_ROLE_NAME).filter(source_id=meeting.id, ai_generated=True).exists()

@@ -92,14 +92,14 @@ def test_the_payload_assertion_alone_fails_when_the_role_predicate_is_dropped(
 def test_the_headline_no_answer_becomes_an_answer_when_the_role_predicate_is_dropped(
     employee_client, service, only_restricted_answers, leaky
 ):
-    """The headline test's premise, inverted: the Employee is answered from the document
+    """The headline test's premise, inverted: the Applicant is answered from the document
     their role cannot see, and the count rises to include it. The no-answer over there is
     therefore the filter's doing and not a thin corpus."""
     body = fr11.ask(employee_client).json()
 
     assert body["answered"] is True
     assert body["result_count"] == 2  # the two Administrator-only chunks above the floor
-    # Answered FROM the restricted material: every cited chunk is one the Employee may not see.
+    # Answered FROM the restricted material: every cited chunk is one the Applicant may not see.
     cited = {statement["chunk_id"] for statement in body["statements"]}
     assert cited and cited <= only_restricted_answers.restricted_chunk_ids
     # The title is the one thing that no longer leaks, and that is D-53 rather than FR-11's

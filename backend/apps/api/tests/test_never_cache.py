@@ -6,7 +6,7 @@ whole extracted text, the ask and search routes return text drawn from documents
 returns the original, so none of them may sit in a browser's disk cache or a proxy.
 
 The walks below go through ``enumerate_endpoints()`` as ``test_rbac.py`` does, so a route added
-later is covered without being listed here: anonymously (401), from an Employee and from an
+later is covered without being listed here: anonymously (401), from an Applicant and from an
 Administrator session (with unknown ids, so every route naming one is a 404), and from each role
 with its permissions revoked (so every route guarded by a permission is a 403). The 404 the URL
 resolver gives an unknown path, a CSRF refusal and a path outside ``/api/`` are tested on their own.
@@ -120,9 +120,9 @@ def test_every_api_route_is_never_cached_from_both_roles_and_its_unknown_ids_are
 
     # Every route that names an id was asked about one that names nothing, and its 404 was
     # checked above like every other response. The role route validates its body first, so the
-    # empty one is a 400 for the Administrator and a 403 for the Employee; its 404 is below.
+    # empty one is a 400 for the Administrator and a 403 for the Applicant; its 404 is below.
     role_route = ("api/users/<uuid:pk>/role", "PATCH")
-    # FR-19's entry route checks review_knowledge_gaps before the lookup (D-107), so the Employee
+    # FR-19's entry route checks review_knowledge_gaps before the lookup (D-107), so the Applicant
     # meets its 403 and the Administrator its 404.
     gap_route = ("api/knowledge-gaps/<uuid:pk>", "PATCH")
     # FR-10's tag delete checks manage_tags before the lookup too (D-119 finding 5), and so does its

@@ -273,7 +273,7 @@ def test_the_newest_extracted_text_is_the_one_read(employee):
 
 def test_a_job_ad_the_owner_cannot_read_does_not_count(employee):
     """Read through scoped_documents for the owner's role: an Administrator-only ad is not an
-    Employee owner's job ad, and the refusal is the same as for no ad at all."""
+    Applicant owner's job ad, and the refusal is the same as for no ad at all."""
     application = make_application(employee)
     link_job_ad(application, visible_to_roles=[ADMINISTRATOR_ROLE_NAME])
     assert application.has_job_ad_text() is False

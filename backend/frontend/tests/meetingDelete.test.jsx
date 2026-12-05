@@ -203,7 +203,7 @@ describe('D-99 meeting deletion: offered only with manage_meetings, and only aft
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  // False is what an Employee's detail says. Absent is the list's meeting object,
+  // False is what an Applicant's detail says. Absent is the list's meeting object,
   // which carries no `can_delete`, and the control fails closed on it.
   it.each([
     ['false', false],

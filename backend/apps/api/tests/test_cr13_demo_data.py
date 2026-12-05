@@ -8,11 +8,11 @@
 - **Applications are their owner's alone** (C-13): another user, of either role, gets an empty list,
   a 404 for each demo application, and an empty sync.
 - **Documents and meetings are the owner's role's only** (C-15), as ``test_c15_owner_only.py``
-  probes linked material: when the owner is an Administrator, an Employee session cannot list,
+  probes linked material: when the owner is an Administrator, an Applicant session cannot list,
   open, download, search or ask about any demo document or meeting, and every chunk of them
   carries the Administrator role alone; the Administrator owner still reaches all of it on the
   same surfaces, so a probe that showed nothing to anybody would fail. When the owner is an
-  Employee, the material is narrowed to the Employee role, which Administrators still read (D-66;
+  Applicant, the material is narrowed to the Applicant role, which Administrators still read (D-66;
   C-15, "cannot shut out an Administrator").
 
 The answer path runs on a stub service whose question embeds onto a demo chunk's own vector: no

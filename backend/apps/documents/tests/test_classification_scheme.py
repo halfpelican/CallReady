@@ -7,7 +7,7 @@ in every scheme, whatever its links; a grown tag is in only if EVERY role in
 November 2026, night: the security review of ``84b5771``); readability comes from
 ``scoped_documents`` and ``scoped_meetings`` and from nothing written here.
 
-The fixtures build the smallest corpus that tells the cases apart: an Employee-visible document
+The fixtures build the smallest corpus that tells the cases apart: an Applicant-visible document
 and an Administrator-only one, a grown Project linked only to the restricted document, a Process
 both carry, a Topic nothing carries, a grown Topic held provisionally on the restricted document,
 and a department each, listed as ``documents 0015`` would seed them.
@@ -176,7 +176,7 @@ def test_a_tag_linked_only_to_a_restricted_meeting_is_withheld_the_table_admits_
     assert BOARD_TOPIC not in tag_scheme(employee_document).tags[TOPIC_DIMENSION]
     assert BOARD_TOPIC in tag_scheme(administrator_document).tags[TOPIC_DIMENSION]
 
-    # Widen the meeting and the Employee-visible document's scheme gains the value.
+    # Widen the meeting and the Applicant-visible document's scheme gains the value.
     Meeting.objects.filter(pk=meeting.pk).update(visible_to_roles=list(ROLE_NAMES))
     assert BOARD_TOPIC in tag_scheme(employee_document).tags[TOPIC_DIMENSION]
 
@@ -233,7 +233,7 @@ def test_a_topic_whose_only_link_is_removed_or_held_on_a_readable_source_is_in(
     topic = Tag.objects.create(tag_name="night shifts", dimension=TOPIC_DIMENSION, grown=True)
     link(topic, DOCUMENT_SOURCE_TYPE, employee_document.pk, applied_by=AI_APPLIED, confirmed=False,
          **TOPIC_LINK_STATES[state])
-    # Both audiences read the Employee-visible document, an Administrator through D-66.
+    # Both audiences read the Applicant-visible document, an Administrator through D-66.
     for document in (employee_document, administrator_document):
         assert "night shifts" in tag_scheme(document).tags[TOPIC_DIMENSION]
 
@@ -278,7 +278,7 @@ def test_a_grown_tag_is_in_only_where_every_audience_role_reads_a_source_carryin
     Tag.objects.create(tag_name="harbour upgrade", dimension=PROJECT_DIMENSION, grown=True)  # unlinked
     assert tag_scheme(employee_document).tags[PROJECT_DIMENSION] == ("office move",)
     assert tag_scheme(both).tags[PROJECT_DIMENSION] == ("office move",)
-    # An Administrator reads the Employee document too (D-66).
+    # An Administrator reads the Applicant document too (D-66).
     assert tag_scheme(administrator_document).tags[PROJECT_DIMENSION] == ("atlas", "office move")
 
 
@@ -384,7 +384,7 @@ def test_a_grown_department_is_in_only_for_an_audience_that_reads_everything(
     employee, administrator, employee_document, administrator_document
 ):
     """D-129's security review, finding F1: no carrier admits a grown department. One an
-    Employee-visible document carries is still withheld from every audience an Employee is in, and an
+    Applicant-visible document carries is still withheld from every audience an Applicant is in, and an
     Administrator-only document is offered every grown name, carried or not."""
     both = make_document(employee, "Site notice", list(ROLE_NAMES))
     nobody = make_document(employee, "Orphaned", [])

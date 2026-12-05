@@ -5,9 +5,9 @@ applications. Someone else's application, or a contact reached through it, is 40
 nothing in the reply lets the caller tell "exists but not yours" from "does not exist": the status
 and the body are those of an id that names nothing. Each refused request changes nothing.
 
-Three pairings, so that an Administrator gets no wider view and an Employee cannot reach an
-Administrator's rows either: an Employee's application with an Administrator calling, an
-Administrator's with an Employee calling, and an Employee's with another Employee calling.
+Three pairings, so that an Administrator gets no wider view and an Applicant cannot reach an
+Administrator's rows either: an Applicant's application with an Administrator calling, an
+Administrator's with an Applicant calling, and an Applicant's with another Applicant calling.
 """
 
 import uuid

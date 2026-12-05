@@ -246,7 +246,7 @@ def unanswerable(employee):
 
 @pytest.fixture
 def restricted(administrator):
-    """A nearer passage an Employee may not read, so it would lead the ranking."""
+    """A nearer passage an Applicant may not read, so it would lead the ranking."""
     return make_document(
         administrator,
         title=RESTRICTED_TITLE,
@@ -266,7 +266,7 @@ def ask(client, question=QUESTION, **body):
 def test_an_answered_turn_carries_its_statements_and_the_items_consulted(
     session_client, service, answerable
 ):
-    """FR-12's answered reply, from an Employee session and from an Administrator session.
+    """FR-12's answered reply, from an Applicant session and from an Administrator session.
 
     Every statement carries its ``chunk_id`` (invariant 6: no interface state shows an
     uncited factual statement) and its citation number, and the Sources panel carries the
@@ -571,7 +571,7 @@ def test_a_no_answer_reply_offers_the_partially_related_items_found(
     session_client, monkeypatch, path
 ):
     """FR-12: "Any partially related items found are offered, clearly labelled as partial
-    matches" — from an Employee session and from an Administrator session, on both no-answer
+    matches" — from an Applicant session and from an Administrator session, on both no-answer
     paths.
 
     One document and one meeting, the document nearer, so the test also pins rank order over
@@ -724,7 +724,7 @@ def test_the_key_is_present_and_empty_when_there_is_nothing_to_rank(session_clie
 
 
 def test_nothing_is_offered_when_every_passage_is_below_the_floor(session_client, service):
-    """D-56's floor on the reply (step 7 phase 2b), from an Employee and an Administrator session.
+    """D-56's floor on the reply (step 7 phase 2b), from an Applicant and an Administrator session.
 
     The case a floor is for (D-93): a question nothing in the corpus answers is offered the
     nearest titles however weak. Both passages are placed below the floor relative to the
@@ -759,9 +759,9 @@ def test_a_restricted_source_is_never_offered_as_a_partial_match(
     """Invariant 1 on the new field, asserted against the raw body.
 
     The Administrator-only document scores 0.99 — nearer the question than anything the
-    Employee may read — so an offer built from an unscoped list would put it first, and one
+    Applicant may read — so an offer built from an unscoped list would put it first, and one
     scoped after the fact would too. Its title, its identifier and its text appear nowhere in
-    the bytes the Employee is sent, and the number of items offered does not disclose it
+    the bytes the Applicant is sent, and the number of items offered does not disclose it
     either: the list is exactly the one document they may read.
     """
     restricted_document, restricted_chunk = restricted

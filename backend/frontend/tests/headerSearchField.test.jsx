@@ -12,7 +12,7 @@
  *
  * - **The walk.** The whole application, with the real routes, guards and auth
  *   provider, is rendered at every path in src/App.jsx's route table, and at `/`,
- *   once as an Employee and once as an Administrator. On the page each ends on,
+ *   once as an Applicant and once as an Administrator. On the page each ends on,
  *   the banner landmark holds exactly one search landmark, and that holds exactly
  *   one input whose label is `TEXT.searchFieldLabel`, not disabled. It is
  *   looked for inside the banner because two pages have a search field of their
@@ -20,7 +20,7 @@
  *   must not stand in for the header's.
  * - **Using the field as an Administrator.** From an Administrator-only page, a
  *   term submitted in the header field shows the Search screen at `/search` for
- *   that term, in place of the page it was on. The same as an Employee, from the
+ *   that term, in place of the page it was on. The same as an Applicant, from the
  *   dashboard, is tests/search.test.jsx :: refuses one character from the header
  *   field with a message naming the minimum, sends nothing, and searches at two,
  *   and is not repeated here.
@@ -30,7 +30,7 @@
  * - **Whether the field can be seen.** jsdom applies no stylesheet. These tests
  *   find the field in the accessibility tree; a CSS rule that hid it, or the
  *   header, would not fail them. tests/tabOrder.test.jsx would, on the screens it
- *   walks as an Employee: it reads the stylesheets and fails on any keyboard stop
+ *   walks as an Applicant: it reads the stylesheets and fails on any keyboard stop
  *   a rule hides (break V1 of 12 November, docs/stage-5-front-end-clauses.md).
  * - **An anonymous visitor.** One has no search field, by design: RequireAuth
  *   would send them to `/login` before any results could render (src/App.jsx).

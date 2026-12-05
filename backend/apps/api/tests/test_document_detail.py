@@ -53,7 +53,7 @@ def detail(client, doc_id):
 
 
 def test_a_document_in_scope_is_returned(session_client, employee):
-    """The citation's destination resolves, from an Employee session and an Administrator
+    """The citation's destination resolves, from an Applicant session and an Administrator
     session. The route adds no permission beyond the global ``IsAuthenticated`` default,
     which is what ``GET /api/documents`` requires to list the same row."""
     document = make_document(employee, department="People")
@@ -117,8 +117,8 @@ def test_an_unknown_id_is_not_found(session_client):
 def test_a_document_outside_the_callers_scope_is_not_found(session_client, employee):
     """404, not 403: a 403 would confirm the id names something real (CLAUDE.md invariant 1
     — the existence of out-of-scope material is not disclosed). Run from both roles, each
-    against a document it may not read: Administrator-only for the Employee and, since D-66
-    made Administrator generalise Employee, scoped to nobody for the Administrator."""
+    against a document it may not read: Administrator-only for the Applicant and, since D-66
+    made Administrator generalise Applicant, scoped to nobody for the Administrator."""
     document = make_document(
         employee, title="Board remuneration", roles=unreadable_scope(session_client.role_name)
     )

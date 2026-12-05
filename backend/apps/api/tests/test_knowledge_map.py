@@ -12,10 +12,10 @@ cut short by one of two caps. What this file defends, in the order the tests com
 2. **The clauses.** The response's shape, the two caps and the reason reported for each, the
    orders, de-duplication, the empty map, and the 401, 403 and 400.
 
-**Both roles.** Every test runs from an Employee and an Administrator session: through
+**Both roles.** Every test runs from an Applicant and an Administrator session: through
 ``session_client``, where the row the caller may not read is stamped by
 ``apps/retrieval/tests/scopes.py`` (an Administrator reads everything but ``[]`` since D-66), or
-as an Employee's absence beside the Administrator's presence, so a map returning nothing to
+as an Applicant's absence beside the Administrator's presence, so a map returning nothing to
 anybody cannot pass.
 
 **Leakage is asserted against ``response.content``,** the raw bytes: a key nobody anticipated is
@@ -379,7 +379,7 @@ def test_a_restricted_source_and_what_only_it_carries_are_absent(session_client)
 
 def test_the_administrator_is_shown_what_the_employee_is_not(employee_client, administrator_client):
     """The mirror of the test above. The same rows, stamped for the Administrator alone: absent
-    from the Employee's bytes, and all of them in the Administrator's, where the shared tag's and
+    from the Applicant's bytes, and all of them in the Administrator's, where the shared tag's and
     the shared person's counts rise by exactly the restricted half's share."""
     visible = build_visible()
     restricted = add_restricted(visible, ADMINISTRATOR_ONLY)
@@ -412,7 +412,7 @@ def test_the_administrator_is_shown_what_the_employee_is_not(employee_client, ad
 def test_an_employees_bytes_are_identical_with_and_without_restricted_rows(
     employee_client, administrator_client, selected
 ):
-    """Item 4: invariant 1 as one assertion. Nothing in the Employee's bytes moves when restricted
+    """Item 4: invariant 1 as one assertion. Nothing in the Applicant's bytes moves when restricted
     rows arrive, for the overview and for a selection of each kind; the Administrator's do move."""
     visible = build_visible()
     selection = None if selected == "overview" else getattr(visible, selected)
@@ -436,7 +436,7 @@ def test_an_overview_over_the_cap_is_not_moved_by_restricted_rows_of_any_age(
     """Item 5. The readable sources alone are over the cap. Restricted sources are then added
     NEWER than every readable one, between them and older, sharing their tags and their uploader.
     A cap or a limit applied before the scope would let the newer ones take places; the
-    Employee's bytes do not change."""
+    Applicant's bytes do not change."""
     cap_nodes_at(monkeypatch, 6)
     una = person("Una Uploader")
     first = add_document("Readable one", uploader=una, added=at(40))
@@ -475,7 +475,7 @@ def test_an_overview_exactly_at_the_cap_is_not_truncated_by_restricted_rows(
     employee_client, administrator_client, monkeypatch
 ):
     """Item 6. The readable map is exactly the cap, so ``truncated`` is false. A restricted source
-    then makes the Administrator's map one too many, and the Employee's flag does not move."""
+    then makes the Administrator's map one too many, and the Applicant's flag does not move."""
     cap_nodes_at(monkeypatch, 6)
     una = person("Una Uploader")
     first = add_document("Readable one", uploader=una, added=at(30))
@@ -506,7 +506,7 @@ def test_a_selections_depth_flag_is_not_raised_by_restricted_material(
     employee_client, administrator_client
 ):
     """Item 7, with the real caps. A readable document shares its tag and its uploader with an
-    Administrator-only document that carries a second tag, three hops away. For the Employee
+    Administrator-only document that carries a second tag, three hops away. For the Applicant
     nothing lies beyond the second hop, so the view is complete; a flag read from an unscoped
     count of links would say otherwise. For the Administrator the document is returned and its
     second tag is past the depth cap."""
@@ -534,7 +534,7 @@ def test_a_selection_exactly_at_the_cap_is_not_truncated_by_restricted_rows(
     employee_client, administrator_client, monkeypatch
 ):
     """Item 8. A tag's readable walk is exactly the cap with nothing beyond it. Restricted
-    documents carrying the tag are added: the Employee's body does not change and is not
+    documents carrying the tag are added: the Applicant's body does not change and is not
     truncated, and the Administrator's ring is cut at the cap."""
     cap_nodes_at(monkeypatch, 4)
     una = person("Una Uploader")
@@ -563,7 +563,7 @@ def test_a_selection_exactly_at_the_cap_is_not_truncated_by_restricted_rows(
 
 # --- 5 to 8 again, with each role as the one denied ---------------------------------------------
 #
-# The four tests above deny the Employee and mirror on the Administrator. The requirements audit
+# The four tests above deny the Applicant and mirror on the Administrator. The requirements audit
 # of 15 November 2026 (finding A7) asked for the Administrator as the denied role at a cap that
 # binds too. These run as each role, with the added rows stamped for no role that viewer's scope
 # reaches, so there is no mirror to assert: the viewer's own bytes must not change.
@@ -806,7 +806,7 @@ def test_the_same_focuses_are_answered_for_the_administrator_they_admit(
 ):
     """The mirror of the test above, so that an empty answer for everybody cannot pass: stamped
     for the Administrator, the restricted source, its tag and its uploader are each returned to
-    the Administrator as the focus, and are the empty body for the Employee."""
+    the Administrator as the focus, and are the empty body for the Applicant."""
     probes = build_probes(ADMINISTRATOR_ONLY)
     for row in (probes.restricted.document, probes.restricted.topic, probes.restricted.uploader):
         assert the_map(employee_client, row).json() == EMPTY_BODY
@@ -848,8 +848,8 @@ def test_the_viewers_own_attendance_of_a_restricted_meeting_admits_nothing(sessi
 def test_an_employees_attendance_shows_only_to_a_role_that_reads_the_meeting(
     employee, employee_client, administrator_client
 ):
-    """The mirror: the Administrator, whom the meeting admits, sees the Employee's attendance of
-    it, and the Employee does not."""
+    """The mirror: the Administrator, whom the meeting admits, sees the Applicant's attendance of
+    it, and the Applicant does not."""
     document = add_document("Readable one", uploader=employee, added=at(10))
     sealed = add_meeting("Sealed meeting", roles=ADMINISTRATOR_ONLY, added=at(20))
     attend(sealed, employee)
@@ -868,9 +868,9 @@ def test_an_employees_attendance_shows_only_to_a_role_that_reads_the_meeting(
 def test_one_process_serves_each_role_its_own_map_and_a_demotion_takes_effect_at_once(
     employee_client, administrator_client, administrator, employee_role, selected
 ):
-    """Item 12. The Administrator asks first, then the Employee, in this one process: a graph
+    """Item 12. The Administrator asks first, then the Applicant, in this one process: a graph
     kept from the first request would be served to the second. Then the Administrator is made an
-    Employee, and the same session's next response is the Employee's, byte for byte."""
+    Applicant, and the same session's next response is the Applicant's, byte for byte."""
     visible = build_visible()
     restricted = add_restricted(visible, ADMINISTRATOR_ONLY)
     selection = None if selected == "overview" else getattr(visible, selected)
@@ -896,7 +896,7 @@ def test_a_tag_whose_only_readable_link_is_removed_or_provisional_is_not_a_node(
 ):
     """Item 13. Each tag is live on an Administrator-only document, and on the readable document
     only as a link a person removed, or as a suggestion still held. Neither is a tag of the
-    readable document (FR-15's rule), so for the Employee neither is a node, by name or by id.
+    readable document (FR-15's rule), so for the Applicant neither is a node, by name or by id.
     The Administrator sees each through the restricted document alone."""
     una = person("Una Uploader")
     readable = add_document("Readable one", uploader=una, added=at(10))
@@ -967,7 +967,7 @@ def test_a_contributor_is_a_name_and_an_identifier_and_nothing_else(
 ):
     """Item 15, from both roles: the user's choice "Contributor nodes" (D-132). A contributor's
     email and role are nowhere in the bytes, for an uploader who is an Administrator and an
-    attendee who is an Employee. A transcript is not there either."""
+    attendee who is an Applicant. A transcript is not there either."""
     uploader = person("Una Uploader", role=administrator_role)
     attendee = person("Otto Attendee")
     document = add_document("Readable one", uploader=uploader, added=at(10))
@@ -1633,7 +1633,7 @@ def test_the_route_writes_nothing_and_its_statements_do_not_grow_with_the_corpus
     """Item 26, from both roles. The route's own code runs SELECT statements only; the one write
     is the session row, saved on every request by FR-04's sliding expiry. The number of
     statements is the same for three sources of each type as for thirty: there is no query per
-    source, so an Employee asking in a loop costs a handful of statements each time."""
+    source, so an Applicant asking in a loop costs a handful of statements each time."""
     una = person("Una Uploader")
     otto = person("Otto Attendee")
     _populate(0, 3, una, otto)

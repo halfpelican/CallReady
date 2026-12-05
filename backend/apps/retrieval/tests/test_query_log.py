@@ -499,9 +499,9 @@ def test_a_statement_citing_an_out_of_scope_chunk_reaches_neither_a_citation_nor
 
 @pytest.mark.django_db
 def test_rows_are_written_from_both_role_sessions(session_client, document, service):
-    """The same assertions from an Employee session and an Administrator session
+    """The same assertions from an Applicant session and an Administrator session
     (CLAUDE.md section 8 item 2). The restricted chunk is one the asking role may not
-    read — Administrator-only for an Employee, scoped to nobody for an Administrator since
+    read — Administrator-only for an Applicant, scoped to nobody for an Administrator since
     D-66 — so each run has a row it must not name."""
     role_name = session_client.role_name
     restricted = make_chunk(
@@ -750,7 +750,7 @@ def test_path_a_records_null_and_null_is_not_zero(document, service):
 
 @pytest.mark.django_db
 def test_rejected_count_from_both_role_sessions(session_client, document, service_with):
-    """The early-warning shape from an Employee session and an Administrator session."""
+    """The early-warning shape from an Applicant session and an Administrator session."""
     role_name = session_client.role_name
     chunk = make_chunk(document, [role_name], index=1, cosine=ABOVE)
     service_with(

@@ -3,7 +3,7 @@
 FR-10: "A single structured request issued at upload returns the classification, the summary and
 key points, and the tag assignments together". So the upload's 201 and the classify route's 200
 carry the summary in the classification object, the document detail then returns it, and
-``GET /api/search`` carries it on that document's result. Each test runs from an Employee session
+``GET /api/search`` carries it on that document's result. Each test runs from an Applicant session
 and from an Administrator session (``session_client``; CLAUDE.md section 8 item 2), and the one
 about scope uses both roles' clients.
 
@@ -173,7 +173,7 @@ def test_a_summary_written_at_upload_reaches_no_reader_outside_the_documents_sco
     employee_client, administrator_client, upload
 ):
     """Invariant 1. An Administrator uploads an Administrator-only document, and the upload writes
-    its summary. An Employee's detail of it is the scoped 404 and an Employee's search for its
+    its summary. An Applicant's detail of it is the scoped 404 and an Applicant's search for its
     passage finds nothing, with no word of the summary in either body; the Administrator's search
     returns it with the summary, so a search that showed nobody anything could not pass."""
     title = "Board remuneration"

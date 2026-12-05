@@ -3,7 +3,7 @@
 ``GET`` and ``POST /api/applications``; ``GET``, ``PATCH`` and ``DELETE /api/applications/{id}``;
 and the "applications" throttle every write shares. The status route is test_cr01_status.py's,
 the contact routes test_cr01_contacts.py's, and the owner rule on every route
-test_cr01_owner_isolation.py's. Every test that sends a request runs from an Employee session and
+test_cr01_owner_isolation.py's. Every test that sends a request runs from an Applicant session and
 from an Administrator session (``session_client``), so the dual-role matrix sees each route and
 method from both (CLAUDE.md section 8).
 

@@ -335,7 +335,7 @@ def test_an_unknown_attendee_is_rejected(employee_client):
 def test_attendance_does_not_grant_access(employee_client, employee, administrator_client):
     """D-16, stated as a test: meetings are scoped by role, never by attendance.
 
-    An Employee who attended a meeting visible only to Administrators still cannot
+    An Applicant who attended a meeting visible only to Administrators still cannot
     see it, and the scoping does not consult MeetingAttendees at all.
     """
     response = post_meeting(

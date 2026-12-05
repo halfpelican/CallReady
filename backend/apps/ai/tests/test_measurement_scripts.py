@@ -1117,7 +1117,7 @@ def test_accepted_must_be_a_list_of_alternatives_beside_an_expected_answer(scrip
 
 def test_a_scoped_runs_alternatives_go_only_to_the_role_that_expects_the_answer(scripts):
     """A role-"both" question is valid as written, and expands to one run per role: the
-    Administrator's expects the answer and carries it with its alternatives, the Employee's
+    Administrator's expects the answer and carries it with its alternatives, the Applicant's
     expects none and carries neither. Since CallReady's C-16 this is the one test of the expansion;
     the frozen thirty-question set showed it on four questions until then."""
     question_set = scripts("question_set")

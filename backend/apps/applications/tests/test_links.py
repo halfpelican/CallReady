@@ -84,8 +84,8 @@ def test_reads_answers_as_scoped_documents_does(employee, role_name, visible_to_
 )
 def test_the_roles_a_narrowing_takes_access_from(current, narrowed, losing):
     """Every role in the roles table, judged by the platform's effective roles (D-66): narrowing a
-    document visible to both roles to the Employee role takes access from nobody, since
-    Administrators read Employee material."""
+    document visible to both roles to the Applicant role takes access from nobody, since
+    Administrators read Applicant material."""
     assert links.roles_losing_read_access(current, narrowed) == losing
 
 
@@ -184,7 +184,7 @@ def snapshot_of(source):
 
 def test_an_employee_owners_link_of_an_administrator_only_document_is_refused(employee):
     """A loader's mismatched call, with no race: narrowing an Administrator-only document to the
-    Employee role would let every Employee read it. Refused under the row lock, and nothing is
+    Applicant role would let every Applicant read it. Refused under the row lock, and nothing is
     written: not the visibility, not a chunk, not a link."""
     document = make_document(employee, visible_to_roles=[ADMINISTRATOR_ROLE_NAME])
     chunk(DOCUMENT_SOURCE_TYPE, document)

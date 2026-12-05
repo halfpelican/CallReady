@@ -6,10 +6,10 @@ parameter passes a serializer), D-66 (scope is overlap with the role's effective
 only; the indexed total counts status "Indexed" split by type; each type filters on its own
 date, timestamps by their Melbourne date; offered departments come from scoped documents).
 
-Every test that involves a role runs from both an Employee and an Administrator session,
+Every test that involves a role runs from both an Applicant and an Administrator session,
 either through ``session_client`` or with the two clients side by side. Each absence asserted
 for one role has its mirror, a presence for a role the row admits, so a dashboard returning
-nothing to anybody cannot pass. Since D-66 the Administrator reads Employee content too, so
+nothing to anybody cannot pass. Since D-66 the Administrator reads Applicant content too, so
 the row an Administrator is refused is one stamped ``[]`` (``apps/retrieval/tests/scopes.py``).
 
 Leakage is asserted against ``response.content``, the raw bytes, not against parsed fields:
@@ -229,7 +229,7 @@ def test_administrator_only_rows_are_absent_for_an_employee_and_present_for_the_
 
 
 def test_an_employee_only_row_is_in_the_administrators_payload(administrator_client, employee_client, employee):
-    """D-66: Administrator generalises Employee in scope, so Employee-only content is theirs too."""
+    """D-66: Administrator generalises Applicant in scope, so Applicant-only content is theirs too."""
     add_document("Payroll calendar", uploader=employee, roles=EMPLOYEE_ONLY, department="Payroll")
     add_meeting("Payroll stand-up", roles=EMPLOYEE_ONLY, meeting_date=date(2026, 9, 3))
 
@@ -296,7 +296,7 @@ def test_an_employees_payload_is_byte_identical_with_and_without_restricted_rows
     add_document("Succession plan", uploader=administrator, roles=ADMINISTRATOR_ONLY,
                  department=RESTRICTED_DEPARTMENT, status=DOCUMENT_PROCESSING, uploaded_at=melbourne(9, 21))
     add_meeting(RESTRICTED_MEETING_TITLE, roles=ADMINISTRATOR_ONLY, meeting_date=date(2026, 9, 25))
-    # The Administrator's own question is theirs, not the Employee's (D-68).
+    # The Administrator's own question is theirs, not the Applicant's (D-68).
     add_question(administrator, "Who is on the succession shortlist?", answered_at=melbourne(9, 22))
 
     assert dashboard(employee_client, **params).content == employee_before

@@ -50,7 +50,7 @@ routes, ``POST /api/auth/password-reset`` and ``POST /api/auth/password-reset/co
 in that ``auth`` scope too, on the budget registration and login share.
 ``apps/api/tests/test_fr02_password_reset.py`` tests the rest of both routes.
 
-Every per-user test runs from an Employee session and from an Administrator session
+Every per-user test runs from an Applicant session and from an Administrator session
 (``session_client``; CLAUDE.md section 8).
 """
 
@@ -445,7 +445,7 @@ def test_past_the_tagging_rate_every_document_gets_the_same_429_before_its_404_o
 
     Below the rate, with ``contribute_content`` taken from the caller's role, three ids are told
     apart: one naming nothing is the scoped 404; an Administrator-only document is that 404 for the
-    Employee and the 403 for the Administrator, who reads every source (D-66); a document both roles
+    Applicant and the 403 for the Administrator, who reads every source (D-66); a document both roles
     read is the 403. Those three count, as every request the throttle admits does, the rest of the
     budget is spent on ids naming nothing, and then the same three requests are three 429s."""
     client = session_client.client

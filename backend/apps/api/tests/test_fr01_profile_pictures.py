@@ -46,7 +46,7 @@ What these tests hold the build to:
   costs no query per attendee.
 
 The throttle's 429, on POST only, is in ``apps/api/tests/test_throttles.py`` with every other rate.
-Every protected route here is sent requests from an Employee and an Administrator session
+Every protected route here is sent requests from an Applicant and an Administrator session
 (CLAUDE.md section 8 item 2).
 """
 

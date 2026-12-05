@@ -3,7 +3,7 @@
 ``apps/retrieval/tests/test_search.py`` tests the function. This file tests the *route*:
 the grouped shape FR-12's Front-End clause specifies, the status codes, the single
 ``SearchLog`` row, and the one property that only exists once there is a response body —
-that nothing about an out-of-scope source reaches an Employee through it, counts and
+that nothing about an out-of-scope source reaches an Applicant through it, counts and
 totals included.
 
 **Why the leak test reads the raw body.** CLAUDE.md invariant 1 forbids disclosing
@@ -55,7 +55,7 @@ MEETING_TITLE = "Annual leave planning"
 MEETING_TEXT = "The group agreed the annual leave embargo ends in March."
 
 # The Administrator-only document. Its title, its passage and its identifier must not
-# appear anywhere in an Employee's reply, and it must not move an Employee's counts.
+# appear anywhere in an Applicant's reply, and it must not move an Applicant's counts.
 RESTRICTED_TITLE = "Board remuneration review"
 RESTRICTED_TEXT = "Directors accrue annual leave at twice the ordinary rate."
 
@@ -120,7 +120,7 @@ def shared_corpus(employee):
 
 @pytest.fixture
 def restricted_document(administrator):
-    """A matching document an Employee may not see, uploaded by the Administrator."""
+    """A matching document an Applicant may not see, uploaded by the Administrator."""
     return make_document(
         administrator,
         title=RESTRICTED_TITLE,
@@ -136,7 +136,7 @@ def restricted_document(administrator):
 def test_a_search_returns_results_grouped_by_type_with_a_count_per_group(
     session_client, shared_corpus
 ):
-    """FR-12's clause, from an Employee session and from an Administrator session.
+    """FR-12's clause, from an Applicant session and from an Administrator session.
 
     The route carries no role permission beyond the global ``IsAuthenticated`` default, so
     both roles reach it; what differs between them is the scope, which is the next test.
@@ -231,7 +231,7 @@ def test_the_two_roles_are_told_different_counts_for_the_same_term(
 ):
     """One term, one store, two roles, different numbers — and that is by design.
 
-    The Employee's document count is what the Employee can see, not what exists. Counts
+    The Applicant's document count is what the Applicant can see, not what exists. Counts
     come from the post-filter set, so a total can never disclose that there is more
     (CLAUDE.md invariant 1).
     """
@@ -245,7 +245,7 @@ def test_the_two_roles_are_told_different_counts_for_the_same_term(
     assert employee_body["meetings"]["count"] == administrator_body["meetings"]["count"] == 1
     assert employee_body["total_count"] == 2
     assert administrator_body["total_count"] == 3
-    # And the Employee's count agrees with what the Employee can otherwise list.
+    # And the Applicant's count agrees with what the Applicant can otherwise list.
     visible_titles = {d["title"] for d in employee_client.get(DOCUMENTS_URL).json()}
     assert visible_titles == {DOCUMENT_TITLE}
     assert RESTRICTED_TITLE in {
@@ -259,7 +259,7 @@ def test_nothing_about_a_restricted_document_reaches_an_employee(
     """Asserted against the raw rendered body, not the parsed fields.
 
     Title, passage, identifier and department: none of the four may appear anywhere in
-    what the Employee is sent, in any key, including one this test does not know about.
+    what the Applicant is sent, in any key, including one this test does not know about.
     """
     response = employee_client.get(SEARCH_URL, {"q": TERM})
 
@@ -409,7 +409,7 @@ SUMMARY_MODEL = "summarising-model"
 # so wherever one of them turns up, the summary put it there.
 RESTRICTED_SUMMARY = "The committee set the bonus pool at four per cent of profit."
 RESTRICTED_KEY_POINT = "The pool is capped at two million."
-# In the restricted document's TITLE, and in nothing an Employee may read.
+# In the restricted document's TITLE, and in nothing an Applicant may read.
 RESTRICTED_TITLE_TERM = "remuneration"
 
 # In a summary and its key points and nowhere else: no title and no passage holds it.
@@ -434,7 +434,7 @@ def summary_of(result):
 def test_a_document_result_carries_its_summary_its_key_points_and_whether_it_is_partial(
     session_client, shared_corpus
 ):
-    """From an Employee session and from an Administrator session."""
+    """From an Applicant session and from an Administrator session."""
     document, _ = shared_corpus
     summarise(document, summary=SUMMARY, key_points=KEY_POINTS, summary_truncated=True,
               summary_model=SUMMARY_MODEL, summarised_at=timezone.now())
@@ -503,7 +503,7 @@ def test_nothing_of_a_restricted_documents_summary_reaches_an_employee(
     employee_client, administrator_client, shared_corpus, restricted_document
 ):
     """Invariant 1. The summary is read through the scoped query that admitted the result, so an
-    Employee's search that would match the Administrator-only document, by its title or by its
+    Applicant's search that would match the Administrator-only document, by its title or by its
     passage, returns nothing of it, and no word of its summary is anywhere in the body. Asserted
     against the raw body, as the leak test above is."""
     shared, _ = shared_corpus
@@ -515,7 +515,7 @@ def test_nothing_of_a_restricted_documents_summary_reaches_an_employee(
 
     assert by_title.status_code == 200
     assert by_title.json() == {"query": RESTRICTED_TITLE_TERM, **NOTHING_FOUND}
-    # The Employee is shown the summary of the document they may read, and only that one.
+    # The Applicant is shown the summary of the document they may read, and only that one.
     [visible] = by_passage.json()["documents"]["results"]
     assert summary_of(visible) == (SUMMARY, KEY_POINTS, False)
     for response in (by_title, by_passage):

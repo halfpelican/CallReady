@@ -609,9 +609,9 @@ def test_an_out_of_scope_chunk_is_absent_where_a_permitted_passage_is_admitted(d
 
 @pytest.mark.django_db
 def test_the_pipeline_from_both_role_sessions(session_client, document, service):
-    """The same assertions from an Employee session and an Administrator session
+    """The same assertions from an Applicant session and an Administrator session
     (CLAUDE.md section 8 item 2). The restricted chunk is one the asking role may not read:
-    Administrator-only for an Employee and, since D-66, scoped to nobody for an
+    Administrator-only for an Applicant and, since D-66, scoped to nobody for an
     Administrator (``apps/retrieval/tests/scopes.py``), so each run still hides a row."""
     role_name = session_client.role_name
     restricted = make_chunk(
@@ -1028,7 +1028,7 @@ def test_one_surviving_statement_is_an_answer_and_not_path_b(document, service_w
 
 @pytest.mark.django_db
 def test_path_b_from_both_role_sessions(session_client, document, service_with):
-    """Path B from an Employee session and an Administrator session (section 8 item 2).
+    """Path B from an Applicant session and an Administrator session (section 8 item 2).
 
     The passage the model was given is the one this role may read; the statement it
     returned cites a chunk this role may not read, which was never in the prompt and is
@@ -1260,7 +1260,7 @@ def test_a_statement_citing_an_out_of_scope_chunk_cannot_be_verified(document, s
 
 
 def second_document(owner, title="Second"):
-    """Another document of the same owner, visible to Employees, so a test can offer two."""
+    """Another document of the same owner, visible to Applicants, so a test can offer two."""
     return Document.objects.create(
         title=title, file_type="pdf", uploaded_by=owner, visible_to_roles=[APPLICANT_ROLE_NAME]
     )

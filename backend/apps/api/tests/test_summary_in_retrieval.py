@@ -11,7 +11,7 @@ itself, marked ``ai_generated``. These tests read the two payloads that can show
 - ``POST /api/ask`` and the reopened thread: a consulted passage says whether it is AI content
   (``ai_generated``), and its source is the meeting.
 
-And the scope: an Employee reaches nothing of an Administrator-only meeting's summary by either
+And the scope: an Applicant reaches nothing of an Administrator-only meeting's summary by either
 route (invariant 1). The chunk-level rules (the stamp, the cascade, deletion) are in
 apps/meetings/tests/test_summary_index.py.
 """

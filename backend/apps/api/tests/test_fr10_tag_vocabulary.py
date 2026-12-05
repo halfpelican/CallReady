@@ -184,7 +184,7 @@ def test_a_backfilled_restricted_value_stays_out_of_an_employees_options_when_it
     value = Tag.objects.create(tag_name="atlas", dimension=PROJECT_DIMENSION)  # seeded
     carrier = link(value, restricted)  # the only carrier, Administrator-only
     # documents 0011 judges the tag by its one carrier, which names only the Administrator role,
-    # a name 0011 froze and that role still has. ``staff`` names the Employee role as it is called
+    # a name 0011 froze and that role still has. ``staff`` names the Applicant role as it is called
     # today, which 0011's frozen names need not match (apps/core/tests/frozen_role_names.py), and
     # carries no link, so it decides nothing here.
     backfill.mark_withheld_tags_grown(django_apps, None)  # documents 0011, on this data
@@ -271,8 +271,8 @@ def test_a_topic_named_on_restricted_material_stays_out_of_an_employees_options(
     employee, employee_client, administrator_client, restricted, brought_in
 ):
     """The name form grows a Topic it creates, so a new name brought in on Administrator-only
-    material is offered nowhere an Employee reads. Without the mark it would be vocabulary, offered
-    to every Employee because of a link they cannot read. A retired Topic named there is linked and
+    material is offered nowhere an Applicant reads. Without the mark it would be vocabulary, offered
+    to every Applicant because of a link they cannot read. A retired Topic named there is linked and
     left retired, its ``grown`` unchanged (D-128's security review, finding 1): reactivated from
     material some role cannot read, it would be offered again wherever a readable carrier makes it
     eligible. Until that fix it was reactivated and grown here."""

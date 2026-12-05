@@ -11,7 +11,7 @@ holder of ``release_account_locks`` receives adds ``lock`` to each user:
 A requester without the code gets the plain user object, and the list's gate is still
 ``manage_roles``. The lockout rows are prefetched, so the list's queries do not grow with the number
 of locked accounts. The plain user object on every other route is held to its five keys by
-test_login.py, test_register.py and test_roles.py; GET /api/users's own Employee 403 by
+test_login.py, test_register.py and test_roles.py; GET /api/users's own Applicant 403 by
 test_roles.py and test_rbac.py.
 """
 
@@ -196,7 +196,7 @@ def test_an_administrator_role_without_the_code_gets_the_plain_list(
 
 
 def test_an_employee_granted_manage_roles_alone_gets_the_plain_list(employee_client, employee_role, administrator):
-    """The same from an Employee session: a role holding manage_roles and not
+    """The same from an Applicant session: a role holding manage_roles and not
     release_account_locks reads the list, and no account's lock state."""
     RolePermission.objects.create(
         role=employee_role, permission=Permission.objects.get(permission_name=MANAGE_ROLES_PERMISSION)

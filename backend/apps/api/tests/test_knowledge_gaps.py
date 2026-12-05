@@ -8,10 +8,10 @@ the Administrator alone:
 - ``PATCH /api/knowledge-gaps/{id}``: 200 with ``{"status": "Addressed" | "Open"}``, 400 for any
   other value, 404 for an unknown id.
 
-Every route is exercised from an Employee session (403) and an Administrator session (its
+Every route is exercised from an Applicant session (403) and an Administrator session (its
 success and failure codes), so the dual-role matrix stays at 100% (CLAUDE.md section 8 item 2).
 The 403 is a permission check, not a role-name check: revoking the code from the Administrator
-role refuses the Administrator, and granting it to Employee admits the Employee.
+role refuses the Administrator, and granting it to Applicant admits the Applicant.
 
 **No payload carries an asker, a role, a reason or a count of rows left out** (D-107, D-108).
 Leakage is asserted against the raw bytes, not only the parsed fields, as test_dashboard.py does.
@@ -54,7 +54,7 @@ CYCLE_KEYS = {
     "queries_considered", "searches_considered", "entries_created", "entries_updated",
 }
 PANEL_KEYS = {"open_count", "top"}
-# FR-14's keys before FR-19, which an Employee's dashboard must still have exactly.
+# FR-14's keys before FR-19, which an Applicant's dashboard must still have exactly.
 DASHBOARD_KEYS = {"filters", "departments", "indexed_totals", "recent_documents", "recent_meetings", "recent_questions"}
 
 MISSING_PERMISSION = {"detail": f"Your role does not hold the '{REVIEW_KNOWLEDGE_GAPS_PERMISSION}' permission."}

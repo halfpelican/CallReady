@@ -242,7 +242,7 @@ def assert_the_citations_survive_their_chunks(turn, citation, *, doc_id, chunk_i
 def test_a_reprocess_keeps_the_citations_of_every_answer_drawn_from_the_document(
     session_client, monkeypatch
 ):
-    """``POST /api/documents/{id}/reprocess``, from an Employee session and an Administrator
+    """``POST /api/documents/{id}/reprocess``, from an Applicant session and an Administrator
     session — D-30 gives ``contribute_content`` to both roles, so either can reach it.
 
     The sequence is one a user performs on purpose: a document did not fully index, somebody

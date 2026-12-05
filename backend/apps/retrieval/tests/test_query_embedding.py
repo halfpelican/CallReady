@@ -87,7 +87,7 @@ def install(monkeypatch, service):
 
 
 def make_chunk(document, *, index, embedding_model):
-    """An Employee-visible chunk recorded against ``embedding_model``.
+    """An Applicant-visible chunk recorded against ``embedding_model``.
 
     Deliberately small and local: the only thing this module needs from a chunk is
     the pair of columns the candidate filter reads. test_scoping.py owns the fuller

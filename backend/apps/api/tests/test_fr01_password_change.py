@@ -34,7 +34,7 @@ file holds, each from D-137 or from a rule the project already has:
   the page held before the change still works after it.
 
 The ``password_change`` throttle, 10 an hour per user, is tested with the other scopes in
-``apps/api/tests/test_throttles.py``. Every test here that holds a session runs once for an Employee
+``apps/api/tests/test_throttles.py``. Every test here that holds a session runs once for an Applicant
 and once for an Administrator (CLAUDE.md section 8).
 """
 
@@ -93,7 +93,7 @@ UNCHANGED_BODY = {"new_password": ["Your new password must be different from you
 
 @pytest.fixture(params=ROLE_NAMES, ids=ROLE_IDS)
 def account(request):
-    """One user per role, so each test runs for an Employee and for an Administrator."""
+    """One user per role, so each test runs for an Applicant and for an Administrator."""
     return request.getfixturevalue(ROLE_FIXTURES[request.param])
 
 

@@ -1,7 +1,7 @@
 """FR-05 role management: GET /api/roles, GET /api/users, PATCH /api/users/{id}/role
 (docs/api-contract.md, Stage 2), with the audit entry every role change writes.
 
-Every protected route is exercised anonymously (401), from an Employee session and
+Every protected route is exercised anonymously (401), from an Applicant session and
 from an Administrator session (CLAUDE.md section 8 item 2).
 
 FR-05 Server-End: the body is the role's id, not its name ("Receives { user_id,
@@ -183,7 +183,7 @@ def test_role_change_is_403_for_an_employee(employee_client, employee, administr
     assert response.status_code == 403
     employee.refresh_from_db()
     assert employee.role.role_name == APPLICANT_ROLE_NAME
-    # Nor can an Employee demote an Administrator.
+    # Nor can an Applicant demote an Administrator.
     assert change_role(employee_client, administrator, APPLICANT_ROLE_NAME).status_code == 403
     administrator.refresh_from_db()
     assert administrator.role.role_name == ADMINISTRATOR_ROLE_NAME
@@ -467,7 +467,7 @@ def test_a_permitted_non_administrator_cannot_empty_the_administrator_set(
 
     Its condition is requester != target, so the requester must hold manage_roles
     without being an Administrator. Permissions are held against roles (D-14), which
-    makes that reachable by granting the permission to Employee. Without the
+    makes that reachable by granting the permission to Applicant. Without the
     set-level check this request would leave the organisation with no administrator
     and no way to appoint one, because manage_roles is normally held by that role
     alone.

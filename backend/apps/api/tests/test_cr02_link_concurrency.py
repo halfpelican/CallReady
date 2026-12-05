@@ -10,7 +10,7 @@ whichever takes the row first goes first:
 - **The link first.** The delete waits for the row, the link commits, and the delete then removes
   the new link with the document or meeting (Benjamin's ruling 3).
 
-Each order runs twice since S2-3b (C-15): linked by an Employee owner, which leaves the source as
+Each order runs twice since S2-3b (C-15): linked by an Applicant owner, which leaves the source as
 it is, and by an Administrator owner, whose link narrows it to Administrators and re-stamps its
 chunk under the same row lock. Either way the race ends with no source, no chunk and no link.
 
@@ -157,7 +157,7 @@ def add_a_chunk(kind, source):
 def run_race(monkeypatch, kind, first, linker, employee, administrator):
     """``linker`` owns the application and links; the Administrator, who holds manage_documents and
     manage_meetings, deletes. ``first`` names which of the two takes the row first. The source is
-    visible to the Employee role, so an Employee's link leaves it as it is, and an Administrator's
+    visible to the Applicant role, so an Applicant's link leaves it as it is, and an Administrator's
     narrows it to Administrators and re-stamps its chunk (C-15), both under the row lock."""
     source_rules = SOURCES[kind]
     owner = employee if linker == "employee" else administrator

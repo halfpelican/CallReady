@@ -17,12 +17,12 @@
  *
  * - **The walk.** The whole application, with the real routes, guards and auth
  *   provider, is rendered at every path in src/App.jsx's route table, and at `/`,
- *   once as an Employee and once as an Administrator. On the page each ends on,
+ *   once as an Applicant and once as an Administrator. On the page each ends on,
  *   the navigation landmark named "Primary" holds exactly one link whose accessible
  *   name is `TEXT.askNavLabel`, and its `href` is `/ask`. Where the application
  *   sends the user on, the case says where and asserts it: `/`, `/login` and
  *   `/register` send a signed-in user to their dashboard, and the three
- *   Administrator-only paths send an Employee to `/403`.
+ *   Administrator-only paths send an Applicant to `/403`.
  * - **Following the link.** From four of those pages, two for each role, a click on
  *   the link shows the Ask screen at `/ask` in place of the page it was on.
  * - **The route table.** Every `path="…"` in src/App.jsx has a case in the walk as
@@ -34,7 +34,7 @@
  * - **Whether the link can be seen.** jsdom applies no stylesheet. These tests find
  *   the link in the accessibility tree; a CSS rule that hid it, or the navigation,
  *   would not fail them. tests/tabOrder.test.jsx would, on the screens it walks as
- *   an Employee: it reads the stylesheets and fails on any keyboard stop a rule
+ *   an Applicant: it reads the stylesheets and fails on any keyboard stop a rule
  *   hides (break V2 of 12 November, docs/decisions.md D-94's later note).
  * - **An anonymous visitor.** One is offered no Ask link, by design: RequireAuth
  *   would send them to `/login` (src/App.jsx). This file asserts that neither way.

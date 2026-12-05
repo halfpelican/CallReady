@@ -13,7 +13,7 @@ unknown one when it is confirmed or removed again.
 The classification object's ``department_applied_by`` (finding 10) is read here through the classify,
 confirm and detail replies.
 
-Every test runs from an Employee and an Administrator session through ``session_client``; the stub
+Every test runs from an Applicant and an Administrator session through ``session_client``; the stub
 answers ``classify_document`` (apps/ai/testing.py), and no provider is reached.
 """
 

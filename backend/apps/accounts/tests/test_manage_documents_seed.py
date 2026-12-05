@@ -57,7 +57,7 @@ def test_the_seeded_permissions_are_exactly_the_eight_codes(employee_role, admin
     ``review_knowledge_gaps`` (D-107), five until 0008 added ``manage_tags`` (D-119
     finding 5), and six until 0010 added ``release_account_locks`` (FR-03, D-130), each
     Administrator's alone. Seven until 0011 added ``view_knowledge_map`` (FR-20, D-132),
-    which the Employee holds too, as it holds ``contribute_content``."""
+    which the Applicant holds too, as it holds ``contribute_content``."""
     assert permission_names(administrator_role) == {
         MANAGE_ROLES_PERMISSION, CONTRIBUTE_CONTENT_PERMISSION, MANAGE_DOCUMENTS_PERMISSION,
         MANAGE_MEETINGS_PERMISSION, REVIEW_KNOWLEDGE_GAPS_PERMISSION, MANAGE_TAGS_PERMISSION,

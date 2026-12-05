@@ -1,6 +1,6 @@
 /**
  * The route walk: the whole application at every path in src/App.jsx's route table,
- * and at `/`, once as an Employee and once as an Administrator.
+ * and at `/`, once as an Applicant and once as an Administrator.
  *
  * Two requirements have a clause about every page, and each keeps its own
  * assertions in its own file. Both import the walk from here, so there is one
@@ -18,7 +18,7 @@
  * **Each case** says who goes where, which page they end on and at what address.
  * Where the application sends the user on, the case says where: `/`, `/login` and
  * `/register` send a signed-in user to their dashboard, and the three
- * Administrator-only paths send an Employee to `/403`.
+ * Administrator-only paths send an Applicant to `/403`.
  *
  * **Each page** names the routes it asks the API for and no others: a request
  * nothing answers fails the test (tests/setup.js), and a test can hold what was
@@ -479,7 +479,7 @@ export const WALK = [
   ...asEachRole('/forgot-password', FORGOT_PASSWORD),
   // D-137's reset page, the same, at the emailed link's address.
   ...asEachRole(`/reset-password${RESET_LINK_QUERY}`, RESET_PASSWORD),
-  // Behind RequireRole: the Administrator stays, and an Employee is sent to the
+  // Behind RequireRole: the Administrator stays, and an Applicant is sent to the
   // 403 page, having asked the API for nothing (tests/accessDenied.test.jsx).
   ...[
     ['/admin/roles', ROLE_MANAGEMENT],

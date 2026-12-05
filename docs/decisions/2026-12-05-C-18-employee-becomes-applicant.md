@@ -2,7 +2,7 @@
 
 Date: 2026-12-05
 Decided by: Benjamin (rulings of 3 December 2026; plan approved 5 December 2026)
-Status: Decided. S3-0a built (`90d941d`). S3-0b built on 5 December 2026, its server half by `django-backend` and its front-end half by Gemini, for one commit ("Built and measured, S3-0b", below). S3-0c built on 5 December 2026 by `test-engineer` ("Built, S3-0c", at the end). S3-0e, added that day, not built. (Until S3-0b this line said S3-0a was being built and S3-0b was not; until S3-0c it said S3-0c was not built.)
+Status: Decided. S3-0a built (`90d941d`). S3-0b built on 5 December 2026, its server half by `django-backend` and its front-end half by Gemini, for one commit ("Built and measured, S3-0b", below). S3-0c built on 5 December 2026 by `test-engineer` ("Built, S3-0c", at the end). S3-0e, added that day, built that day, its server half by `test-engineer` and its front-end half by Gemini ("Built, S3-0e", at the end). (Until S3-0b this line said S3-0a was being built and S3-0b was not; until S3-0c it said S3-0c was not built; until S3-0e it said S3-0e was not built.)
 Affects: CR-01, CR-06, CR-07; S3-0a, S3-0b, S3-0c, S3-0e, S3-3, S3-4, P-14; `ROLE_NAMES` and `EFFECTIVE_ROLES` in `backend/apps/core/constants.py`; the `roles` table and the `visible_to_roles` columns of `documents`, `content_chunks` and `meetings`; two new migrations; the API's role values; the front end's `ROLES`; C-15's line "No role is renamed", which this replaces; C-17's note that `GET /api/roles` returns the description "Can view and search the knowledge base", which `applications 0004` replaces where it is unedited
 
 ## Decision
@@ -183,3 +183,32 @@ Built by `test-engineer`. One identifier changed and nothing a test does.
 - **The test ids are the same.** The suite collected 7574 ids before and 7574 after. The two sets are equal apart from two ids in `apps/api/tests/test_single_origin.py`, which this ticket does not touch: that file puts a random UUID into a parametrised id, so those two differ on every collection.
 - **The suite.** The full server `pytest`, run by the orchestrator on the tree as committed apart from this note and the backlog: 7574 passed, with dual-role coverage 71 of 71. The front-end suite was not run. No front-end file changed, and although several front-end tests read `backend/apps/core/constants.py`, each reads a constant by name and none reads the four lines this ticket removed, so no front-end result can differ.
 - **Left as they were.** Fixture names, test function names and test ids (decision 5). Four test constants that have the word in their names, defined in eight places. Two hold a list of today's role name: `EMPLOYEE_ONLY` in `test_dashboard.py`, `test_document_browse.py`, `test_visibility_cascade.py` and `test_summary_index.py`, and `EMPLOYEE_SCOPE` in `test_cr06_sync.py`. The other two do not hold the name: `EMPLOYEE_BODIES` in `test_fr10_departments.py` and `test_fr10_tag_create.py` holds request bodies, and `EARLIER_EMPLOYEE_CODES` in `test_view_knowledge_map_seed.py` holds a set of permission codes. The prose in the tests' comments and docstrings, which is S3-0e's. No test stops the alias from being added back.
+
+## Built, S3-0e (5 December 2026)
+
+Benjamin's ruling: comments and docstrings in the tests that name the role "Employee" as it is today say "Applicant". Nothing a test runs changed. The server half was built by `test-engineer`, with four lines changed by the orchestrator; the front-end half by Gemini.
+
+- **Server tests.** 97 Python files, 355 lines, each replaced by one line: every `.py` file under a `tests` folder in `backend/apps/` was in scope, with `backend/conftest.py`. The builder changed 351 lines. The orchestrator changed four more, which the builder had listed as unsure: the clause "D-66 made Administrator generalise …" in `apps/api/tests/test_document_detail.py`, `apps/api/tests/test_fr11_scoping.py`, `apps/retrieval/tests/test_ranking.py` and `apps/retrieval/tests/scopes.py`, which states today's rule and, in the first three, follows a line that already said "Applicant".
+- **The proof that only comments and docstrings changed.** A script using Python's `tokenize` and `ast` compared each changed file with `HEAD`: the same line count and line endings; every token that is not a comment and not a docstring identical, in type, text and position; docstrings on the same rows; every changed character inside a comment or a docstring; and the syntax tree with docstrings blanked identical. It passed on all 97 files, and was run again after the orchestrator's four lines. The builder showed that it can fail, by briefly altering a string literal and the code before an end-of-line comment.
+- **Not touched at all:** `apps/applications/tests/test_migration_0004_role_rename.py`, `apps/core/tests/frozen_role_names.py` and `apps/core/tests/test_role_spelling.py`, which are about the rename.
+- **Front-end tests.** 24 comment lines in ten files under `backend/frontend/tests/`. Every changed line is a comment line; no test title, fixture or variable name, person's name or sample content changed, and nothing under `src/`.
+
+### What still says "Employee" in the tests, counted after S3-0e
+
+The counts in "Left as written", above, are of the tree before this ticket. By the same method, on the tree as committed:
+
+- **Server tests:** 67 lines in 40 files, where there were 421 in 113. 34 are in strings other than docstrings, the same 34 lines as before: names, sample content and the old name pinned on purpose. 25 are in docstrings and 8 in comments, and each of those 33 keeps the word for one of these reasons (line numbers as of 5 December 2026):
+  - *the opening docstrings of the three files not touched* (3): `test_migration_0004_role_rename.py` 1, `frozen_role_names.py` 30 and `test_role_spelling.py` 10;
+  - *a quotation* (5): `apps/accounts/tests/test_contribute_content_seed.py` 51 and `test_view_knowledge_map_seed.py` 98, FR-05's "Administrator generalises Employee"; `test_permissions_seed.py` 3; `apps/api/tests/test_knowledge_map.py` 1513; `apps/api/tests/test_user_directory.py` 7, the Stage 3 audit's finding;
+  - *history, what a review or a defect was before the rename* (14): `apps/api/tests/test_c15_owner_only.py` 544; `test_fr10_reactivation_scope.py` 13; `test_fr10_tag_vocabulary.py` 5, 9, 14, 16 and 25; `test_fr11_scoping.py` 1267; `test_fr11_thread_scope.py` 4; `test_user_directory.py` 14; `apps/documents/tests/test_classification_scheme.py` 188; `apps/retrieval/tests/test_scoping.py` 126 and 143; `apps/retrieval/tests/test_search.py` 317;
+  - *a measurement or run label* (3): `apps/core/tests/test_constants.py` 236; `apps/retrieval/tests/test_pipeline.py` 80 and 1410;
+  - *the rename itself* (4): `apps/accounts/tests/test_manage_meetings_seed.py` 123, `test_release_account_locks_seed.py` 139 and `test_view_knowledge_map_seed.py` 141, which say what the roles row is called while a test stands below the rename; `apps/core/tests/migration_executor.py` 23;
+  - *the name the frozen migrations read* (3): `apps/documents/tests/test_migration_0011_grown_backfill.py` 120; `test_migration_0015_departments.py` 9 and 106;
+  - *a dated decision, in the past tense* (1): `apps/accounts/tests/test_view_knowledge_map_seed.py` 5.
+  One of the 355 changed lines still holds the word: `test_view_knowledge_map_seed.py` 98, where the present-tense part changed and the FR-05 quotation beside it stayed.
+- **Front-end tests:** 61 lines in 37 files, where there were 85 in 39. 41 give the fixture user's name, "Erin Employee"; 10 are test titles; 8 are sample content; and 2 are comments, one quoting a document's title (`knowledgeMap.test.jsx`) and one describing an earlier design in the past tense (`profileCard.test.jsx`).
+
+### The checks
+
+- The server suite collected 7574 test ids before and after the builder's change, the same set once the two random ids in `apps/api/tests/test_single_origin.py` are masked.
+- Run by the orchestrator on the tree as committed, apart from this note and the backlog's tick: `npm run lint` and `npm run build` clean; `npm test` 1381 passed in 71 files; the full server `pytest` 7574 passed, with dual-role coverage 71 of 71.

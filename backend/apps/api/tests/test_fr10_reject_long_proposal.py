@@ -24,7 +24,7 @@ proposing it (``test_fr10_discard_long_topic.py``). So the proposal here is one 
 D-134: the fixture classifies the document through the route, then writes the proposal into the
 record as a run from D-129 until D-134 left it. Until D-134 the fixture made it by a classify.
 
-Every test runs from an Employee and an Administrator session through ``session_client``. The stub
+Every test runs from an Applicant and an Administrator session through ``session_client``. The stub
 answers classification below the classifying model's own threshold, and no provider is reached.
 """
 

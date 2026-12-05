@@ -4,10 +4,10 @@ The contract is docs/api-contract.md, Stage 5, "FR-15 — document repository". 
 D-72 (a separate endpoint sharing one query with the list; Department from the column; facets
 from scoped documents and never from ``Tags``; counts exclude their own dimension's filter; 204
 only for a filter that matches nothing), D-65 (every parameter passes a serializer and is never
-looked up), D-66 (an Administrator's scope includes Employee-only content) and D-71 (the text
+looked up), D-66 (an Administrator's scope includes Applicant-only content) and D-71 (the text
 filter collapses whitespace on both sides).
 
-Every test that involves a role runs from both an Employee and an Administrator session, either
+Every test that involves a role runs from both an Applicant and an Administrator session, either
 through ``session_client`` or with the two clients side by side. Each absence asserted for one
 role has its mirror, a presence for a role the row admits, so a browse that returns nothing to
 anybody cannot pass. Since D-66 the row an Administrator is refused is stamped ``[]``
@@ -223,7 +223,7 @@ def test_administrator_only_documents_are_absent_for_an_employee_and_present_for
 def test_an_employee_only_document_is_in_the_administrators_browse(
     administrator_client, employee_client, employee
 ):
-    """D-66: Administrator generalises Employee in scope, so Employee-only content is theirs too."""
+    """D-66: Administrator generalises Applicant in scope, so Applicant-only content is theirs too."""
     document = add_document("Payroll calendar", uploader=employee, roles=EMPLOYEE_ONLY,
                             department="Payroll")
     tag(document, PROCESS_DIMENSION, "payroll run")

@@ -65,7 +65,7 @@ def meeting_with(*attendees, visible_to_roles=None) -> Meeting:
 
 @pytest.fixture
 def roster():
-    """Six Employees. Two share the first name Alex, two the surname Haddad."""
+    """Six Applicants. Two share the first name Alex, two the surname Haddad."""
     names = ["Alex Morgan", "Alex Petrov", "Jamal Haddad", "Nadia Haddad", "Priya Raman", "Wei Zhang"]
     return {name: person(name) for name in names}
 
@@ -192,7 +192,7 @@ def test_a_registered_namesake_takes_nothing_from_the_attendee(roster):
 
 
 def test_an_attendee_whose_role_cannot_read_the_meeting_is_never_the_owner(roster):
-    """An Employee recorded at a meeting visible to Administrators only cannot see it, so cannot be
+    """An Applicant recorded at a meeting visible to Administrators only cannot see it, so cannot be
     given its work: the item, its passages and the meeting's title would be attributed outside the
     meeting's scope."""
     director = person("Grace Okafor", role_name=ADMINISTRATOR_ROLE_NAME)
@@ -205,7 +205,7 @@ def test_an_attendee_whose_role_cannot_read_the_meeting_is_never_the_owner(roste
 
 
 def test_an_administrator_attendee_can_own_an_item_from_a_meeting_marked_for_employees(roster):
-    """Administrator generalises Employee in scope (D-66), so reads a meeting marked for Employees."""
+    """Administrator generalises Applicant in scope (D-66), so reads a meeting marked for Applicants."""
     director = person("Grace Okafor", role_name=ADMINISTRATOR_ROLE_NAME)
     meeting = meeting_with(roster["Priya Raman"], director, visible_to_roles=[APPLICANT_ROLE_NAME])
 

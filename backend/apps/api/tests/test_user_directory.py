@@ -15,7 +15,7 @@ Employee had no way to populate a picker and the clause was unreachable for them
 
 This is the directory that closes it, and FR-05's list is deliberately untouched:
 the tests below assert both halves, because the fix would be worse than the finding
-if it handed every Employee the role of every colleague.
+if it handed every Applicant the role of every colleague.
 """
 
 import pytest
@@ -74,7 +74,7 @@ def test_fr_05s_user_list_stays_administrator_only(employee_client, administrato
     """The directory must not have relaxed FR-05's list as a side effect.
 
     ``GET /api/users`` carries each person's role and is what role management reads;
-    the contract makes it Administrator-only and an Employee still gets 403.
+    the contract makes it Administrator-only and an Applicant still gets 403.
     """
     assert employee_client.get(USERS_URL).status_code == 403
     assert administrator_client.get(USERS_URL).status_code == 200
@@ -84,7 +84,7 @@ def test_fr_05s_user_list_stays_administrator_only(employee_client, administrato
 
 
 def test_an_employee_can_name_attendees_end_to_end(employee_client, employee, administrator):
-    """FR-09's clause, from an Employee session, by the route the interface takes:
+    """FR-09's clause, from an Applicant session, by the route the interface takes:
     read the directory, take an id, send it with the transcript."""
     from apps.meetings.models import Meeting, MeetingAttendee
 
@@ -114,6 +114,6 @@ def test_an_employee_can_name_attendees_end_to_end(employee_client, employee, ad
     assert MeetingAttendee.objects.filter(meeting=meeting).count() == len(chosen)
     assert set(response.data["attendees"]) == {employee.email, administrator.email}
     # D-16 and CLAUDE.md invariant 3: recording someone as an attendee is a
-    # participation record and grants nothing. The Employee named an Administrator
+    # participation record and grants nothing. The Applicant named an Administrator
     # and that changed no one's access.
     assert employee.role.role_name == APPLICANT_ROLE_NAME

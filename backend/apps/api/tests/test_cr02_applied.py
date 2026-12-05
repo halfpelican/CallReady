@@ -87,7 +87,7 @@ def test_applied_without_the_job_ad_text_is_409_and_nothing_is_written(session_c
 
 
 def test_an_ad_outside_the_callers_scope_is_answered_as_no_ad_at_all(employee_client, employee):
-    """Invariant 1: an Employee owner whose job ad is Administrator-only gets the reply an
+    """Invariant 1: an Applicant owner whose job ad is Administrator-only gets the reply an
     application with no ad gets, byte for byte, so the reply does not say the ad exists."""
     hidden = make_application(employee)
     link_job_ad(hidden, visible_to_roles=[ADMINISTRATOR_ROLE_NAME])

@@ -85,7 +85,7 @@ def test_a_transcript_is_stored_chunked_and_embedded(stub_ai_service):
 
 
 def test_meeting_chunks_carry_the_meetings_visibility_not_its_attendance(employee):
-    """D-16 and CLAUDE.md invariant 3. The attendee is an Employee and the meeting is
+    """D-16 and CLAUDE.md invariant 3. The attendee is an Applicant and the meeting is
     Administrator-only; the chunk records the meeting's roles and nothing about who
     was in the room, because attendance is not an access control."""
     outcome = ingest(roles=[ADMINISTRATOR_ROLE_NAME], attendees=[employee])

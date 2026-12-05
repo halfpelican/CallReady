@@ -41,7 +41,7 @@ JOB_AD_TEXT = (
     "looks wrong. The role starts in February, is based in an imaginary office, and includes "
     "mentoring from a senior analyst. Apply with a resume and a short cover letter."
 )
-# Visible to Employees, which the Administrator reads too (D-66): both roles read it.
+# Visible to Applicants, which the Administrator reads too (D-66): both roles read it.
 BOTH_ROLES_SCOPE = [APPLICANT_ROLE_NAME]
 
 # Allow-listed fiction numbers, as typed and as stored.

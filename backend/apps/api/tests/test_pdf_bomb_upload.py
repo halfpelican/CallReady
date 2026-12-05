@@ -1,7 +1,7 @@
 """A PDF bomb refused through POST /api/documents lands on "Too large to index" (D-81).
 
 The function-level pipeline is covered in ``apps/ingestion/tests/test_pdf_bounds.py``; this
-exercises the same refusal through a real request, from BOTH an Employee and an Administrator
+exercises the same refusal through a real request, from BOTH an Applicant and an Administrator
 session (``session_client``), since FR-08 lets both roles contribute (D-30). The document row
 carries the seventh status, and because every D-81 bound lands on that one status, the front
 end's ``canReprocess`` already refuses the retry for it — asserted in

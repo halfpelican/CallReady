@@ -503,7 +503,7 @@ def test_summarise_now_builds_its_prompt_for_the_documents_own_audience(
     Project that only an Administrator-only document carries is in that document's scheme and must
     not be in the scheme of a document every role reads, so a scheme built for any other audience,
     or the full scheme an empty audience gets, fails one of the two. The test above sends an
-    Employee-only document carrying vocabulary alone, where either would pass."""
+    Applicant-only document carrying vocabulary alone, where either would pass."""
     restricted = Document.objects.create(
         title="Board pack", file_type="txt", uploaded_by=administrator,
         visible_to_roles=[ADMINISTRATOR_ROLE_NAME],

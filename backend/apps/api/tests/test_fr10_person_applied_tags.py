@@ -115,7 +115,7 @@ def without_link_id(response) -> bytes:
 @pytest.fixture
 def restricted(administrator):
     """An Administrator-only document: what it carries is withheld from a document both roles
-    can read, because the Employee in that audience cannot read it (tag_scheme, D-105)."""
+    can read, because the Applicant in that audience cannot read it (tag_scheme, D-105)."""
     return make_document(administrator, title="Board pack", roles=[ADMINISTRATOR_ROLE_NAME])
 
 
@@ -148,7 +148,7 @@ def test_a_tag_that_cannot_be_offered_gets_one_400_whatever_the_reason(session_c
     document = make_document(session_client.user)
     inactive = Tag.objects.create(tag_name="retired project", dimension=PROJECT_DIMENSION, active=False)
     withheld = Tag.objects.create(tag_name="succession planning", dimension=PROJECT_DIMENSION, grown=True)
-    link(withheld, restricted)  # carried only by material the Employee in the audience cannot read
+    link(withheld, restricted)  # carried only by material the Applicant in the audience cannot read
     department = Tag.objects.create(tag_name="people", dimension=DEPARTMENT_DIMENSION)
     cases = {
         "unknown": uuid.uuid4(), "inactive": inactive.pk, "outside the scheme": withheld.pk,
@@ -404,7 +404,7 @@ def option_names(options):
 def test_apply_remove_apply_answers_alike_whether_or_not_a_restricted_topic_exists(
     employee, employee_client, restricted
 ):
-    """The oracle the lead's review found in the 409 rule as first built. An Employee applies a
+    """The oracle the lead's review found in the 409 rule as first built. An Applicant applies a
     Topic name to a document both roles read, removes it and applies it again. While an unlinked
     Topic was vocabulary, the second apply was a 409 for a name nothing else carried and a 201 for
     one carried only by Administrator-only material, and the options in between differed the same
@@ -428,8 +428,8 @@ def test_apply_remove_apply_answers_alike_whether_or_not_a_restricted_topic_exis
 def test_applying_removing_and_applying_a_new_topic_again_is_201_204_409_and_its_id_restores_it(
     session_client,
 ):
-    """The mirror from both roles, each on a document of their own role: the Employee on an
-    Employee-only document, the Administrator on an Administrator-only one. Since the requirements
+    """The mirror from both roles, each on a document of their own role: the Applicant on an
+    Applicant-only document, the Administrator on an Administrator-only one. Since the requirements
     re-audit of ``5377e3a`` a person's removed link is kept and counts, so the name is still offered
     after the removal, applying it again by name is the 409 that names it, and applying its id
     restores the same link: 200 (``_apply_link``)."""
@@ -455,7 +455,7 @@ def test_applying_removing_and_applying_a_new_topic_again_is_201_204_409_and_its
 def test_apply_remove_apply_answers_alike_for_a_new_a_restricted_and_a_retired_seeded_topic(
     employee, employee_client, restricted
 ):
-    """Three runs of the Employee's sequence, each undone before the next: a name nothing has, a
+    """Three runs of the Applicant's sequence, each undone before the next: a name nothing has, a
     Topic carried only by Administrator-only material, and a retired, seeded, unlinked Topic. Since
     the requirements re-audit of ``5377e3a`` a person's removed link is kept and counts, so each run
     answers 201, 204, 409 and lists the name after the removal: the same answers in every variant,

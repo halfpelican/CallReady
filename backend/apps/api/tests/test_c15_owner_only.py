@@ -11,7 +11,7 @@ link narrows nothing; nothing widens it back.
 
 What these tests prove, from both roles:
 
-- **An Employee session gets nothing of an Administrator owner's linked material from the 14
+- **An Applicant session gets nothing of an Administrator owner's linked material from the 14
   surfaces probed here** (``SURFACES``): the documents list, a document's detail, its download,
   browse with its tag facet, keyword search, the answer path, the knowledge map with its tag and
   attendee nodes, the map's evidence view, the dashboard, the meetings list, a meeting's detail,
@@ -22,14 +22,14 @@ What these tests prove, from both roles:
   action-item edit and delete) resolve their item through the same scoped lookups, and
   ``test_source_rows_fail_closed.py`` probes each of them against a source outside the caller's
   scope; they are not repeated here.
-- **An Employee owner's link narrows to the Employee role and needs no permission**, and an
+- **An Applicant owner's link narrows to the Applicant role and needs no permission**, and an
   Administrator still reads the material: the platform's effective roles (D-66; C-15, "cannot shut
   out an Administrator").
 - The permission path and its order, the single role read, the guard against widening, refusals,
   unlinking, rollback, and three consequences C-15's brief names: a second owner of another role
   hiding the item from the first, an item on several of one owner's applications narrowed once,
   and the owner still reading what their link narrowed. The upload's duplicate check is pinned as
-  the one platform route through which an Employee still learns that owner-only bytes exist.
+  the one platform route through which an Applicant still learns that owner-only bytes exist.
 
 Every title and text is synthetic. The answer path runs on a stub service: no network, no key.
 """
@@ -174,7 +174,7 @@ def link_by_route(client, application, material):
 
 @pytest.fixture
 def narrowed(administrator, administrator_client, employee):
-    """An Administrator owner's application linking, through the routes, a document an Employee
+    """An Administrator owner's application linking, through the routes, a document an Applicant
     uploaded and a meeting, both visible to both roles until then."""
     material = Material(employee)
     material.application = make_application(administrator)
@@ -196,9 +196,9 @@ def test_an_administrator_owners_link_narrows_both_and_every_chunk(narrowed):
 def test_an_employee_owners_link_narrows_to_the_employee_role_with_no_permission(
     employee, employee_client, administrator_client
 ):
-    """The Employee role holds neither manage_documents nor manage_meetings, and needs neither:
-    narrowing a both-roles source to the Employee role takes access from no role, since
-    Administrators read Employee material (D-66). An Administrator then still reads both."""
+    """The Applicant role holds neither manage_documents nor manage_meetings, and needs neither:
+    narrowing a both-roles source to the Applicant role takes access from no role, since
+    Administrators read Applicant material (D-66). An Administrator then still reads both."""
     material = Material(employee)
     application = make_application(employee)
 
@@ -221,7 +221,7 @@ def test_a_target_visible_to_exactly_the_owners_role_is_left_alone(administrator
     assert Document.objects.get(pk=document.pk).visible_to_roles == ADMINISTRATOR_ONLY
 
 
-# --- An Employee session gets nothing of it, from any platform surface -------------------------------
+# --- An Applicant session gets nothing of it, from any platform surface -------------------------------
 
 
 class CitingService:
@@ -350,7 +350,7 @@ def test_the_administrators_application_stays_404_to_the_employee(narrowed, empl
 
 def test_the_upload_duplicate_check_still_tells_an_employee_the_bytes_exist(narrowed, employee_client, upload):
     """A known disclosure, pinned so that it stays known: FR-08's duplicate check compares content
-    hashes across every scope, the existence oracle D-33 records and accepts. An Employee who
+    hashes across every scope, the existence oracle D-33 records and accepts. An Applicant who
     uploads the same bytes as an owner-only document gets the 409 and so learns that those bytes
     are stored. C-15 leaves the platform's upload route unchanged, so S2-3b cannot close it."""
     stored = (FIXTURE_CORPUS / "sample.txt").read_bytes()
@@ -422,7 +422,7 @@ def test_without_the_permission_a_narrowing_that_takes_nothing_still_links(
 def test_the_scopes_404_comes_before_the_403(employee, employee_client, monkeypatch):
     """D-73's order: a target outside the caller's scope is the 404, whatever the permission would
     say. With the shipped mapping no target outside a caller's scope could need the permission, so
-    the test makes every narrowing count as taking access from a role. The Employee holds neither
+    the test makes every narrowing count as taking access from a role. The Applicant holds neither
     delete permission: a target they read is then the 403, and one they cannot read is still the
     404, the body an unknown id gets, so the 403 never says that a hidden target exists."""
     import apps.api.application_views as application_views
@@ -448,7 +448,7 @@ def test_the_narrowings_403_comes_before_the_links_own_409(
     administrator, administrator_client, administrator_role, employee
 ):
     """A document already on the application, set down without narrowing so it is still visible to
-    both roles: re-linking it would narrow it and take access from Employees, so without the
+    both roles: re-linking it would narrow it and take access from Applicants, so without the
     permission the reply is the 403, not 409 document_already_linked."""
     revoke(administrator_role, MANAGE_DOCUMENTS_PERMISSION)
     application = make_application(administrator)
@@ -503,7 +503,7 @@ def change_role_after_authentication(monkeypatch, user, role):
 def test_the_permission_is_decided_on_the_role_read_at_the_top_not_at_authentication(
     employee, employee_client, administrator_role, monkeypatch
 ):
-    """The request is authenticated as an Employee, who lacks manage_documents, and the users row
+    """The request is authenticated as an Applicant, who lacks manage_documents, and the users row
     then says Administrator. The route's single read sees the Administrator: its scope, its
     narrowed list and its permission decision all follow, so the link is made and the document
     narrowed to Administrators. Decided on the authentication-time role it would be the 403."""
@@ -520,8 +520,8 @@ def test_the_permission_is_decided_on_the_role_read_at_the_top_not_at_authentica
 
 def test_the_narrowed_list_is_the_role_read_at_the_top(administrator, administrator_client, employee_role,
                                                        employee, monkeypatch):
-    """The other way round: authenticated as an Administrator, read as an Employee. The narrowed
-    list is the Employee role's, and no permission is asked, since nobody loses access."""
+    """The other way round: authenticated as an Administrator, read as an Applicant. The narrowed
+    list is the Applicant role's, and no permission is asked, since nobody loses access."""
     application = make_application(administrator)
     document = make_document(employee, visible_to_roles=BOTH)
     change_role_after_authentication(monkeypatch, administrator, employee_role)
@@ -537,10 +537,10 @@ def test_a_demotion_during_the_request_cannot_make_the_link_widen(
     administrator, administrator_client, employee_role, employee, monkeypatch
 ):
     """The race the review found, after the fix: an Administrator links an Administrator-only
-    document, and another Administrator demotes them to Employee between the route's role read and
+    document, and another Administrator demotes them to Applicant between the route's role read and
     the narrowing (here, just before ``link_document`` runs). Every decision was made on the single
     read, so the narrowed list is still the Administrator role's: the document stays
-    Administrator-only, its chunk unchanged, and no Employee reads it. Before the fix the narrowing
+    Administrator-only, its chunk unchanged, and no Applicant reads it. Before the fix the narrowing
     re-read the role, found the Employee, and rewrote the document to the Employee role. The reply
     is the 201 the role as read earns: the guard has nothing to refuse, because nothing widens."""
     import apps.api.application_views as application_views
@@ -727,9 +727,9 @@ def test_deleting_the_application_leaves_the_narrowing(narrowed, administrator_c
 def test_a_second_owner_of_another_role_hides_it_from_the_first(
     employee, employee_client, administrator, administrator_client
 ):
-    """An Employee owner links a job ad and a meeting and marks the application Applied; an
+    """An Applicant owner links a job ad and a meeting and marks the application Applied; an
     Administrator owner then links the same two, which narrows both to Administrators. The
-    Employee's links become hidden ones (C-14): gone from the detail, their removal the 404, and,
+    Applicant's links become hidden ones (C-14): gone from the detail, their removal the 404, and,
     outside Draft, the job ad's slot still held, which ruling 5 accepts as the one disclosure."""
     ad = make_document(employee, title="Synthetic shared ad", visible_to_roles=BOTH)
     meeting = make_meeting(title="Synthetic shared call", visible_to_roles=BOTH)

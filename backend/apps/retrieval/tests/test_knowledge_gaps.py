@@ -882,7 +882,7 @@ def test_on_voyage_a_role_that_reads_nothing_has_its_questions_left_out(voyage_c
     embedded either, so they cost no provider call and cannot fail the cycle."""
     rows = [
         ask(contractor, V_RESTRICTED_BELOW, at=hours_ago(3)),  # nothing admitted
-        ask(contractor, V_READABLE_ABOVE, at=hours_ago(2)),  # a passage Employees read
+        ask(contractor, V_READABLE_ABOVE, at=hours_ago(2)),  # a passage Applicants read
         ask(contractor, V_RESTRICTED_ABOVE, at=hours_ago(1)),
     ]
 

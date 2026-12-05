@@ -18,7 +18,7 @@ path A without generation being called, from both roles, and none of the meeting
 including a later chunk that held the answer (item 9a's lesson). The FR-12 record of what was
 answered before the delete survives with its chunk null (D-67).
 
-Both roles reach the route: the Administrator's 204 and the Employee's 403, and the 404 from each.
+Both roles reach the route: the Administrator's 204 and the Applicant's 403, and the 404 from each.
 ``apps/meetings/tests/test_deletion.py`` tests the deletion function itself: its rollback inside
 an enclosing transaction, its isolation by source type and its lock.
 """
@@ -223,7 +223,7 @@ def test_an_administrator_deletes_a_meeting_and_everything_derived_from_it(
 
 
 def test_an_administrator_can_delete_a_meeting_visible_only_to_employees(administrator_client):
-    """D-66 puts every Employee-only meeting in an Administrator's scope, so none is undeletable
+    """D-66 puts every Applicant-only meeting in an Administrator's scope, so none is undeletable
     (D-99, as D-73 says of documents)."""
     meeting = stored_meeting(roles=[APPLICANT_ROLE_NAME])
 
@@ -233,7 +233,7 @@ def test_an_administrator_can_delete_a_meeting_visible_only_to_employees(adminis
 
 
 def test_an_employee_whose_role_is_granted_manage_meetings_may_delete(employee_client, employee_role):
-    """D-14: the permission is the role's. Granted to Employee, it admits an Employee."""
+    """D-14: the permission is the role's. Granted to Applicant, it admits an Applicant."""
     grant(employee_role, MANAGE_MEETINGS_PERMISSION)
     meeting = stored_meeting()
 
@@ -249,7 +249,7 @@ def test_an_employee_gets_403_on_a_meeting_in_scope_and_nothing_is_deleted(
     employee_client, employee, django_capture_on_commit_callbacks
 ):
     meeting = stored_meeting(attendees=[employee])
-    # The premise: the Employee may see it, so the 403 is about the permission and nothing else.
+    # The premise: the Applicant may see it, so the 403 is about the permission and nothing else.
     assert detail(employee_client, meeting.id).status_code == 200
 
     with django_capture_on_commit_callbacks(execute=True) as callbacks:
@@ -297,9 +297,9 @@ def test_an_employee_granted_manage_documents_still_cannot_delete_a_meeting(
 
 
 def test_unknown_and_out_of_scope_are_both_404_and_never_403(session_client, employee):
-    """D-99's order, D-73's, from both roles. For the Employee the meeting is Administrator-only
+    """D-99's order, D-73's, from both roles. For the Applicant the meeting is Administrator-only
     and the role lacks ``manage_meetings`` too, so a check in the other order would answer 403 and
-    confirm the meeting exists. For the Administrator it is stamped ``[]`` (D-66). The Employee
+    confirm the meeting exists. For the Administrator it is stamped ``[]`` (D-66). The Applicant
     attended it, which changes nothing (D-16)."""
     restricted = stored_meeting(title="Board remuneration", attendees=[employee],
                                 roles=unreadable_scope(session_client.role_name))
@@ -318,7 +318,7 @@ def test_an_employee_gets_404_for_an_administrator_only_meeting_even_holding_the
     employee_client, employee_role, employee
 ):
     """Scope is resolved before the permission, so holding the permission never widens what can be
-    deleted: an Employee whose role holds ``manage_meetings`` still cannot reach an
+    deleted: an Applicant whose role holds ``manage_meetings`` still cannot reach an
     Administrator-only meeting, and is answered as for an id that names nothing."""
     grant(employee_role, MANAGE_MEETINGS_PERMISSION)
     restricted = stored_meeting(title="Board remuneration", roles=[ADMINISTRATOR_ROLE_NAME],
@@ -533,7 +533,7 @@ def test_can_delete_is_true_for_an_administrator_and_false_for_an_employee(sessi
 def test_can_delete_follows_manage_meetings_not_the_role_name_or_manage_documents(
     employee_client, administrator_client, employee_role, administrator_role
 ):
-    """D-14: permissions are held against roles. Granting ``manage_meetings`` to Employee and
+    """D-14: permissions are held against roles. Granting ``manage_meetings`` to Applicant and
     revoking it from Administrator moves ``can_delete`` on the next request, both ways, and the
     Administrator's ``manage_documents``, which it keeps, does not hold it up."""
     meeting = stored_meeting()

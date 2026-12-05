@@ -26,7 +26,7 @@ The apply layer's own tests, every confidence and both models' thresholds, are i
 apps/documents/tests/test_classification_d128.py. A proposal stored before D-134 is still rejected
 through the route: apps/api/tests/test_fr10_reject_long_proposal.py.
 
-Every test runs from an Employee and an Administrator session through ``session_client``. The stub
+Every test runs from an Applicant and an Administrator session through ``session_client``. The stub
 answers classification below the classifying model's own threshold, and no provider is reached.
 """
 

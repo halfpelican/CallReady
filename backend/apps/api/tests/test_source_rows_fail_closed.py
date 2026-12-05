@@ -35,7 +35,7 @@ source rows, asserting each carries the predicate". This is that test, in three 
    raw save (``loaddata``), a direct ``save_base()`` call, a data migration's historical
    model, and a direct write to a chunk's own column. That last is how this fixture builds
    the state: a plain ``ContentChunk`` UPDATE, because that model carries no cascade.
-   ``bulk_create(update_conflicts=True)`` reached the state too, until D-144. From an Employee
+   ``bulk_create(update_conflicts=True)`` reached the state too, until D-144. From an Applicant
    session each route must not disclose the source: absent from a list, 404 on a detail. Each
    absence has its mirror — the Administrator, whom the source admits, is shown it — so a
    route returning nothing to anybody cannot pass.
@@ -277,10 +277,10 @@ class Disagreement:
 
     @property
     def traces(self) -> tuple[str, ...]:
-        """What an Employee's bytes must never carry: each source's title and identifier.
+        """What an Applicant's bytes must never carry: each source's title and identifier.
 
         Not the chunk identifiers and not the passage text: the chunk stamp admits those to
-        the Employee, so the answer path legitimately sends them (see the module docstring).
+        the Applicant, so the answer path legitimately sends them (see the module docstring).
         """
         return (
             DOCUMENT_TITLE,
@@ -318,7 +318,7 @@ def disagreement(administrator):
     # cascades nowhere: the sources still say Administrator-only.
     ContentChunk.objects.filter(id__in=[chunk.id for chunk in chunks]).update(visible_to_roles=BOTH_ROLES)
 
-    # The premise, asserted rather than assumed: the chunk predicate admits the Employee and
+    # The premise, asserted rather than assumed: the chunk predicate admits the Applicant and
     # the source predicate does not. Without both halves the tests below test nothing.
     assert {chunk.id for chunk in chunks} <= set(
         scoped_chunks(role_name=APPLICANT_ROLE_NAME).values_list("id", flat=True)
@@ -382,7 +382,7 @@ def _downloads(client, case, monkeypatch):
     """FR-15's download (D-75) returns the original's bytes and can consult only the document's
     own stamp, because the original is one file: exactly the case this fixture builds."""
     _store_an_original(case.document)
-    # The premise, still: the Employee's chunk predicate admits this document's chunk.
+    # The premise, still: the Applicant's chunk predicate admits this document's chunk.
     assert scoped_chunks(role_name=APPLICANT_ROLE_NAME).filter(source_id=case.document.id).exists()
     response = client.get(f"/api/documents/{case.document.id}/download")
     if response.streaming:
@@ -468,14 +468,14 @@ def _maps(client, case, monkeypatch):
     assert response.status_code == 200
     raw = response.content.decode()
     # Beside the sources' own traces: the tag, the attendee, and the document's uploader, who is
-    # known to an Employee's map only through this document.
+    # known to an Applicant's map only through this document.
     linked = (MAP_TAG, str(tag.id), MAP_ATTENDEE, str(attendee.id), str(case.document.uploaded_by_id))
     return case.disclosed_in(response) or any(trace in raw for trace in linked)
 
 
 # The map's second view (D-138): a claim and the passage it cites. The fixture has no answer, so
 # the probe records one that cites each disagreeing source's chunk. The chunks are stamped for the
-# Employee and their sources are not, and a passage is named by its source's title.
+# Applicant and their sources are not, and a passage is named by its source's title.
 EVIDENCE_CLAIM = "The chair has two succession candidates."
 EVIDENCE_ASKER_ADDRESS = "evidence.asker@example.com"
 
@@ -505,8 +505,8 @@ def _evidence(client, case, monkeypatch):
 # FR-10's routes (D-105) act on a document by id, so each is a status-code probe like the delete:
 # 404 says nothing, anything else confirms the id is real. Each probe first gives the disagreeing
 # document what its route acts on (an analysis, a proposal, a tag link), so that the
-# Administrator's mirror reaches the work and answers non-404, and the Employee's 404 can only be
-# the scope's. contribute_content is held by both roles, so the Employee's 404 is not a 403 hidden
+# Administrator's mirror reaches the work and answers non-404, and the Applicant's 404 can only be
+# the scope's. contribute_content is held by both roles, so the Applicant's 404 is not a 403 hidden
 # behind one: it is resolved before the permission (D-73's order).
 PROPOSED_TOPIC = "succession planning"
 # The proposed-tags routes' body (D-128): the proposal's dimension and value.
@@ -548,7 +548,7 @@ def _acts_on(method, path, body=None, prepare=None):
 # delete: 404 says nothing, anything else confirms the id is real. The fixture's transcript is a
 # sentence, under FR-16's minimum, so the Administrator's mirror on both summary routes is the
 # 422, which no provider call precedes; the action-item routes are given an item to act on.
-# contribute_content is held by both roles, so the Employee's 404 is the scope's and not a 403
+# contribute_content is held by both roles, so the Applicant's 404 is the scope's and not a 403
 # hidden behind one: it is resolved before the permission (D-73's order).
 def _action_item(meeting) -> ActionItem:
     item, _ = ActionItem.objects.get_or_create(
@@ -571,7 +571,7 @@ def _acts_on_meeting(method, path, body=None):
 # by title and identifier, and so do the edit and the status change, which return the detail. Each
 # probe gives the caller an application of their own, and for the reads and the unlinks sets down
 # its links to the disagreeing sources directly, as a link made before the sources were narrowed
-# would be: the Employee could not make them through the route, which is what the link probes test.
+# would be: the Applicant could not make them through the route, which is what the link probes test.
 def _own_application(client):
     from apps.applications.models import Application
 
@@ -598,7 +598,7 @@ def _changes_status(client, case, monkeypatch):
     or does not. Then Applied: accepted only if the job ad counts, which it must only for a caller
     the document's own row admits, since the rule reads through scoped_documents and never the
     chunk stamp. Neither alone is enough: an "or" would pass an Administrator for whom the rule
-    never counts the ad, and an "and" would pass an Employee for whom it always does."""
+    never counts the ad, and an "and" would pass an Applicant for whom it always does."""
     application = _own_application_linking(client, case, kind="job_ad")
     ExtractedContent.objects.create(document=case.document, extracted_text=DOCUMENT_TEXT)
     url = f"/api/applications/{application.pk}/status"
@@ -684,7 +684,7 @@ ROUTES_RETURNING_SOURCE_ROWS = {
     ("api/documents/browse", "GET"): _browses,
     # FR-15's delete returns no row, but its status code is one: 404 says nothing, while 403 or
     # 204 confirms the id is real. Scope is resolved before the permission (D-73), so the
-    # Employee, who also lacks manage_documents, must get 404; the Administrator's mirror is the
+    # Applicant, who also lacks manage_documents, must get 404; the Administrator's mirror is the
     # 204, and the document is then deleted.
     ("api/documents/<uuid:pk>", "DELETE"): _is_found(
         lambda case: f"/api/documents/{case.document.id}", method="delete"
@@ -692,12 +692,12 @@ ROUTES_RETURNING_SOURCE_ROWS = {
     # FR-15's download (D-75): the stored original, scoped by the document's own stamp alone.
     ("api/documents/<uuid:pk>/download", "GET"): _downloads,
     # Meeting deletion (D-99), the same as the document delete's: scope before manage_meetings,
-    # so the Employee gets 404 and the Administrator's mirror is the 204.
+    # so the Applicant gets 404 and the Administrator's mirror is the 204.
     ("api/meetings/<uuid:pk>", "DELETE"): _is_found(
         lambda case: f"/api/meetings/{case.meeting.id}", method="delete"
     ),
     # FR-10 (D-105). Classify: the document has no extracted text, so the Administrator's mirror is
-    # the 422, which no provider call precedes; the Employee's answer is the scope's 404.
+    # the 422, which no provider call precedes; the Applicant's answer is the scope's 404.
     ("api/documents/<uuid:pk>/classify", "POST"): _acts_on("post", lambda case: "classify"),
     ("api/documents/<uuid:pk>/classification", "POST"): _acts_on(
         "post", lambda case: "classification", prepare=_classified
@@ -715,7 +715,7 @@ ROUTES_RETURNING_SOURCE_ROWS = {
         "post", lambda case: "proposed-tags/reject", body=PROPOSAL_BODY, prepare=_classified,
     ),
     # A person applies a tag (D-105's dated note of 10 November 2026, night): a new Topic, so the
-    # Administrator's mirror is the 201 and the Employee's answer is the scope's 404.
+    # Administrator's mirror is the 201 and the Applicant's answer is the scope's 404.
     ("api/documents/<uuid:pk>/tags", "POST"): _acts_on(
         "post", lambda case: "tags", body={"dimension": "Topic", "tag_name": "board succession"}
     ),
@@ -738,7 +738,7 @@ ROUTES_RETURNING_SOURCE_ROWS = {
     ("api/applications/<uuid:pk>", "PATCH"): _application_detail("patch", body={"notes": "Minuted."}),
     # The status change: the detail it returns, and the Applied rule's read of the job ad.
     ("api/applications/<uuid:pk>/status", "POST"): _changes_status,
-    # Linking returns the linked document or meeting; the Employee's answer is the scope's 404.
+    # Linking returns the linked document or meeting; the Applicant's answer is the scope's 404.
     ("api/applications/<uuid:pk>/documents", "POST"): _links_to_application(
         "documents", lambda case: {"document": str(case.document.id), "kind": "other"}
     ),

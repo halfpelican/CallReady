@@ -25,8 +25,8 @@ document and one value and differ only in what existed beforehand. The file was 
 when the classifier itself created such a value at or above the threshold.
 
 ``grown`` is what keeps a Topic a person brings in on an Administrator-only document away from every
-document an Employee reads (``tag_scheme``). A Topic confirmed on an Employee-visible document is
-offered to Employee-visible documents. Both are shown through the routes, from both roles, with the
+document an Applicant reads (``tag_scheme``). A Topic confirmed on an Applicant-visible document is
+offered to Applicant-visible documents. Both are shown through the routes, from both roles, with the
 stub recording the scheme each prompt was built from. No provider is reached.
 """
 
@@ -59,7 +59,7 @@ THRESHOLD = confidence_threshold(STUB_CHAT_MODEL)
 CONFIDENCES = {"at-threshold": THRESHOLD, "below-threshold": round(THRESHOLD - EPSILON, 3)}
 VALUE = "harbour upgrade"
 
-# What existed before the classification, as an Employee reading the document cannot tell apart.
+# What existed before the classification, as an Applicant reading the document cannot tell apart.
 STATES = (
     "no tag has it",
     "an active grown tag only administrator-only material carries",
@@ -164,10 +164,10 @@ def shown_to_the_model(stub):
 def test_an_employee_observes_the_same_whatever_a_value_outside_the_scheme_is(
     session_client, employee_client, administrator, stub_ai_service, dimension, side
 ):
-    """The document is the Employee's to read. It is classified by the session's role, and observed by
-    the Employee: the classify reply, the detail, the browse, and the scheme shown to the model. A
+    """The document is the Applicant's to read. It is classified by the session's role, and observed by
+    the Applicant: the classify reply, the detail, the browse, and the scheme shown to the model. A
     Topic is held at either confidence, and the session's role then confirms it, which is when its
-    Tag is created, linked or brought back (``confirm_proposed_tag``). That reply, and the Employee's
+    Tag is created, linked or brought back (``confirm_proposed_tag``). That reply, and the Applicant's
     detail and browse after it, are observed as well. A Project or Process value is discarded and
     never shown (D-129)."""
     confidence = CONFIDENCES[side]
@@ -257,7 +257,7 @@ def test_a_topic_confirmed_on_administrator_only_material_is_offered_only_to_adm
     created = proposed_and_confirmed(administrator_client, stub_ai_service, board, "Merger Talks")
 
     assert (created.active, created.grown) == (True, True)
-    # Withheld from every document an Employee reads: its scheme, its options as either role reads
+    # Withheld from every document an Applicant reads: its scheme, its options as either role reads
     # them, and the scheme its classification prompt is built from.
     for document in (staff, shared):
         assert "merger talks" not in tag_scheme(document).tags[TOPIC_DIMENSION], document.title
@@ -275,7 +275,7 @@ def test_a_topic_confirmed_on_administrator_only_material_is_offered_only_to_adm
 def test_a_topic_confirmed_on_an_employee_visible_document_is_offered_to_employee_visible_documents(
     employee, administrator, employee_client, administrator_client, stub_ai_service
 ):
-    """An Administrator reads all an Employee reads (D-66), so a value an Employee-visible document
+    """An Administrator reads all an Applicant reads (D-66), so a value an Applicant-visible document
     carries is readable by every role: offered to every audience, Administrator-only included."""
     staff = make_document(employee, title="Staff handbook", roles=[APPLICANT_ROLE_NAME])
     other_staff = make_document(employee, title="Rostering guide", roles=[APPLICANT_ROLE_NAME])

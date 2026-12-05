@@ -6,7 +6,7 @@ Departments are the fourth dimension of FR-10's scheme. The list is the scheme t
 upload field stays free text.
 
 Every route is behind ``manage_tags``, which accounts 0008 gives the Administrator alone, checked as a
-permission class, so the order is: 401 without a session; 403 for the Employee, before the body is
+permission class, so the order is: 401 without a session; 403 for the Applicant, before the body is
 read and before the throttle counts the request; then, for the Administrator, the "tagging" throttle
 (the POST only), the body's 400 keyed on ``name``, and the 404, 409, 201, 200 or 204.
 
@@ -24,7 +24,7 @@ read and before the throttle counts the request; then, for the Administrator, th
   scheme. A department in use on documents but not listed is not offered to the classifier, and one
   retired or deleted while the provider is being called is discarded, not written (finding F2).
 - **Invariant 1:** a hidden (grown) department, seeded by ``documents 0015`` from Administrator-only
-  documents, is offered only to an audience that reads everything (finding F1). An Employee-visible
+  documents, is offered only to an audience that reads everything (finding F1). An Applicant-visible
   document's prompt scheme and department outcome are the same whether or not the hidden row exists,
   even when a reader makes that document, or another they read, carry the hidden name themselves.
 
@@ -218,7 +218,7 @@ EMPLOYEE_BODIES = {
 
 @pytest.mark.parametrize("body", sorted(EMPLOYEE_BODIES))
 def test_an_employee_is_refused_before_the_body_is_read(employee_client, body):
-    """``manage_tags`` is a permission class, so the Employee's 403 comes before the 400, 409 or 200
+    """``manage_tags`` is a permission class, so the Applicant's 403 comes before the 400, 409 or 200
     a body would earn: the same 403, whatever was sent, and nothing changes."""
     Department.objects.create(name="Finance")
     Department.objects.create(name="Legal", active=False, grown=True)
@@ -497,12 +497,12 @@ def test_a_hidden_department_seeded_from_administrator_only_documents_is_never_i
 ):
     """``documents 0015``'s own seed, run here on the rows it would find: "Board Office" is carried only
     by an Administrator-only document, so it is seeded grown, and "People" by a document every role
-    reads, so it is vocabulary. Here the Employee-visible document carries no department: its prompt
+    reads, so it is vocabulary. Here the Applicant-visible document carries no department: its prompt
     does not list the hidden name, so the stub, which suggests from the prompt, does not suggest it,
     and a reply naming it anyway is discarded and never written, as a name in no list is. The
-    Administrator-only document's prompt lists it. That the Employee-visible document's scheme and
+    Administrator-only document's prompt lists it. That the Applicant-visible document's scheme and
     outcome stay the same when a reader makes a readable document carry the hidden name is the next
-    test's (D-129's security review, finding F1). The Employee-visible document is classified from
+    test's (D-129's security review, finding F1). The Applicant-visible document is classified from
     both roles; the Administrator-only one by the one role that reads it."""
     # The two documents the frozen seed reads name the roles as 0015 knows them
     # (apps/core/tests/frozen_role_names.py). Nothing after the seed depends on either: the
@@ -559,7 +559,7 @@ def copy_a_listed_department(title, text, scheme):
 def test_a_reader_who_makes_a_document_carry_a_hidden_department_learns_nothing_from_it(
     session_client, administrator, administrator_client, stub_ai_service, planted_by
 ):
-    """Finding F1. A reader gives an Employee-visible document a department as free text, at upload or
+    """Finding F1. A reader gives an Applicant-visible document a department as free text, at upload or
     through the confirm/edit control, and classifies. The prompt scheme, the suggestion, the outcome
     and the department are the same whether a hidden (grown) "Projects" exists or no row has the
     name: a grown department is offered only to an audience that reads everything, and a document a

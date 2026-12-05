@@ -1,6 +1,6 @@
 """The dual-role coverage matrix (CLAUDE.md section 8 item 2; Objective 01).
 
-Objective 01 requires 100% of protected endpoints exercised from both an Employee
+Objective 01 requires 100% of protected endpoints exercised from both an Applicant
 session and an Administrator session. This pytest plugin, registered from the
 root conftest.py, turns that number into a generated fact rather than a hand-kept
 list:
@@ -24,7 +24,7 @@ list:
   user the server resolved from the token. Nothing here lets a session reach such a route.
 
 - Verdict. In the terminal summary the matrix is printed (one row per endpoint:
-  anonymous / Employee / Administrator, with the statuses seen) followed by the
+  anonymous / Applicant / Administrator, with the statuses seen) followed by the
   percentage of protected endpoints exercised from both roles. On a full run of the
   suite, anything under 100% makes the session exit non-zero, even when every test
   passed. On a partial run (a path, -k, -m, --lf, --deselect, -x) the matrix is

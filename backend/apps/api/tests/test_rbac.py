@@ -165,7 +165,7 @@ PERMISSIONED_ROUTES = {
     "transcription-status": CONTRIBUTE_CONTENT_PERMISSION,
     "transcription-list": CONTRIBUTE_CONTENT_PERMISSION,
     # FR-03's release (D-130): release_account_locks, a permission_classes entry, so the 403
-    # comes before the lookup and an Employee cannot probe user ids.
+    # comes before the lookup and an Applicant cannot probe user ids.
     "user-unlock": RELEASE_ACCOUNT_LOCKS_PERMISSION,
     # FR-20 (D-132): view_knowledge_map, a permission_classes entry. The route returns a
     # collection and no single scoped object, so the 403 has no 404 to precede.

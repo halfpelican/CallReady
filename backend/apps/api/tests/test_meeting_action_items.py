@@ -2,7 +2,7 @@
 
 FR-16: "An "Action Items" panel lists each extracted item with description, suggested owner and due
 date, all editable. Users can edit, delete or manually add items the extraction missed". Each of
-the three writes is driven from an Employee and from an Administrator session (CLAUDE.md §8;
+the three writes is driven from an Applicant and from an Administrator session (CLAUDE.md §8;
 Objective 01).
 
 Every one resolves the meeting through the caller's scope before anything else, so a meeting the
@@ -127,7 +127,7 @@ def test_an_invalid_add_is_400_keyed_on_its_field_and_writes_nothing(session_cli
 
 def test_an_owner_who_cannot_see_the_meeting_is_refused_on_an_add(administrator_client, employee):
     """The security review of 12 November (D-125's third note): an owner is given the item, its
-    passages and the meeting's title, so they must be able to read the meeting. An Employee cannot
+    passages and the meeting's title, so they must be able to read the meeting. An Applicant cannot
     read a meeting marked for Administrators only."""
     meeting = a_meeting(visible_to_roles=[ADMINISTRATOR_ROLE_NAME])
 
@@ -142,8 +142,8 @@ def test_an_owner_who_cannot_see_the_meeting_is_refused_on_an_add(administrator_
 
 def test_an_owner_whose_role_reads_the_meeting_is_accepted_from_either_role(session_client, employee, administrator):
     """Every user can read a meeting marked for both roles, and an Administrator reads one marked
-    for Employees only (D-66), so an Employee is never refused an owner: the refusal tells an
-    Employee nothing about anyone's role."""
+    for Applicants only (D-66), so an Applicant is never refused an owner: the refusal tells an
+    Applicant nothing about anyone's role."""
     for visible_to_roles in (ROLE_NAMES, [APPLICANT_ROLE_NAME]):
         meeting = a_meeting(visible_to_roles=visible_to_roles)
         for owner in (employee, administrator):
@@ -332,7 +332,7 @@ def test_editing_an_item_deleted_before_the_lock_is_the_scoped_404_and_does_not_
 
 def test_a_meeting_narrowed_out_of_the_callers_scope_before_the_lock_fails_closed(session_client, monkeypatch):
     """The lock reads the meeting through the caller's scope (D-53, D-145), so a meeting narrowed to
-    Administrators after the scoped lookup and before the lock is the 404 for an Employee, as the
+    Administrators after the scoped lookup and before the lock is the 404 for an Applicant, as the
     lookup itself would now answer, and no item is written. Its mirror: the Administrator, whom the
     narrowed meeting still admits, has the item added."""
     meeting = a_meeting()
@@ -359,7 +359,7 @@ def test_an_edit_of_a_meeting_narrowed_out_of_the_callers_scope_before_the_lock_
 ):
     """The PATCH's meeting lock reads through the caller's scope (D-53, D-145); the item's own lock
     does not. So a meeting narrowed to Administrators after the scoped lookup and before the lock
-    is the 404 for an Employee, and the item is unchanged. Its mirror: the Administrator, whom the
+    is the 404 for an Applicant, and the item is unchanged. Its mirror: the Administrator, whom the
     narrowed meeting still admits, has the edit applied."""
     meeting = a_meeting()
     item = an_item(meeting, origin="ai", passages=[1])

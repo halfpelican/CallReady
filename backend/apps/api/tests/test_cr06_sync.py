@@ -92,7 +92,7 @@ pytestmark = pytest.mark.django_db
 NOT_PROVIDED = {"detail": "Authentication credentials were not provided."}
 REFUSED = {"detail": DEVICE_TOKEN_REFUSED_MESSAGE}
 ADMINISTRATOR_ONLY = [ADMINISTRATOR_ROLE_NAME]
-EMPLOYEE_SCOPE = [APPLICANT_ROLE_NAME]  # read by Employees and, since D-66, Administrators
+EMPLOYEE_SCOPE = [APPLICANT_ROLE_NAME]  # read by Applicants and, since D-66, Administrators
 SYNC_LIMIT = ScopedRateThrottle().parse_rate(SYNC_THROTTLE_RATE)[0]
 
 # Exactly the keys at each level of the reply. Anything else, at any depth, fails.
@@ -270,7 +270,7 @@ def test_a_signed_in_session_without_a_token_is_refused(session_client):
 
 
 def test_a_session_beside_a_token_is_never_read(employee, administrator):
-    """The session is the Employee's, the token the Administrator's: the reply is the token's
+    """The session is the Applicant's, the token the Administrator's: the reply is the token's
     user's, so no route can be reached with a session through this one."""
     employees = make_application(employee, role_title="Employee's own")
     administrators = make_application(administrator, role_title="Administrator's own")
@@ -313,7 +313,7 @@ class Owned(NamedTuple):
 @pytest.fixture
 def four_owners(employee, administrator, administrator_role):
     """Two users of each role, each owning one application with a contact, a number, and a linked
-    document and meeting of its own. Every document and meeting is in the Employee role's scope, so
+    document and meeting of its own. Every document and meeting is in the Applicant role's scope, so
     every role reads all of them and only the owner rule tells one owner's rows from another's."""
     users = {
         "employee": employee,
@@ -438,7 +438,7 @@ def test_an_account_with_no_applications_is_the_200_with_an_empty_list(session_c
 
 
 def linked_four(owner):
-    """An application linking a document and a meeting the Employee role reads, and a document and a
+    """An application linking a document and a meeting the Applicant role reads, and a document and a
     meeting only Administrators read, all set down without narrowing."""
     application = make_application(owner)
     readable_document = make_document(owner, title="Synthetic resume, readable", visible_to_roles=EMPLOYEE_SCOPE)
@@ -481,10 +481,10 @@ def test_a_link_the_role_cannot_read_is_left_out_by_the_reads_own_query(employee
     anything else, never after), so a hidden link is never fetched. Each link read is called
     directly, and two things are checked of it:
 
-    - **its rows** leave the hidden link out for the Employee role, and, the mirror, return it for a
+    - **its rows** leave the hidden link out for the Applicant role, and, the mirror, return it for a
       role that reads it;
     - **its one query** carries the scope: the SQL tests ``visible_to_roles`` with the overlap
-      operator against the Employee role's effective roles, which hold no other role. If this fails,
+      operator against the Applicant role's effective roles, which hold no other role. If this fails,
       the scope is no longer applied in the database: a read that fetched every link and dropped
       the hidden ones in Python afterwards would pass the row check and fail this one, and so would
       a read scoped to the wrong role."""
@@ -505,7 +505,7 @@ def test_a_link_the_role_cannot_read_is_left_out_by_the_reads_own_query(employee
 
 
 def test_an_administrator_reads_both_its_own_and_employee_material(administrator):
-    """Administrators read everything marked for Employees (D-66), so all four links are sent: the
+    """Administrators read everything marked for Applicants (D-66), so all four links are sent: the
     job ad first, then the resume; the meetings by date."""
     _, readable_document, hidden_document, readable_meeting, hidden_meeting = linked_four(administrator)
 

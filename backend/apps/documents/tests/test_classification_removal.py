@@ -176,7 +176,7 @@ def test_confirming_a_proposed_tag_puts_a_removed_link_back(document):
 
 def test_tag_scheme_counts_a_removed_link_on_a_restricted_document(employee, administrator):
     """A Topic whose only link is a removed suggestion on an Administrator-only document is still
-    withheld from an Employee-visible document's scheme: the removal is a fact about the
+    withheld from an Applicant-visible document's scheme: the removal is a fact about the
     restricted document, not a reason to offer its value to everybody (invariant 1)."""
     staff = Document.objects.create(
         title="Staff handbook", file_type="pdf", uploaded_by=employee,

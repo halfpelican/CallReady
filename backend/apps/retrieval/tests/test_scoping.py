@@ -56,7 +56,7 @@ def make_chunk(
 
 @pytest.fixture
 def one_chunk_per_scope(document):
-    """A chunk per scope: Employee-only, Administrator-only, both, and nobody.
+    """A chunk per scope: Applicant-only, Administrator-only, both, and nobody.
 
     The ``nobody`` row (``[]``) is what keeps an Administrator's scope tested for an
     exclusion since D-66: an Administrator reads both roles' content, so the empty array is
@@ -87,7 +87,7 @@ def test_an_administrator_only_chunk_is_absent_from_an_employees_scope(one_chunk
 
     assert restricted not in list(employee_scope)
     assert restricted in list(administrator_scope)
-    # Nothing about the restricted row reaches the Employee's candidate set: not the
+    # Nothing about the restricted row reaches the Applicant's candidate set: not the
     # row, not its text, not its identifier.
     assert restricted.chunk_text not in [chunk.chunk_text for chunk in employee_scope]
 
@@ -121,8 +121,8 @@ def _one_source_per_scope(uploader):
 
 
 def test_an_employees_scope_is_exactly_the_content_marked_for_employees(employee):
-    """D-66 changes nothing for an Employee, by construction: their effective roles are
-    ``Employee`` alone, so overlap is the membership test it replaced. This was test
+    """D-66 changes nothing for an Applicant, by construction: their effective roles are
+    ``Applicant`` alone, so overlap is the membership test it replaced. This was test
     ``test_the_scope_is_symmetrical_no_role_generalisation``'s Employee half, and it holds
     unchanged — no Administrator-only or nobody's document, meeting or chunk, and every
     other one."""
@@ -137,7 +137,7 @@ def test_an_employees_scope_is_exactly_the_content_marked_for_employees(employee
 def test_an_administrators_scope_includes_every_employee_only_document_meeting_and_chunk(
     employee,
 ):
-    """D-66: Administrator generalises Employee in scope as well as in permissions.
+    """D-66: Administrator generalises Applicant in scope as well as in permissions.
 
     Replaces ``test_the_scope_is_symmetrical_no_role_generalisation``, which asserted the
     opposite for chunks. Under that reading an Employee-only document was invisible to every
@@ -178,7 +178,7 @@ def test_the_predicate_is_in_the_sql_not_applied_afterwards(role_name):
 def test_the_count_excludes_out_of_scope_chunks(one_chunk_per_scope, role_name):
     """The result-count clause of invariant 1: a total may not disclose volume.
 
-    Each role is counted over fewer rows than the store holds — the Employee without the
+    Each role is counted over fewer rows than the store holds — the Applicant without the
     Administrator-only and nobody rows, the Administrator without the nobody row (D-66).
     """
     assert ContentChunk.objects.count() == len(one_chunk_per_scope)  # what the store holds
@@ -222,7 +222,7 @@ def test_permission_scope_rereads_the_role_from_the_user_row(employee, administr
 
     The user instance is deliberately left stale: the role is changed with an UPDATE
     that does not touch it, so an implementation caching user.role.role_name would
-    still answer Employee here. No re-authentication, no refresh_from_db.
+    still answer Applicant here. No re-authentication, no refresh_from_db.
     """
     from django.contrib.auth import get_user_model
 
@@ -238,9 +238,9 @@ def test_permission_scope_of_a_changed_role_changes_the_candidate_set(
     """The re-read is not cosmetic: the scope it returns drives the queryset.
 
     Demotion first, because it is the direction that withholds: an Administrator demoted to
-    Employee loses the Administrator-only chunk on the next read, with the in-memory user
+    Applicant loses the Administrator-only chunk on the next read, with the in-memory user
     left stale. Then promotion back, which under D-66 restores the Administrator-only chunk
-    and KEEPS the Employee-only one — before D-66 this test asserted that a promotion lost it.
+    and KEEPS the Applicant-only one — before D-66 this test asserted that a promotion lost it.
     """
     from django.contrib.auth import get_user_model
 
@@ -286,11 +286,11 @@ def test_permission_scope_refuses_a_user_row_that_no_longer_exists(employee):
 
 
 def test_scoping_from_both_role_sessions(session_client, one_chunk_per_scope):
-    """The same test run from an Employee session and an Administrator session
-    (CLAUDE.md section 8 item 2). The Employee sees its own chunk and the shared one, and
+    """The same test run from an Applicant session and an Administrator session
+    (CLAUDE.md section 8 item 2). The Applicant sees its own chunk and the shared one, and
     not the Administrator's; the Administrator sees all three, because D-66 makes it
-    generalise Employee in scope. Each role is still refused a row: the Administrator-only
-    one for the Employee, and the nobody row for both."""
+    generalise Applicant in scope. Each role is still refused a row: the Administrator-only
+    one for the Applicant, and the nobody row for both."""
     role_name = session_client.role_name
 
     assert permission_scope(session_client.user) == role_name
@@ -307,11 +307,11 @@ def test_scoping_from_both_role_sessions(session_client, one_chunk_per_scope):
 
 @pytest.fixture
 def one_chunk_per_combination(document):
-    """Chunks over both predicates, so exactly one is a candidate for an Employee.
+    """Chunks over both predicates, so exactly one is a candidate for an Applicant.
 
     In scope or not, embedded by the query's model or not. The FR-11 role filter and
     the risk R10 model filter are independent, and a chunk has to pass both. "In scope"
-    and "out of scope" are named from the Employee's side. ``nobody_same_model`` is the row
+    and "out of scope" are named from the Applicant's side. ``nobody_same_model`` is the row
     an Administrator is still refused since D-66: comparable, and scoped to no role.
     """
     return {
@@ -372,7 +372,7 @@ def test_both_predicates_must_pass(one_chunk_per_combination):
 
 
 # Each role's candidates from ``one_chunk_per_combination``: the comparable rows it may read.
-# Under D-66 the Administrator reads the Employee's row as well as its own.
+# Under D-66 the Administrator reads the Applicant's row as well as its own.
 CANDIDATE_KEYS = {
     APPLICANT_ROLE_NAME: {"in_scope_same_model"},
     ADMINISTRATOR_ROLE_NAME: {"in_scope_same_model", "out_of_scope_same_model"},
@@ -382,7 +382,7 @@ CANDIDATE_KEYS = {
 @pytest.mark.parametrize("role_name", ROLE_PAIR)
 def test_the_candidate_count_excludes_both_kinds_of_exclusion(one_chunk_per_combination, role_name):
     """A count is computed after both filters, so it discloses neither kind of row: the
-    other-model rows for both roles, the Administrator-only row for the Employee, and the
+    other-model rows for both roles, the Administrator-only row for the Applicant, and the
     nobody row for both."""
     assert ContentChunk.objects.count() == len(one_chunk_per_combination)  # the store
     assert candidate_chunks(role_name=role_name, embedding_model=STUB_EMBEDDING_MODEL).count() == len(
@@ -420,7 +420,7 @@ def test_a_corpus_indexed_by_a_model_the_provider_no_longer_serves_yields_nothin
 
 
 def test_candidates_from_both_role_sessions(session_client, one_chunk_per_combination):
-    """Both predicates, from an Employee session and an Administrator session. Each role's
+    """Both predicates, from an Applicant session and an Administrator session. Each role's
     candidates are exactly its comparable readable rows; neither is given an other-model
     row or the nobody row."""
     role_name = session_client.role_name

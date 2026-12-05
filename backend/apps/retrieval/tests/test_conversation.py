@@ -580,7 +580,7 @@ def test_a_follow_up_inherits_the_context_but_not_the_access(
     conversation = make_conversation(administrator)
 
     first_turn = answer_question(question=FIRST, user=administrator, conversation=conversation)
-    # Since D-66 an Administrator also reads the Employee-only chunk, so turn one is given both,
+    # Since D-66 an Administrator also reads the Applicant-only chunk, so turn one is given both,
     # in rank order: the restricted one led the ranking.
     assert [passage.chunk_id for passage in first_turn.passages] == [
         str(restricted.id),
@@ -802,7 +802,7 @@ def test_a_rejected_question_leaves_the_thread_exactly_as_it_was(employee, servi
 
 @pytest.mark.django_db
 def test_a_conversation_turn_works_from_both_roles(session_client, administrator, service):
-    """CLAUDE.md section 8 item 2: the requirement exercised from Employee and Administrator.
+    """CLAUDE.md section 8 item 2: the requirement exercised from Applicant and Administrator.
 
     Run through ``answer_question`` rather than a client, because FR-13's endpoint is the
     view layer's (item 11) and does not exist yet; ``session_client`` is still what supplies

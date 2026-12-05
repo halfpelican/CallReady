@@ -209,7 +209,7 @@ describe('FR-14: the landing page after login', () => {
     { path: '/', user: EMPLOYEE },
     { path: '/', user: ADMINISTRATOR },
   ])('renders the dashboard at $path for an $user.role', async ({ path, user }) => {
-    // FR-02 sends an Employee to /dashboard and an Administrator to /admin, and
+    // FR-02 sends an Applicant to /dashboard and an Administrator to /admin, and
     // both have to land on the dashboard (D-70). A signed-in user reaching / is
     // sent to theirs rather than shown a placeholder.
     const answered = serveApi({
@@ -834,7 +834,7 @@ describe('PR #119: the dashboard says who is signed in', () => {
 
 describe('D-107: the role the signed-in line shows decides nothing on the page', () => {
   // The page has the session's role to hand for that line. Whether FR-19's panel
-  // exists is still the reply's to say: an Employee whose reply carried
+  // exists is still the reply's to say: an Applicant whose reply carried
   // `knowledge_gaps` would be shown it, and an Administrator whose reply did not is
   // shown nothing (invariant 4: the server decides, the screen renders).
   it('gives an Administrator no knowledge-gap panel, heading or words when the reply carries none', async () => {

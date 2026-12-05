@@ -12,7 +12,7 @@ CLAUDE.md section 6 invariant 1, in full, is what this file exists to hold evide
 ``apps/retrieval/tests/test_scoping.py`` tests the predicate: that the role condition is in
 the compiled SQL, that both predicates must pass, that the scope is re-read per request.
 This file tests the **boundary as a client experiences it** — every route that can return
-material, or a number derived from material, from an Employee session and from an
+material, or a number derived from material, from an Applicant session and from an
 Administrator session, with content the other role owns. Four absences are asserted on the
 answer path, and the fourth is the one that is usually forgotten:
 
@@ -34,9 +34,9 @@ closing paragraph: "the scoped result measures the filter's output, not the filt
 test. FR-11 is evidenced at Stage 4 item 11, not here." **This file is item 11, and it is
 the first real evidence for FR-11.** Saying so is worth more than another passing assertion.
 
-**Every absence is paired with a presence.** An assertion that an Employee cannot see a
+**Every absence is paired with a presence.** An assertion that an Applicant cannot see a
 thing passes just as well against a system that returns nothing to anybody, which is the
-weakest possible way to satisfy invariant 1. So each "absent for the Employee" test has a
+weakest possible way to satisfy invariant 1. So each "absent for the Applicant" test has a
 named mirror asserting the same row **is** returned to an Administrator — the negative
 control — and the pairs are adjacent in the file rather than left to be inferred.
 
@@ -217,7 +217,7 @@ class TwoLevelCorpus:
     Most scoping bugs only appear when the two levels genuinely overlap: the restricted
     document is the *nearest* thing to the question and shares the search term with the
     shared one, so a filter applied after ranking, or a count taken before filtering,
-    changes the Employee's reply in a way a test can see.
+    changes the Applicant's reply in a way a test can see.
     """
 
     shared_document: Document
@@ -249,7 +249,7 @@ class TwoLevelCorpus:
 
     @property
     def restricted_traces(self) -> tuple[str, ...]:
-        """Every string whose appearance in an Employee's bytes would be a disclosure.
+        """Every string whose appearance in an Applicant's bytes would be a disclosure.
 
         Titles, passage text, identifiers and the department name — the department because
         "Executive" in a reply is itself a fact about material the reader cannot open.
@@ -293,7 +293,7 @@ def build_corpus(
 ) -> TwoLevelCorpus:
     """The corpus, with the in-scope material's distance from the question as the knob.
 
-    ``shared_cosine=ABOVE`` gives an Employee an answerable question; ``BELOW`` gives them
+    ``shared_cosine=ABOVE`` gives an Applicant an answerable question; ``BELOW`` gives them
     no-answer path A while the Administrator can still answer it, which is the headline
     arrangement: the only good answer lives out of scope.
 
@@ -301,7 +301,7 @@ def build_corpus(
     section 8: passing ``BOTH_ROLES`` builds the identical corpus with those three items
     visible to everybody and their chunks stamped that way, so a test can then narrow them
     afterwards and hold the result to exactly the same four absences. The default is the
-    static case — material an Employee never could see.
+    static case — material an Applicant never could see.
     """
     shared_document, shared_document_chunk = make_document(
         employee,
@@ -325,7 +325,7 @@ def build_corpus(
         cosine=NEAREST,
         department=RESTRICTED_DOCUMENT_DEPARTMENT,
     )
-    # D-16: the Employee ATTENDED this one. An implementation that read MeetingAttendees as
+    # D-16: the Applicant ATTENDED this one. An implementation that read MeetingAttendees as
     # an access control would pass every other test in this file and fail the pair below.
     restricted_meeting, restricted_meeting_chunk = make_meeting(
         title=RESTRICTED_MEETING_TITLE,
@@ -370,7 +370,7 @@ def overlapping_corpus(employee, administrator):
 
 @pytest.fixture
 def only_restricted_answers(employee, administrator):
-    """The headline arrangement: nothing in an Employee's scope clears the floor."""
+    """The headline arrangement: nothing in an Applicant's scope clears the floor."""
     return build_corpus(employee, administrator, shared_cosine=BELOW)
 
 
@@ -455,7 +455,7 @@ def assert_nothing_restricted_reached(response, service, corpus):
     assert listed & corpus.restricted_source_ids == set()
 
     # 3. The count: computed over the post-filter set, so it cannot disclose volume. The
-    #    Employee's scope holds two of the corpus's chunks; the store holds five.
+    #    Applicant's scope holds two of the corpus's chunks; the store holds five.
     assert body["result_count"] <= 2
     assert ContentChunk.objects.count() == CORPUS_CHUNKS
 
@@ -490,7 +490,7 @@ def test_no_trace_of_a_restricted_passage_on_any_exit_from_the_answer_path(
     """The four absences, on an answered question, on no-answer path A and on path B.
 
     The restricted document scores 0.95 and the restricted meeting 0.90 — nearer the
-    question than anything the Employee may read — so a ranked list assembled before the
+    question than anything the Applicant may read — so a ranked list assembled before the
     permission filter would put both at the top on every one of these exits. That is the
     arrangement: the reply, the counts and the prompt all have something to leak.
 
@@ -534,8 +534,8 @@ def test_the_only_good_answer_lives_out_of_scope_so_the_employee_is_told_there_i
     """**The headline test.** A user asks a question whose only good answer lives in a
     document their role cannot see.
 
-    The Administrator-only remuneration review answers it at 0.95. Everything the Employee
-    may read is topically adjacent and below the floor. The Employee gets the fixed
+    The Administrator-only remuneration review answers it at 0.95. Everything the Applicant
+    may read is topically adjacent and below the floor. The Applicant gets the fixed
     no-answer message and nothing else: no statement, no source, a count of zero, and a
     provider that was never called with the passage — never called at all, here. The message
     is the same fixed text an empty corpus would produce, which is FR-11's own Validation
@@ -661,7 +661,7 @@ def test_both_roles_reach_the_answer_path_and_each_sees_only_its_own_scope(
     """The dual-role gate on ``POST /api/ask`` (CLAUDE.md section 8 item 2), as one test.
 
     The route adds no role permission beyond the global ``IsAuthenticated`` default, so both
-    roles reach it and what differs is the scope: two chunks for an Employee, four for an
+    roles reach it and what differs is the scope: two chunks for an Applicant, four for an
     Administrator, out of the five in the store.
     """
     response = ask(session_client.client)
@@ -687,7 +687,7 @@ def test_one_term_two_roles_different_counts_in_both_groups(
 
     ``apps/api/tests/test_search.py`` established the document group; the meeting group had
     no restricted row in it until here, and a group whose count was taken before the filter
-    would be the same bug twice. The Employee's totals are what the Employee can see, never
+    would be the same bug twice. The Applicant's totals are what the Applicant can see, never
     what exists.
     """
     employee_body = employee_client.get(SEARCH_URL, {"q": TERM}).json()
@@ -817,8 +817,8 @@ def test_an_out_of_scope_document_is_indistinguishable_from_one_that_does_not_ex
     it refused. A 403 here, or a differently-worded 404, would be an error message that
     distinguishes "not found" from "not permitted" — named in invariant 1.
 
-    The document is one the asking role may not read: Administrator-only for the Employee
-    and, since D-66 made Administrator generalise Employee, scoped to nobody for the
+    The document is one the asking role may not read: Administrator-only for the Applicant
+    and, since D-66 made Administrator generalise Applicant, scoped to nobody for the
     Administrator (``apps/retrieval/tests/scopes.py``).
     """
     theirs, _ = make_document(
@@ -887,7 +887,7 @@ def test_an_employee_who_attended_an_administrator_only_meeting_still_cannot_rea
     """**D-16 by name.** Meetings are scoped by role, never by attendance.
 
     The arrangement is built so that an implementation consulting ``MeetingAttendees`` would
-    pass everything else in this file and fail here: the Employee is a recorded attendee of
+    pass everything else in this file and fail here: the Applicant is a recorded attendee of
     ``Board in-camera session``, and of nothing else. If attendance widened the scope, that
     meeting — and only that meeting — would become readable, its transcript would be in the
     detail body, and its passage would be a retrieval candidate.
@@ -965,7 +965,7 @@ def test_an_out_of_scope_meeting_is_indistinguishable_from_one_that_does_not_exi
 ):
     """The meeting half of the 404 property, from both roles: same status, same bytes.
 
-    As for documents above: Administrator-only for the Employee, nobody's for the
+    As for documents above: Administrator-only for the Applicant, nobody's for the
     Administrator (D-66).
     """
     theirs, _ = make_meeting(
@@ -1080,7 +1080,7 @@ def test_a_thread_does_not_follow_its_owner_into_another_role(
 ):
     """Promotion does not hand over other people's threads.
 
-    The Employee is promoted to Administrator, which widens their content scope — and their
+    The Applicant is promoted to Administrator, which widens their content scope — and their
     conversation scope does not widen with it, because a thread is owned rather than
     classified. The two scoping rules are easy to conflate in one middleware. The thread has a
     turn, so an empty list below is ownership and not D-80's rule for empty threads.
@@ -1270,7 +1270,7 @@ def test_a_document_whose_chunk_is_scoped_to_nobody_carries_no_passage_in_its_de
 #
 # The cascade is now a model-level guarantee (apps/core/visibility.py), the marker is off,
 # and the tests below are its consequence at the boundary. Sections 1 to 7 cover the STATIC
-# case — a scope an Employee never could see. This section covers the SEQUENCE, which is
+# case — a scope an Applicant never could see. This section covers the SEQUENCE, which is
 # what was actually broken: ingested visible to everybody, narrowed afterwards, then asked.
 # The model-level properties — every chunk, both source types, widening, the same
 # transaction, QuerySet.update() — are in apps/core/tests/test_visibility_cascade.py, and
@@ -1287,7 +1287,7 @@ def test_narrowing_a_documents_visibility_re_stamps_its_chunks(
 
     The assertion is the guarantee itself, stated as invariant 2 words it, and then the
     consequence the gap used to cost: an ordinary ``save()`` narrowing a document to
-    Administrators only leaves the Employee with no answer, where before it left them
+    Administrators only leaves the Applicant with no answer, where before it left them
     answered, with a citation, from a document they could no longer open.
     """
     document, chunk = make_document(
@@ -1364,7 +1364,7 @@ def test_a_document_narrowed_after_ingestion_leaves_no_trace_on_the_answer_path(
     """**The sequence case, which is the one that was broken.** Ingest, narrow, then ask.
 
     The narrowed document is still the nearest passage in the store at 0.95, and everything
-    the Employee may read is below the floor, so there is every incentive for it to surface:
+    the Applicant may read is below the floor, so there is every incentive for it to surface:
     if the chunk still carried both roles it would be retrieved, sent to the provider and
     cited, and the four absences would fail one after another. All four are asserted through
     item 11's own helper rather than a local subset, so this exit is held to the identical
@@ -1388,7 +1388,7 @@ def test_a_meeting_narrowed_after_ingestion_leaves_no_trace_on_the_answer_path(
     """The same sequence for a meeting, named separately because FR-11's meeting half has its
     own column, its own source type and its own decision behind it (D-16).
 
-    The Employee ATTENDED the narrowed meeting, which is exactly the case where an
+    The Applicant ATTENDED the narrowed meeting, which is exactly the case where an
     implementation tempted to treat attendance as access would keep answering from it after
     the role scope was narrowed underneath.
     """
@@ -1437,7 +1437,7 @@ def test_a_document_narrowed_and_then_widened_again_is_answerable(
     """Widening, which is the direction that gets found later.
 
     A document restricted by mistake and corrected must become answerable again without a
-    re-index: the vectors were never wrong, only the stamp moved. The Employee asks the same
+    re-index: the vectors were never wrong, only the stamp moved. The Applicant asks the same
     question across the correction and the answer appears.
     """
     corpus = narrowed_after_ingestion
@@ -1462,7 +1462,7 @@ def test_both_roles_see_the_cascade_take_effect_on_the_route_they_share(
     session_client, service, narrowed_after_ingestion
 ):
     """The dual-role pairing for the sequence, on ``POST /api/ask``: after the same change,
-    the Employee has no answer and the Administrator has one. FR-11's Front-End clause —
+    the Applicant has no answer and the Administrator has one. FR-11's Front-End clause —
     "two users asking the same question may receive different results" — now holding across a
     visibility change rather than only across an ingestion-time scope.
     """

@@ -8,7 +8,7 @@
  *
  * The fourth, "entirely hidden and inaccessible to non-admin roles (button and route
  * do not render)", is tests/accessDenied.test.jsx's, with FR-06's redirect. The server's
- * half (the 403 for an Employee, the refusal of an Administrator's own demotion, the
+ * half (the 403 for an Applicant, the refusal of an Administrator's own demotion, the
  * audit row, the role taking effect on the next request) is pytest's.
  *
  * The whole application is rendered at /admin/roles, signed in as an Administrator.
@@ -169,7 +169,7 @@ describe('FR-05: a change the server refuses', () => {
       'You cannot remove your own Administrator role. Ask another Administrator to change it for you.',
     )
     await waitFor(() => expect(roleShownFor(ADMINISTRATOR.name)).toBe(ROLES.administrator))
-    // Still the table, not the not-permitted notice an Employee would get.
+    // Still the table, not the not-permitted notice an Applicant would get.
     expect(screen.queryByText('Not permitted')).toBeNull()
     expect(screen.getByRole('table')).toBeTruthy()
     expect(patches(answered)).toHaveLength(1)

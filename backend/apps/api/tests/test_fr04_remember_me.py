@@ -30,7 +30,7 @@ at six days and again six days later is alive only if the expiry slides. A fixed
 after sign-in has passed by then.
 
 Login is an open route (D-21), so there is no anonymous 401 to test. Every test here runs once for
-an Employee and once for an Administrator, through the ``account`` fixture (CLAUDE.md section 8).
+an Applicant and once for an Administrator, through the ``account`` fixture (CLAUDE.md section 8).
 """
 
 import datetime
@@ -101,7 +101,7 @@ def clock(monkeypatch):
 
 @pytest.fixture(params=ROLE_NAMES, ids=ROLE_IDS)
 def account(request):
-    """One user per role, so each test runs for an Employee and for an Administrator. D-137 gives
+    """One user per role, so each test runs for an Applicant and for an Administrator. D-137 gives
     "Remember me" to both roles."""
     return request.getfixturevalue(ROLE_FIXTURES[request.param])
 

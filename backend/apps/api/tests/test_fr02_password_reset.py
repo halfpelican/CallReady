@@ -36,7 +36,7 @@ The ``auth`` throttle on both routes is tested with the other scopes in
 ``password_reset_emails_send_inline``). The tests under "On a server" put it back on a thread and
 join every thread they start, and the two that need a thread to read committed rows are marked
 ``transaction=True``, as apps/api/tests/test_login_concurrency.py's are, for the reason its docstring
-gives. Every test about an account runs once for an Employee's and once for an Administrator's.
+gives. Every test about an account runs once for an Applicant's and once for an Administrator's.
 """
 
 from __future__ import annotations
@@ -143,7 +143,7 @@ _real_time = time.time
 
 @pytest.fixture(params=ROLE_NAMES, ids=ROLE_IDS)
 def account(request):
-    """One user per role, so each test runs for an Employee's account and an Administrator's."""
+    """One user per role, so each test runs for an Applicant's account and an Administrator's."""
     return request.getfixturevalue(ROLE_FIXTURES[request.param])
 
 

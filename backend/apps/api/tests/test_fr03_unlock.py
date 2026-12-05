@@ -9,7 +9,7 @@ reach when the window expires naturally. The Administrator does not see, set or 
 password; releasing a lock restores the ability to attempt authentication and nothing more. Every
 release is recorded with the Administrator who performed it, the account affected and the time."
 
-The route is exercised anonymously (401), from an Employee session (403, before any lookup, so a
+The route is exercised anonymously (401), from an Applicant session (403, before any lookup, so a
 real id and an invented one answer alike) and from an Administrator session (404, 403 for their
 own account, 409 and 200), as CLAUDE.md section 8 requires. Every refusal is checked to change
 nothing: every account's row is read back, and no LoginAttempts row may exist afterwards.
@@ -144,7 +144,7 @@ def test_unlock_is_403_for_an_employee_whatever_the_id(
     employee_client, employee, colleague, target
 ):
     """FR-03: "Only a user holding the Administrator role may release a lock." The permission is
-    checked before the account is looked up, so an Employee gets the same 403, never a 404, for a
+    checked before the account is looked up, so an Applicant gets the same 403, never a 404, for a
     real account and an invented id, and cannot use the route to learn which ids exist."""
     lock(colleague)
     lock(employee)

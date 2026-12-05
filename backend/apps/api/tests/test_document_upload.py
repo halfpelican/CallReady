@@ -13,7 +13,7 @@ below is quoted from FR-08's own Responses clause:
 The 422 paths belong to extraction and indexing, which are later items of this
 stage; they are tested where they are built.
 
-Every protected endpoint is exercised from both an Employee and an Administrator
+Every protected endpoint is exercised from both an Applicant and an Administrator
 session (CLAUDE.md section 8 item 2), which is what ``session_client`` does.
 """
 

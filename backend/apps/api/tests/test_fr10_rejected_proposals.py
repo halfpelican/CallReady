@@ -20,7 +20,7 @@ run left one while D-128 was in force.
 - **A person is never blocked:** a person can still apply the value by ``tag_id`` once it exists,
   and a Topic by its name.
 
-Every route runs from an Employee and an Administrator session through ``session_client``. The stub
+Every route runs from an Applicant and an Administrator session through ``session_client``. The stub
 answers classification, and no provider is reached. The record itself, ``rejected_tags``, is not in
 any reply; apps/documents/tests/test_classification_rejected.py reads it.
 """

@@ -149,7 +149,7 @@ def test_an_employee_asking_for_an_administrator_only_document_gets_404_and_no_t
     employee_client, administrator_client, administrator
 ):
     """D-63: the extracted text is a document's whole content. It travels only on the scoped
-    route, and an Employee who names an Administrator-only document receives 404 and none of it."""
+    route, and an Applicant who names an Administrator-only document receives 404 and none of it."""
     secret = "Directors' bonus pool is set at four per cent of profit."
     restricted = make_document(administrator, title="Board remuneration", roles=[ADMINISTRATOR_ROLE_NAME])
     ExtractedContent.objects.create(document=restricted, extracted_text=secret)
@@ -221,7 +221,7 @@ def test_can_delete_is_true_for_an_administrator_and_false_for_an_employee(sessi
 def test_can_delete_follows_the_roles_permission_not_the_role_name(
     employee_client, administrator_client, employee_role, administrator_role, employee
 ):
-    """D-14: permissions are held against roles. Granting ``manage_documents`` to Employee and
+    """D-14: permissions are held against roles. Granting ``manage_documents`` to Applicant and
     revoking it from Administrator moves ``can_delete`` on the next request, both ways."""
     document = make_document(employee)
     permission = Permission.objects.get(permission_name=MANAGE_DOCUMENTS_PERMISSION)

@@ -12,7 +12,7 @@ alone: after the delete, a phrase known to be in the document is found by nothin
 only it answered takes no-answer path A without generation being called. The FR-12 record of
 what was answered before the delete survives with its chunk null (D-67).
 
-Both roles reach the route: the Administrator's 204 and the Employee's 403, and the 404 from
+Both roles reach the route: the Administrator's 204 and the Applicant's 403, and the 404 from
 each. ``apps/documents/tests/test_deletion.py`` tests the deletion function itself: its
 rollback, its on-commit file removal and its lock.
 """
@@ -215,7 +215,7 @@ def test_the_stored_file_is_removed_only_when_the_delete_commits(
 def test_an_administrator_can_delete_a_document_visible_only_to_employees(
     administrator_client, employee, django_capture_on_commit_callbacks
 ):
-    """D-66 puts every Employee-only document in an Administrator's scope, so none is
+    """D-66 puts every Applicant-only document in an Administrator's scope, so none is
     undeletable (D-73)."""
     document = stored_document(employee, roles=[APPLICANT_ROLE_NAME])
 
@@ -232,7 +232,7 @@ def test_an_employee_gets_403_on_a_document_in_scope_and_nothing_is_deleted(
     employee_client, employee, django_capture_on_commit_callbacks
 ):
     document = stored_document(employee)
-    # The premise: the Employee may see it, so the 403 is about the permission and nothing else.
+    # The premise: the Applicant may see it, so the 403 is about the permission and nothing else.
     assert employee_client.get(f"{DOCUMENTS_URL}/{document.id}").status_code == 200
 
     with django_capture_on_commit_callbacks(execute=True) as callbacks:
@@ -268,7 +268,7 @@ def test_an_administrator_without_the_permission_gets_403(
 
 
 def test_unknown_and_out_of_scope_are_both_404_and_never_403(session_client, administrator):
-    """D-73's order, from both roles. For the Employee the document is Administrator-only and the
+    """D-73's order, from both roles. For the Applicant the document is Administrator-only and the
     role lacks ``manage_documents`` too, so a check in the other order would answer 403 and
     confirm the document exists. For the Administrator it is stamped ``[]`` (D-66)."""
     restricted = stored_document(administrator, title="Board remuneration",
@@ -455,7 +455,7 @@ CONSULTED_PASSAGE = "The Willow Bridge bearings are inspected every April by the
 def test_a_consulted_but_uncited_document_deleted_is_gone_from_the_reopened_panel(
     session_client, administrator_client, employee, service, django_capture_on_commit_callbacks
 ):
-    """D-78 item 4 through FR-15's real deletion (D-73), read from an Employee session and an
+    """D-78 item 4 through FR-15's real deletion (D-73), read from an Applicant session and an
     Administrator session.
 
     The reader's turn cited one document and consulted a second it did not cite. An

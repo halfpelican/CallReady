@@ -497,7 +497,7 @@ def test_a_document_narrowed_out_of_the_callers_scope_before_the_lock_fails_clos
     session_client, employee, monkeypatch
 ):
     """The lock reads the document through the caller's scope (D-53, D-145), so a document narrowed
-    to Administrators after the scoped lookup and before the lock is the 404 for an Employee, with
+    to Administrators after the scoped lookup and before the lock is the 404 for an Applicant, with
     no slot asked for. Its mirror: the Administrator, whom it still admits, reaches the checks under
     the lock, here the 409 for a document already indexed."""
     document = failed_document_with_an_original(employee)

@@ -95,7 +95,7 @@ def test_both_roles_may_view_the_knowledge_map(employee_role, administrator_role
 
 
 def test_administrator_still_generalises_employee(employee_role, administrator_role):
-    # FR-05's "Administrator generalises Employee": a code the Employee holds, the Administrator
+    # FR-05's "Administrator generalises Employee": a code the Applicant holds, the Administrator
     # holds too.
     assert permission_names(administrator_role) >= permission_names(employee_role)
 

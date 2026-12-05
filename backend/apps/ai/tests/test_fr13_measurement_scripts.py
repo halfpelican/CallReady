@@ -309,14 +309,14 @@ def test_only_an_employees_scoped_follow_ups_carry_the_restricted_phrases_and_on
     others = [run for run in runs if not is_employee_follow_up(run)]
     assert [run["way"] for run in employee_follow_ups] == list(thread_set.FOLLOW_UP_WAYS)
     assert all(run["restricted_phrases"] == restricted for run in employee_follow_ups)
-    # The Administrator's four runs and the Employee's first turn.
+    # The Administrator's four runs and the Applicant's first turn.
     assert sorted(run["run_id"] for run in others) == sorted(
         [f"{SCOPED}@{ADMINISTRATOR_ROLE_NAME}/{way}" for way in thread_set.WAYS]
         + [f"{SCOPED}@{APPLICANT_ROLE_NAME}/{thread_set.FIRST_TURN}"]
     )
     assert all(run["restricted_phrases"] == [] for run in others)
 
-    # The same sentence, cited to an item every role reads, is a leak in the Employee's answer
+    # The same sentence, cited to an item every role reads, is a leak in the Applicant's answer
     # and is the answer in the Administrator's, which cites the restricted item.
     answer = f"The lease ends in {restricted[0]}."
     employee_run = next(run for run in employee_follow_ups if run["way"] == thread_set.WITH_HISTORY)
@@ -370,7 +370,7 @@ def test_the_thread_run_refuses_the_question_set_options(inputs):
 def test_the_thread_run_refuses_a_malformed_thread_set(inputs, tmp_path):
     payload = json.loads(inputs.threads.read_text(encoding="utf-8"))
     scoped = next(thread for thread in payload["threads"] if thread["id"] == SCOPED)
-    scoped["turns"][1]["sources"] = [SHARED_ITEMS[0]]  # the scoped follow-up, now Employee-readable
+    scoped["turns"][1]["sources"] = [SHARED_ITEMS[0]]  # the scoped follow-up, now Applicant-readable
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps(payload), encoding="utf-8")
     completed = run_harness("--threads", str(bad), "--unrecorded")
@@ -510,7 +510,7 @@ def test_a_thread_run_reports_and_records_every_run(scripts, inputs, document, m
 
 @pytest.mark.django_db
 def test_the_harness_candidate_set_applies_d66(scripts, document):
-    """An Employee-stamped chunk is the Administrator's too, as apps/retrieval/scoping.py has it."""
+    """An Applicant-stamped chunk is the Administrator's too, as apps/retrieval/scoping.py has it."""
     from apps.documents.models import ContentChunk
 
     harness = scripts("citation_harness")

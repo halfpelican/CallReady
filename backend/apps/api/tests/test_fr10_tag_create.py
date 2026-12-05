@@ -3,7 +3,7 @@ CRUD line gives Tags "Create", and its Responses name "409 Conflict on a duplica
 dimension").
 
 The route is behind ``manage_tags``, which accounts 0008 gives the Administrator alone, checked as a
-permission class, so the order is: 401 without a session; 403 for the Employee, before the body is
+permission class, so the order is: 401 without a session; 403 for the Applicant, before the body is
 read and before the throttle counts the request; then, for the Administrator, the "tagging" throttle
 (the POST only), the body's 400 keyed on the field, the 409 and the 201.
 
@@ -121,7 +121,7 @@ EMPLOYEE_BODIES = {
 
 @pytest.mark.parametrize("body", sorted(EMPLOYEE_BODIES))
 def test_an_employee_is_refused_before_the_body_is_read(employee_client, body):
-    """``manage_tags`` is a permission class, so the Employee's 403 comes before the 400 a body would
+    """``manage_tags`` is a permission class, so the Applicant's 403 comes before the 400 a body would
     earn and before the 409 a name would: the same 403, whatever was sent, and nothing changes."""
     Tag.objects.create(tag_name="bridge maintenance", dimension=PROJECT_DIMENSION, active=False)
 
@@ -294,8 +294,8 @@ def test_the_inventory_is_never_throttled(administrator_client):
 
 
 def test_an_employees_refusals_come_before_the_throttle_and_spend_none_of_it(employee, employee_client):
-    """DRF checks the permission classes before the throttles, so past the rate the Employee is still
-    answered 403, and the requests refused spend none of the Employee's "tagging" budget."""
+    """DRF checks the permission classes before the throttles, so past the rate the Applicant is still
+    answered 403, and the requests refused spend none of the Applicant's "tagging" budget."""
     for number in range(TAGGING_LIMIT + 1):
         response = add(employee_client, TOPIC_DIMENSION, f"topic {number}")
         assert response.status_code == 403, (number, response.content)
@@ -314,7 +314,7 @@ def test_an_added_value_is_offered_and_listed_for_every_audience(
     employee, administrator, employee_client, administrator_client, stub_ai_service, dimension
 ):
     """Not grown, so in every document's scheme (``tag_scheme``), offered in its ``tag_options`` and
-    listed in its classification prompt: an Employee-visible document and an Administrator-only one
+    listed in its classification prompt: an Applicant-visible document and an Administrator-only one
     alike, although no source carries the value."""
     staff = make_document(employee, title="Staff handbook", roles=[APPLICANT_ROLE_NAME])
     board = make_document(administrator, title="Board pack", roles=[ADMINISTRATOR_ROLE_NAME])
@@ -328,7 +328,7 @@ def test_an_added_value_is_offered_and_listed_for_every_audience(
     assert offered in options(employee_client, staff)[dimension]
     assert offered in options(administrator_client, staff)[dimension]
     assert offered in options(administrator_client, board)[dimension]
-    # An Employee may apply it, by id, to a document they read.
+    # An Applicant may apply it, by id, to a document they read.
     applied = employee_client.post(
         f"{DOCUMENTS_URL}/{staff.id}/tags", {"tag_id": offered["tag_id"]}, format="json"
     )

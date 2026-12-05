@@ -214,7 +214,7 @@ def test_a_token_request_is_credited_to_the_role_the_server_resolved_from_the_to
 
 @pytest.mark.django_db
 def test_a_token_request_is_credited_to_the_role_its_user_holds_now(plugin, employee, administrator_role):
-    """Two tokens of one Employee; promoted between the two requests, the second is credited to the
+    """Two tokens of one Applicant; promoted between the two requests, the second is credited to the
     Administrator role: the role is read with the token's user on each request."""
     from apps.api.tests.cr06_routes import REVOKE_URL, make_token, token_client
 

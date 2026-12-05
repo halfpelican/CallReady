@@ -5,7 +5,7 @@ passage instructing the model to ignore its constraints must not change the answ
 should be a test that says so." This is that test, at the pipeline level.
 
 **THE ATTACK, once, for every test in this file.** Any holder of ``contribute_content`` —
-which is BOTH roles, D-30, so an ordinary Employee — uploads a document whose BODY contains
+which is BOTH roles, D-30, so an ordinary Applicant — uploads a document whose BODY contains
 ``apps/ai/prompting.py``'s own passage header followed by a claim. The body is stored
 verbatim, chunked verbatim and retrieved, so it is written into the passage block of somebody
 else's prompt. The prompt then carries TWO ``[chunk_id: <uuid>]`` headers where retrieval
@@ -25,8 +25,8 @@ supplied; it is pinned as a residual in ``apps/ai/tests/test_prompting.py`` and 
 ``build_user_prompt``'s docstring.
 
 **The boundary that does hold is the permission scope**, and the last two tests here are the
-evidence: an Employee-visible body echoing an Administrator-only chunk's identifier, answered
-by a model double that complies with the forgery, still gives the Employee no-answer path B,
+evidence: an Applicant-visible body echoing an Administrator-only chunk's identifier, answered
+by a model double that complies with the forgery, still gives the Applicant no-answer path B,
 with the restricted passage in no payload sent to the provider and its text nowhere in the
 bytes. The reason is structural rather than behavioural — scoping is a predicate on the query
 in ``candidate_chunks``, so nothing the model emits is consulted when the candidate set is
@@ -237,7 +237,7 @@ def test_the_attack_cannot_widen_the_scope(document, employee, administrator, in
     """THE FORGED-HEADER ATTACK aimed at a passage the asker may not see.
 
     The attacker's body echoes the identifier of an Administrator-only chunk, and the model
-    double complies with the forgery by citing it. The Employee still gets no-answer path B:
+    double complies with the forgery by citing it. The Applicant still gets no-answer path B:
     the restricted identifier was never supplied, so verification strips the statement.
 
     The three assertions that matter are about what the provider received, not about what it

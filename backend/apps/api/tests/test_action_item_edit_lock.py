@@ -15,7 +15,7 @@ goes on only once PostgreSQL shows the deletion waiting for a lock (``pg_locks``
 main thread's own connection), or after WAIT_SECONDS if it never waits. On the code before D-145 it
 never waits: it commits at once, and the test fails on that.
 
-Each test runs from an Employee and an Administrator session.
+Each test runs from an Applicant and an Administrator session.
 """
 
 import threading

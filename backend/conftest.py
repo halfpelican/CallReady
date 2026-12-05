@@ -11,7 +11,7 @@ autouse fixtures below enforce that:
   connection error instead of quietly succeeding against a running FLM server.
 
 The model fixtures give every test the same small, realistic set of rows: one
-user per role, and one document visible to Employees carrying one chunk.
+user per role, and one document visible to Applicants carrying one chunk.
 
 The chunk is NOT stamped: ``content_chunk.visible_to_roles`` is ``[]``, the model
 default, because stamping it from the source is ingestion's job (D-17) and
@@ -23,7 +23,7 @@ candidate set came back empty (apps/retrieval/tests/test_scoping.py does that).
 The client fixtures cover the dual-role gate (CLAUDE.md section 8): api_client is
 anonymous, employee_client and administrator_client are logged in as one role, and
 session_client is parametrised over both roles so a test written once against it
-runs from an Employee session and from an Administrator session. Whether every
+runs from an Applicant session and from an Administrator session. Whether every
 protected endpoint was in fact reached from both roles is not taken from fixture
 names: apps/api/tests/dual_role_matrix.py records the role the server resolved on
 each request and fails a full run below 100%.

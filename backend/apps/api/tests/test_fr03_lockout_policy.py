@@ -8,7 +8,7 @@ configuration values rather than literals, so the policy can be tightened withou
   ceiling, which is a multiple of the threshold.
 - **``GET /api/auth/lockout-policy`` gives them to the sign-in page,** so a change needs no
   front-end rebuild. It is anonymous and the same for every caller, so it discloses nothing about
-  any account. It is asked here anonymously, as an Employee and as an Administrator.
+  any account. It is asked here anonymously, as an Applicant and as an Administrator.
 
 Each test changes the running values through pytest-django's ``settings`` fixture, which is what
 a different .env gives a restarted server.
@@ -178,7 +178,7 @@ def test_the_policy_route_defaults_to_the_constants(api_client):
 
 
 def test_the_policy_route_answers_every_caller_alike(api_client, session_client):
-    """Anonymous, Employee and Administrator get the same two numbers: nothing in it depends on
+    """Anonymous, Applicant and Administrator get the same two numbers: nothing in it depends on
     who asks, so it says nothing about any account."""
     anonymous = api_client.get(POLICY)
     signed_in = session_client.client.get(POLICY)

@@ -50,7 +50,7 @@ EARLIER_ADMINISTRATOR_CODES = {
     MANAGE_MEETINGS_PERMISSION, REVIEW_KNOWLEDGE_GAPS_PERMISSION, MANAGE_TAGS_PERMISSION,
 }
 # accounts 0011 (FR-20, D-132) seeds view_knowledge_map for both roles after this migration, so
-# unseeding 0010's own code alone leaves it in place, on the Employee too.
+# unseeding 0010's own code alone leaves it in place, on the Applicant too.
 LATER_CODES = {VIEW_KNOWLEDGE_MAP_PERMISSION}
 # docs/schema-v1.md section 1, LoginAttempts: the proposal's five columns, then FR-03's four.
 LOGIN_ATTEMPT_COLUMNS = {

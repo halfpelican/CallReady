@@ -15,9 +15,9 @@ offered nowhere, though the readable document still shows it (D-72).
   Administrator confirms a proposal of the value (``confirm_proposed_tag``) or, for a Topic, types
   its name (``apply_tag``'s name form, D-105's own path).
   - On an Administrator-only document the tag stays retired, its ``grown`` unchanged, and the link
-    is made. Everything an Employee reads is identical before and after: each readable document's
+    is made. Everything an Applicant reads is identical before and after: each readable document's
     ``tag_options``, ``tags`` and ``tag_details``, and the browse facets.
-  - On a document every role reads the tag is reactivated, grown, and an Employee is offered it
+  - On a document every role reads the tag is reactivated, grown, and an Applicant is offered it
     again. The change there is that document's own link, which every role can see.
 
 A Project or Process proposal is written onto the analysis row, as a run left one while D-128 was in
@@ -79,7 +79,7 @@ def make_document(user, *, title, roles):
 def retired_value(dimension, employee, administrator_client):
     """The review's setup: a document both roles read carries the value, which an Administrator
     then retires through the route. Returns that document, the Tag, and a second document an
-    Employee reads, which carries nothing."""
+    Applicant reads, which carries nothing."""
     readable = make_document(employee, title="Atlas kickoff notes", roles=BOTH_ROLES)
     value = Tag.objects.create(tag_name=VALUE, dimension=dimension)  # vocabulary, as seeded
     ContentTag.objects.create(
@@ -129,7 +129,7 @@ def by_a_person(client, stub, document, dimension, action):
 
 
 def seen_by_the_employee(employee_client, *documents):
-    """Everything an Employee reads in which the value could appear: each document's
+    """Everything an Applicant reads in which the value could appear: each document's
     ``tag_options``, ``tags`` and ``tag_details``, and the repository's browse facets."""
     seen = {}
     for document in documents:
@@ -200,7 +200,7 @@ def test_a_person_bringing_a_retired_value_in_on_administrator_only_material_lea
 
     by_a_person(administrator_client, stub_ai_service, restricted, dimension, action)
 
-    # What the invariant is about first: nothing an Employee reads has moved.
+    # What the invariant is about first: nothing an Applicant reads has moved.
     assert seen_by_the_employee(employee_client, readable, watched) == before
     # And why: the tag stayed retired, its grown unchanged, while the link was made all the same.
     value.refresh_from_db()
@@ -213,7 +213,7 @@ def test_a_person_bringing_a_retired_value_in_on_a_document_every_role_reads_rea
     session_client, employee, employee_client, administrator_client, stub_ai_service, dimension, action
 ):
     """From both roles: on a document every role reads, the person's action reactivates the value,
-    grown, and an Employee is offered it again wherever a carrier they read makes it eligible."""
+    grown, and an Applicant is offered it again wherever a carrier they read makes it eligible."""
     readable, value, watched = retired_value(dimension, employee, administrator_client)
     shared = make_document(session_client.user, title="Atlas plan", roles=BOTH_ROLES)
 

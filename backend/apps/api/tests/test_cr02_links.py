@@ -10,12 +10,12 @@ test_cr02_link_concurrency.py's.
 Which sessions the tests use:
 
 - **The link-route tests run from both roles** (``session_client``), so the dual-role matrix sees
-  each route and method from an Employee session and from an Administrator session (CLAUDE.md
+  each route and method from an Applicant session and from an Administrator session (CLAUDE.md
   section 8).
 - **The ruling-3 tests run as the Administrator**, who holds ``manage_documents`` and
-  ``manage_meetings``, the permissions the platform's deletes need; in one of them an Employee owner
+  ``manage_meetings``, the permissions the platform's deletes need; in one of them an Applicant owner
   makes the link and reads the detail, and the Administrator deletes.
-- **The locked job ad an owner can no longer read** is tested from an Employee owner, with its
+- **The locked job ad an owner can no longer read** is tested from an Applicant owner, with its
   mirror from an Administrator owner, since which one reads the narrowed ad is the point.
 - **The signed-out test has no session.**
 """
@@ -463,7 +463,7 @@ def test_unlinking_an_id_that_names_no_link_on_an_applied_application_is_404(ses
 
 
 def test_a_locked_job_ad_the_owner_can_no_longer_read_is_the_404_not_the_lock(employee_client, employee):
-    """The 404 comes before the lock: an Employee owner's job ad, linked, marked Applied and then
+    """The 404 comes before the lock: an Applicant owner's job ad, linked, marked Applied and then
     narrowed to Administrators, answers its removal with the 404 a link that does not exist gets,
     byte for byte, and not 409 snapshot_locked, which would say the link, and so the document, is
     still there. Nothing is written."""
@@ -527,9 +527,9 @@ def test_a_meeting_linked_already_is_409(session_client):
 def test_one_meeting_may_be_linked_to_applications_of_two_owners(session_client, employee, administrator):
     """No uniqueness across applications (C-14): the second owner's link is accepted and the first
     owner's stays. Since S2-3b (C-15) the second link narrows the meeting to its owner's role. From
-    an Employee session that changes nothing anyone reads: the meeting was the Employee role's, and
-    Administrators read Employee material. From an Administrator session it narrows the meeting to
-    Administrators, and the Employee owner's link becomes one they can no longer read
+    an Applicant session that changes nothing anyone reads: the meeting was the Applicant role's, and
+    Administrators read Applicant material. From an Administrator session it narrows the meeting to
+    Administrators, and the Applicant owner's link becomes one they can no longer read
     (test_c15_owner_only.py has the consequences)."""
     someone_else = administrator if session_client.user == employee else employee
     meeting = make_meeting()
@@ -611,7 +611,7 @@ def test_a_meeting_not_linked_to_this_application_is_404(session_client):
 
 def test_deleting_a_linked_document_through_its_route_removes_the_link_and_keeps_the_status(administrator_client, administrator, employee):
     """manage_documents is the Administrator's, so the Administrator deletes. The link on the
-    Administrator's own application and the one on an Employee's both go, neither application's
+    Administrator's own application and the one on an Applicant's both go, neither application's
     status changes, and the delete's reply is the platform's own 204."""
     own, ad = applied(administrator)
     employees = make_application(employee)

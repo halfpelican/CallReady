@@ -193,7 +193,7 @@ def order_after(earlier, later):
 def test_a_turn_whose_cited_chunks_were_deleted_says_so_instead_of_no_answer(
     session_client,
 ):
-    """``manage.py reindex``, then reopen the thread — from an Employee session and an
+    """``manage.py reindex``, then reopen the thread — from an Applicant session and an
     Administrator session, because either role's threads are affected by one operator's
     re-index and neither is told anything the other is not. (Named
     ``..._whose_citation_rows_were_destroyed_...`` until D-67: the re-index used to delete the

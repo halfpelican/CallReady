@@ -16,8 +16,8 @@ links down with the builders, which do not narrow, so that a hidden link can be 
 - **The one place a hidden link still shows** is the slot of a snapshot kind outside Draft, pinned
   below so that it stays a known, named disclosure (apps/api/application_views.py).
 
-Three pairings for owner isolation, as S2-2's: an Employee's application with an Administrator
-calling, an Administrator's with an Employee calling, and an Employee's with another Employee.
+Three pairings for owner isolation, as S2-2's: an Applicant's application with an Administrator
+calling, an Administrator's with an Applicant calling, and an Applicant's with another Applicant.
 """
 
 import uuid
@@ -155,9 +155,9 @@ def test_an_intruder_may_link_the_same_document_to_their_own_application_and_the
     neither application's detail shows the other's link.
 
     Since S2-3b (C-15) the intruder's link also narrows the document to the intruder's role. Where
-    that role is the Administrator's and the owner's the Employee's, the owner loses the document
+    that role is the Administrator's and the owner's the Applicant's, the owner loses the document
     itself and their link becomes a hidden one (test_c15_owner_only.py has that case in full);
-    where the intruder is an Employee, nobody loses it."""
+    where the intruder is an Applicant, nobody loses it."""
     owner, intruder = owner_and_intruder
     application, targets = owned_with_links(owner)
     document = targets["linked"]["document"]

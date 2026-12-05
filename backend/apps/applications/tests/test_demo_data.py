@@ -448,7 +448,7 @@ def use_account(owner, signal):
         make_application(owner)
     elif signal == "a device token":
         issue_device_token(owner, "Test phone", now=timezone.now())
-    else:  # a document the owner uploaded, visible to Employees, so to either owner's role (D-66)
+    else:  # a document the owner uploaded, visible to Applicants, so to either owner's role (D-66)
         make_document(owner, title="Synthetic real upload")
 
 
@@ -853,8 +853,8 @@ def test_a_renamed_owners_role_meets_the_cannot_read_guard_and_is_a_clean_refusa
 def test_role_names_exchanged_meet_the_widening_guard_and_is_a_clean_refusal(
     administrator, administrator_role, employee_role, media_root, monkeypatch
 ):
-    """The two roles' names exchanged: the owner's role row is now named Employee, so the narrowed
-    list is the Employee role's, which Employees read and the stored Administrator list they do not
+    """The two roles' names exchanged: the owner's role row is now named Applicant, so the narrowed
+    list is the Applicant role's, which Applicants read and the stored Administrator list they do not
     (NarrowingWouldWidenError)."""
     from apps.accounts.models import Role
 

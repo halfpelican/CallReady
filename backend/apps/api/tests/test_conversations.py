@@ -111,7 +111,7 @@ def log_a_turn(conversation, question=QUESTION):
 
 
 def test_a_thread_is_created_with_the_title_the_client_sent(session_client):
-    """201 with the conversation object, from an Employee session and an Administrator
+    """201 with the conversation object, from an Applicant session and an Administrator
     session. The row belongs to the caller; no request body names a user."""
     response = session_client.client.post(
         CONVERSATIONS_URL, {"title": "Leave policy questions"}, format="json"
@@ -571,7 +571,7 @@ def asked_in_a_thread(client, user):
 def test_a_reopened_turns_sources_are_the_live_replys_sources(
     session_client, monkeypatch, consulted_corpus
 ):
-    """D-78, from an Employee session and an Administrator session: ask, reopen, compare.
+    """D-78, from an Applicant session and an Administrator session: ask, reopen, compare.
 
     The reopened ``sources`` equal the live reply's byte for byte, key order included: the same
     items in the same rank order, the same grouping of passages under their item, the same

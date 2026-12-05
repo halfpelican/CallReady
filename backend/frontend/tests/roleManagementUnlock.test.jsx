@@ -15,9 +15,9 @@
  * - The 200, 409, 404 and 403 of `POST /api/users/{id}/unlock` each leave the screen
  *   telling the truth, and a role change keeps the row's lock (the security review, Q5).
  *
- * The server's half (the 403 for an Employee and for the requester's own account, the
+ * The server's half (the 403 for an Applicant and for the requester's own account, the
  * 404, the 409, the release row, the password and sessions untouched) is pytest's. An
- * Employee never reaching this screen is tests/accessDenied.test.jsx's.
+ * Applicant never reaching this screen is tests/accessDenied.test.jsx's.
  *
  * The clock is faked from a fixed instant, `Date` and `setTimeout` only, and moves on
  * with real time as well, so the Testing Library's own waiting still runs. The screen

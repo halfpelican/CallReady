@@ -7,12 +7,12 @@
  * - FR-06: "Unauthorised navigation attempts (e.g., manually typing an admin URL)
  *   redirect to a '403 – Access Denied' page."
  * - FR-03 (D-130): the Unlock control lives in the Role management table, so an
- *   Employee, who never reaches that screen, is never offered it.
+ *   Applicant, who never reaches that screen, is never offered it.
  *
- * Usability only, and these tests claim nothing more: the server refuses an Employee
+ * Usability only, and these tests claim nothing more: the server refuses an Applicant
  * on every protected route whatever the interface shows (CLAUDE.md §6, invariant 4),
  * and that is pytest's dual-role matrix. What is defended here is that the screen
- * neither offers an Employee the admin screen nor renders it when its address is
+ * neither offers an Applicant the admin screen nor renders it when its address is
  * typed, and that the 403 page says nothing about what was asked for.
  *
  * The whole application is rendered with the real auth provider and the real guards
@@ -127,9 +127,9 @@ describe('FR-05, FR-06: the role management screen is an Administrator\'s only',
 
 describe('FR-03: an Employee is never offered the Unlock control', () => {
   it('sends an Employee at /admin/roles to the 403 page, with no Unlock control, before a list holding a locked account is read', async () => {
-    // Served as though the server answered an Employee, with a locked account in the
+    // Served as though the server answered an Applicant, with a locked account in the
     // list, so the route guard alone keeps the control off this screen. The server
-    // refuses an Employee the list and the release (pytest's dual-role matrix).
+    // refuses an Applicant the list and the release (pytest's dual-role matrix).
     const answered = serveApi({
       'GET /api/auth/me': { body: EMPLOYEE },
       'GET /api/users': {

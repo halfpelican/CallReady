@@ -8,7 +8,7 @@ smallest inputs that still tell the cases apart, in a folder the test owns:
 - a manifest of three items: two that every role reads and one that only the Administrator role
   reads;
 - a thread set of three two-turn threads that validates against it: one ordinary thread asked by an
-  Employee, one scoped thread asked by both roles, whose follow-up only the Administrator role can
+  Applicant, one scoped thread asked by both roles, whose follow-up only the Administrator role can
   read, and one topic change. Two ``http_check`` entries, the frozen scoring rule's version and a
   status complete it.
 

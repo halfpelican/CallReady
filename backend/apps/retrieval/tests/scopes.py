@@ -2,7 +2,7 @@
 
 Until D-66 every "from both role sessions" test hid a row stamped for whichever role was not
 asking, so each role had something it could not read and neither was privileged. D-66 made
-Administrator generalise Employee in scope, so an Administrator now reads every role's
+Administrator generalise Applicant in scope, so an Administrator now reads every role's
 content and "the other role" is no longer a scope it cannot see. Deleting the Administrator
 half of those tests would leave the boundary tested from one side only, so each keeps an
 exclusion: a row stamped ``[]``, visible to nobody, which no role's effective roles overlap.
@@ -14,7 +14,7 @@ mapping would move every test's premise along with it and nothing would fail.
 from apps.core.constants import ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME
 
 UNREADABLE_SCOPE = {
-    # The row an Employee must never read: the Administrator's.
+    # The row an Applicant must never read: the Administrator's.
     APPLICANT_ROLE_NAME: [ADMINISTRATOR_ROLE_NAME],
     # D-66: an Administrator reads both roles' content, so the only scope it cannot read is
     # the empty array.

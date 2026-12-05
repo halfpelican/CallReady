@@ -87,7 +87,7 @@ def test_the_total_is_the_number_search_reports_for_each_role(store, employee, a
 
 
 def test_the_roles_get_different_totals_for_the_same_term(store):
-    # Employee: the leave policy (one result for two matching chunks), the calendar (title only),
+    # Applicant: the leave policy (one result for two matching chunks), the calendar (title only),
     # the wrapped phrase (D-71) and the planning meeting. The Administrator adds the directors'
     # terms and the in-camera meeting.
     assert search_total(role_name=APPLICANT_ROLE_NAME, query_text="annual leave") == 4

@@ -7,7 +7,7 @@ view is, 404 and never 403 outside scope, every status downloadable, the origina
 name with the last extension corrected to that format. A document with no file is the same 404 as
 one outside scope, logged on the server, and an out-of-scope document logs nothing.
 
-Every role-dependent test runs from an Employee session and from an Administrator session
+Every role-dependent test runs from an Applicant session and from an Administrator session
 (``session_client``), so the route stays inside the dual-role matrix (CLAUDE.md section 8).
 
 **Every response is read to the end.** A ``FileResponse`` holds the stored file open until it is
@@ -223,7 +223,7 @@ def test_an_administrator_only_document_is_an_employees_unknown_id_and_the_admin
 
 
 def test_an_employee_only_document_downloads_for_both_roles(session_client, employee):
-    """D-66: Administrator generalises Employee in scope, so an Employee-only original is the
+    """D-66: Administrator generalises Applicant in scope, so an Applicant-only original is the
     Administrator's to download too."""
     document = stored_document(employee, roles=[APPLICANT_ROLE_NAME])
 
@@ -235,7 +235,7 @@ def test_an_employee_only_document_downloads_for_both_roles(session_client, empl
 
 def test_unknown_and_out_of_scope_are_one_404_from_both_roles(session_client, administrator):
     """From each role, a document stamped with a scope it cannot read (``[Administrator]`` for the
-    Employee, ``[]`` for the Administrator, D-66) is answered exactly as an id that names nothing."""
+    Applicant, ``[]`` for the Administrator, D-66) is answered exactly as an id that names nothing."""
     restricted = stored_document(administrator, roles=unreadable_scope(session_client.role_name))
 
     withheld = download(session_client.client, restricted.id)

@@ -32,7 +32,7 @@ def test_manage_roles_is_seeded_and_held_by_administrator_only(employee_role, ad
 
 
 def test_administrator_generalises_employee(employee_role, administrator_role):
-    # Whatever later seeds add, Administrator must never hold less than Employee.
+    # Whatever later seeds add, Administrator must never hold less than Applicant.
     assert permission_names(administrator_role) >= permission_names(employee_role)
 
 

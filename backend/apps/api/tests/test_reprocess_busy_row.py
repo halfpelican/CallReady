@@ -10,7 +10,7 @@ review of ``c812d5b``, finding 1).
 
 One connection cannot hold a row against itself, so each test holds the document's row on a second
 connection, as apps/documents/tests/test_classification_lock_order.py does, and runs the real route
-on another. Each runs from an Employee and an Administrator session.
+on another. Each runs from an Applicant and an Administrator session.
 """
 
 import threading

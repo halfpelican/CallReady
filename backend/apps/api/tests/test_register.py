@@ -1,6 +1,6 @@
 """FR-01 registration: POST /api/auth/register (docs/api-contract.md, Stage 2).
 
-201 with the user object and the Employee role; 400 in DRF's shape for a missing
+201 with the user object and the Applicant role; 400 in DRF's shape for a missing
 name, an invalid address or a password the validators reject; 409 for an address
 already registered, compared case-insensitively (D-02).
 """

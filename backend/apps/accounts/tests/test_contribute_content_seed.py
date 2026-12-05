@@ -49,7 +49,7 @@ def test_both_roles_may_contribute_content(employee_role, administrator_role):
 
 def test_administrator_still_generalises_employee(employee_role, administrator_role):
     # FR-05's "Administrator generalises Employee": whatever a seed adds,
-    # Administrator must never hold less than Employee.
+    # Administrator must never hold less than Applicant.
     assert permission_names(administrator_role) >= permission_names(employee_role)
 
 

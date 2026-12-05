@@ -21,7 +21,7 @@ inside ingestion and so inside the slot, and the hook sends the second request f
 through a second session of the same user, the way a second tab would. The second request is a
 whole request cycle, run while the first one's slot is genuinely held.
 
-Every test runs from an Employee session and from an Administrator session (``session_client``;
+Every test runs from an Applicant session and from an Administrator session (``session_client``;
 CLAUDE.md section 8). Both roles hold ``contribute_content``.
 """
 

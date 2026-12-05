@@ -487,7 +487,7 @@ def test_a_promoted_reader_gains_no_statements_that_were_never_generated(
 ):
     """Promotion widens what can be RETRIEVED, not what was ANSWERED.
 
-    An Employee's thread was answered from the shared document; the restricted document
+    An Applicant's thread was answered from the shared document; the restricted document
     existed all along and was never cited, because the turn was generated under a scope that
     excluded it. Promoting the reader must not invent the statement they would have got had
     they asked as an Administrator: the stored citations are the record of what was actually
@@ -568,13 +568,13 @@ def test_narrowing_the_source_re_scopes_a_thread_that_cited_it(
 
 
 def test_both_roles_lose_a_consulted_source_moved_out_of_their_scope(session_client, employee):
-    """D-78 item 4 from an Employee session and an Administrator session: a source the turn
+    """D-78 item 4 from an Applicant session and an Administrator session: a source the turn
     consulted and nothing cited is narrowed out of the reader's scope, and drops out of the
     panel without a trace, while the turn and its other source are untouched.
 
     The source is narrowed with ``save()``, so D-47's cascade restamps its chunk in the same
     transaction and the thread read finds it out of scope through the one chunk predicate. For
-    an Employee the new scope is Administrator-only; for an Administrator it is the empty
+    an Applicant the new scope is Administrator-only; for an Administrator it is the empty
     array, the only scope D-66 leaves that role unable to read (``scopes.unreadable_scope``).
     """
     reader = session_client.user
@@ -622,7 +622,7 @@ def test_both_roles_read_a_thread_re_scoped_to_their_own_role(
     """The dual-role pairing on ``GET /api/conversations/{id}`` (CLAUDE.md section 8 item 2).
 
     One thread per role, each with a turn citing the Administrator-only passage. The
-    Administrator is served it and the Employee is not, from the same route, the same stored
+    Administrator is served it and the Applicant is not, from the same route, the same stored
     rows and the same predicate — FR-11's "two users asking the same question may receive
     different results", holding on a read of an answer rather than on the asking of one.
     """
@@ -689,7 +689,7 @@ def test_an_unstamped_chunks_statement_is_shown_to_nobody(session_client, employ
 
 def test_an_unstamped_consulted_passage_is_shown_to_nobody(session_client, employee):
     """The panel's half of the test above: a consulted passage is admitted by the CHUNK
-    predicate, not by its source row, from an Employee session and an Administrator session.
+    predicate, not by its source row, from an Applicant session and an Administrator session.
 
     The uncited consulted chunk is stamped for no role while its document is readable by both,
     so the source-row read ``resolve_sources`` makes (D-53) would let the item through. Only the
@@ -801,7 +801,7 @@ def named_in(sql, identifier) -> bool:
 
 
 def test_one_chunk_query_serves_every_turns_citations_and_sources(session_client, employee):
-    """D-78 item 2, from an Employee session and an Administrator session: one ``scoped_chunks``
+    """D-78 item 2, from an Applicant session and an Administrator session: one ``scoped_chunks``
     query for the whole thread, whatever its length, and both the citations and every Sources
     panel are derived from it.
 
@@ -854,7 +854,7 @@ def test_one_chunk_query_serves_every_turns_citations_and_sources(session_client
 
 
 def test_a_turn_stored_unanswered_never_has_its_retrieved_ids_read(session_client, employee):
-    """D-78 item 1, from an Employee session and an Administrator session.
+    """D-78 item 1, from an Applicant session and an Administrator session.
 
     On a row stored as unanswered, ``answered`` and ``len(retrieved_chunk_ids)`` are what tell
     no-answer path A from path B (D-48 item 6), so the read must not ask the store about those
