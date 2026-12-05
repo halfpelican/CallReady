@@ -8,9 +8,15 @@ and never reassembled from chunks; D-73 adds the tags by dimension and the serve
 ``apps/api/tests/test_document_detail.py`` holds the route's Stage 4 properties (404 out of
 scope, no ``file_path`` or ``content_hash``). This file holds what Stage 5 adds. Every
 role-dependent test runs from both roles; the 404 test has its Administrator mirror.
+
+Since CallReady's C-19 (S3-0d) ``can_delete`` is the delete route's own check: ``manage_documents``,
+or ``delete_own_documents`` on a document the caller uploaded. Who uploaded each test's document
+therefore decides it, and each ``can_delete`` test names its uploader; ``second_employee`` is a
+second Applicant, for an Applicant looking at another Applicant's upload.
 """
 
 import json
+import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -22,6 +28,7 @@ from apps.ai.testing import STUB_EMBEDDING_MODEL
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     APPLICANT_ROLE_NAME,
+    DELETE_OWN_DOCUMENTS_PERMISSION,
     DEPARTMENT_DIMENSION,
     DOCUMENT_EXTRACTION_FAILED,
     DOCUMENT_INDEXED,
@@ -209,28 +216,93 @@ def test_a_document_with_no_tags_has_every_dimension_empty(session_client):
     assert detail(session_client.client, document).json()["tags"] == NO_TAGS
 
 
-# --- can_delete (D-73) -------------------------------------------------------------------------
+# --- can_delete (D-73; since CallReady's C-19, S3-0d, the uploader's delete_own_documents too) -----
 
 
-def test_can_delete_is_true_for_an_administrator_and_false_for_an_employee(session_client):
-    document = make_document(session_client.user)
+def test_can_delete_is_true_for_an_administrator_and_false_for_an_employee(session_client, second_employee):
+    """On a document the caller did not upload, ``can_delete`` is ``manage_documents`` alone: true
+    for an Administrator, false for an Applicant. Split on 5 December 2026 (C-19, S3-0d): until
+    then the document was the caller's own upload, on which an Applicant's ``can_delete`` is now
+    true; that half is ``test_can_delete_is_true_on_the_callers_own_upload_from_both_roles``."""
+    document = make_document(second_employee)
     expected = session_client.role_name == ADMINISTRATOR_ROLE_NAME
     assert detail(session_client.client, document).json()["can_delete"] is expected
 
 
+def test_can_delete_is_true_on_the_callers_own_upload_from_both_roles(session_client):
+    """C-19: an uploader whose role holds ``delete_own_documents`` may delete their own document, an
+    Applicant as well as an Administrator, and the detail says so."""
+    document = make_document(session_client.user)
+    assert detail(session_client.client, document).json()["can_delete"] is True
+
+
 def test_can_delete_follows_the_roles_permission_not_the_role_name(
-    employee_client, administrator_client, employee_role, administrator_role, employee
+    employee_client, administrator_client, employee_role, administrator_role, second_employee
 ):
     """D-14: permissions are held against roles. Granting ``manage_documents`` to Applicant and
-    revoking it from Administrator moves ``can_delete`` on the next request, both ways."""
-    document = make_document(employee)
+    revoking it from Administrator moves ``can_delete`` on the next request, both ways. The
+    document is a third user's upload, so ``delete_own_documents`` (C-19), which both roles still
+    hold, plays no part: until 5 December 2026 it was the Applicant caller's own upload, on which
+    ``can_delete`` is now true whatever ``manage_documents`` says."""
+    document = make_document(second_employee)
     permission = Permission.objects.get(permission_name=MANAGE_DOCUMENTS_PERMISSION)
+    # The premise, before the change: the Applicant may not, the Administrator may.
+    assert detail(employee_client, document).json()["can_delete"] is False
+    assert detail(administrator_client, document).json()["can_delete"] is True
 
     RolePermission.objects.create(role=employee_role, permission=permission)
     RolePermission.objects.filter(role=administrator_role, permission=permission).delete()
 
     assert detail(employee_client, document).json()["can_delete"] is True
     assert detail(administrator_client, document).json()["can_delete"] is False
+
+
+def revoke(role, *permission_names):
+    RolePermission.objects.filter(role=role, permission__permission_name__in=permission_names).delete()
+
+
+def test_can_delete_is_false_on_another_employees_readable_upload(
+    employee_client, second_employee_client, employee, second_employee
+):
+    """The case the two-role matrix cannot express: each Applicant reads the other's upload, and the
+    detail tells neither that they may delete it."""
+    for client, uploader in ((employee_client, second_employee), (second_employee_client, employee)):
+        assert detail(client, make_document(uploader)).json()["can_delete"] is False
+
+
+def test_can_delete_is_false_for_an_employee_on_the_administrators_upload(employee_client, administrator):
+    assert detail(employee_client, make_document(administrator)).json()["can_delete"] is False
+
+
+def test_can_delete_is_false_on_ones_own_upload_for_a_role_holding_neither_code(session_client):
+    """Ownership without the permission: with ``manage_documents`` and ``delete_own_documents`` both
+    taken from the caller's role, the caller's own upload says false, from both roles."""
+    revoke(session_client.user.role, MANAGE_DOCUMENTS_PERMISSION, DELETE_OWN_DOCUMENTS_PERMISSION)
+    assert detail(session_client.client, make_document(session_client.user)).json()["can_delete"] is False
+
+
+def test_can_delete_with_only_delete_own_documents_is_true_on_ones_own_upload_alone(
+    administrator_client, administrator, administrator_role, employee
+):
+    """The check reads codes, never a role's name: an Administrator whose role has lost
+    ``manage_documents`` but kept ``delete_own_documents`` is told true on its own upload and false
+    on an Applicant's, as an Applicant would be."""
+    revoke(administrator_role, MANAGE_DOCUMENTS_PERMISSION)
+    assert detail(administrator_client, make_document(administrator)).json()["can_delete"] is True
+    assert detail(administrator_client, make_document(employee)).json()["can_delete"] is False
+
+
+def test_an_employees_own_upload_narrowed_away_from_them_has_no_detail_to_say_can_delete(
+    employee_client, employee, administrator
+):
+    """Ownership never gets around the scope (C-19 item 4): the Applicant's own upload, marked for
+    Administrators only, is the 404 an unknown id gets, so no ``can_delete`` reaches them."""
+    document = make_document(employee, roles=[ADMINISTRATOR_ROLE_NAME])
+    refused = employee_client.get(f"{DOCUMENTS_URL}/{document.id}")
+    unknown = employee_client.get(f"{DOCUMENTS_URL}/{uuid.uuid4()}")
+    assert refused.status_code == unknown.status_code == 404
+    assert refused.content == unknown.content
+    assert b"can_delete" not in refused.content
 
 
 def test_a_meeting_has_none_of_the_document_only_detail_fields(session_client):

@@ -244,6 +244,18 @@ def employee(db):
 
 
 @pytest.fixture
+def second_employee(db):
+    """A second Applicant, for what the two-role matrix cannot express: one Applicant acting on
+    another Applicant's material, such as deleting a document the other uploaded (CallReady's C-19).
+    Named in the fixtures' style, which keeps "employee" (Benjamin's ruling of 5 December 2026)."""
+    from django.contrib.auth import get_user_model
+
+    return get_user_model().objects.create_user(
+        "second.applicant@example.com", PASSWORD, name="Sam Second"
+    )
+
+
+@pytest.fixture
 def administrator(db):
     from django.contrib.auth import get_user_model
 
@@ -302,6 +314,11 @@ def _logged_in(user):
 @pytest.fixture
 def employee_client(employee):
     return _logged_in(employee)
+
+
+@pytest.fixture
+def second_employee_client(second_employee):
+    return _logged_in(second_employee)
 
 
 @pytest.fixture

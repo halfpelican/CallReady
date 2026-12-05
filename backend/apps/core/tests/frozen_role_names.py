@@ -25,7 +25,8 @@ other test does.
 
 "Frozen" means frozen before the rename the map records. A migration written after a rename, such
 as a later seed, freezes today's names; its tests call it as it is and use none of this, since
-``frozen_role_rows()`` would hide from it the very names it looks up.
+``frozen_role_rows()`` would hide from it the very names it looks up. ``applications
+0005_seed_delete_own_documents`` (CallReady C-19) is one.
 
 One role has been renamed since migrations froze its name: "Employee" became "Applicant" (C-18,
 S3-0b), by ``applications 0004_rename_employee_to_applicant``. The map's one entry is read from that

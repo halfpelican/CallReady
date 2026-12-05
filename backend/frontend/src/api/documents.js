@@ -77,14 +77,19 @@ export async function browseDocuments(params = {}, options = {}) {
 }
 
 /**
- * `DELETE /api/documents/{id}` — FR-15's deletion. Session plus
- * `manage_documents`, which is Administrator-only (D-73).
+ * `DELETE /api/documents/{id}` — FR-15's deletion. Session plus either
+ * `manage_documents`, or being the document's uploader with a role holding
+ * `delete_own_documents` (both Applicant and Administrator hold it; D-73, C-19).
  *
- * 204 with no body: the document, its extracted content, its chunks and its tag
- * links are gone, in one transaction. 404 for an unknown document or one outside
- * the caller's scope, checked **before** the permission so the code never says
- * whether a document the caller cannot see exists; 403 for a document in scope
- * and a role without `manage_documents`; 401 for no session.
+ * 204 with no body: the document, its extracted content, its chunks, its tag
+ * links and any application links are gone, in one transaction. 404 for an
+ * unknown document or one outside the caller's scope, checked **before** the
+ * permission so the code never says whether a document the caller cannot see
+ * exists; 404 too when a concurrent request deleted the document, or narrowed it
+ * out of the caller's scope, after this delete looked it up and before it locked
+ * it; 403 for a document in scope when the caller's role lacks `manage_documents`
+ * and the caller is not the uploader with `delete_own_documents`; 401 for no
+ * session.
  *
  * The detail's `can_delete` decides only whether the screen offers the control.
  * The server checks the permission on every call whatever the screen showed
@@ -107,8 +112,11 @@ export function deleteDocument(docId, options = {}) {
  *   the status.
  * - `tags` — `{project: [...], process: [...], topic: [...]}`. Department is the
  *   document's own `department` field (D-72).
- * - `can_delete` — whether the caller's role holds `manage_documents`. It decides
- *   only whether the screen offers the control (CLAUDE.md §6, invariant 4).
+ * - `can_delete` — whether the caller may delete the document: their role holds
+ *   `manage_documents`, or they uploaded it and their role holds
+ *   `delete_own_documents` (Applicant and Administrator both hold it; C-19). It
+ *   decides only whether the screen offers the control (CLAUDE.md §6,
+ *   invariant 4).
  *
  * 404 both for an id that names nothing and for a document outside the caller's
  * scope, so a refusal does not confirm that the id names something real

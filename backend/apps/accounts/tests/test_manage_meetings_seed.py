@@ -21,6 +21,7 @@ from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     APPLICANT_ROLE_NAME,
     CONTRIBUTE_CONTENT_PERMISSION,
+    DELETE_OWN_DOCUMENTS_PERMISSION,
     MANAGE_DOCUMENTS_PERMISSION,
     MANAGE_MEETINGS_PERMISSION,
     MANAGE_ROLES_PERMISSION,
@@ -94,15 +95,15 @@ def test_seed_is_reversible(employee_role, administrator_role):
     assert not RolePermission.objects.filter(
         permission__permission_name=MANAGE_MEETINGS_PERMISSION
     ).exists()
-    # 0003's, 0004's, 0005's, 0007's, 0008's, 0010's and 0011's seeds are untouched: unseeding
-    # one migration must not undo another.
+    # 0003's, 0004's, 0005's, 0007's, 0008's, 0010's and 0011's seeds, and applications 0005's
+    # (C-19), are untouched: unseeding one migration must not undo another.
     assert permission_names(administrator_role) == {
         MANAGE_ROLES_PERMISSION, CONTRIBUTE_CONTENT_PERMISSION, MANAGE_DOCUMENTS_PERMISSION,
         REVIEW_KNOWLEDGE_GAPS_PERMISSION, MANAGE_TAGS_PERMISSION, RELEASE_ACCOUNT_LOCKS_PERMISSION,
-        VIEW_KNOWLEDGE_MAP_PERMISSION,
+        VIEW_KNOWLEDGE_MAP_PERMISSION, DELETE_OWN_DOCUMENTS_PERMISSION,
     }
     assert permission_names(employee_role) == {
-        CONTRIBUTE_CONTENT_PERMISSION, VIEW_KNOWLEDGE_MAP_PERMISSION,
+        CONTRIBUTE_CONTENT_PERMISSION, VIEW_KNOWLEDGE_MAP_PERMISSION, DELETE_OWN_DOCUMENTS_PERMISSION,
     }
     assert Role.objects.count() == 2  # the roles themselves are 0002's
 
@@ -120,8 +121,10 @@ def test_the_migration_reverses_through_the_executor(employee_role, administrato
     that 0006 is on the leaf's path and migrates forward to the leaf, which reapplies 0007,
     since D-119 finding 5 0008, since D-130 0009 and 0010, since D-132 0011, since D-137
     0012, and since C-18 0013 too, with applications 0004, the role's rename, which depends on
-    0013. Going back to 0005 reverses the rename first, so the roles row is called "Employee"
-    until the test returns to the leaf; every check here reads the roles by primary key.
+    0013, and since C-19 applications 0005, the ``delete_own_documents`` seed, which depends on
+    the rename. Going back to 0005 reverses applications 0005 and then the rename first, so the
+    Administrator is left with the three earlier codes alone and the roles row is called
+    "Employee" until the test returns to the leaf; every check here reads the roles by primary key.
     """
     graph = MigrationExecutor(connection).loader.graph
     [leaf] = [key for key in graph.leaf_nodes() if key[0] == "accounts"]

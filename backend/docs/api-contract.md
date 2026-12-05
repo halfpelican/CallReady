@@ -1008,7 +1008,7 @@ content), D-75 (the download, Stage 5 item 2a).
 | GET | `/api/documents/browse?q=&status=&department=&project=&process=&topic=&sort=` | session | `200` the browse object below; also `200` when no filter is set and nothing is in scope | `204` no body: at least one filter is set and no document in the caller's scope matches (FR-15); `400 {"<parameter>": ["..."]}` a `status` or `sort` outside its vocabulary, a NUL byte, or a value over 255 characters (*convention*, D-65); `401` |
 | GET | `/api/documents/{id}` | session | `200` the document object **with** `extracted_text`, `tags` and `can_delete` (below), and since FR-10 `classification`, `tag_details` and `tag_options` | `401`; `404` no such document, or one outside the caller's scope |
 | GET | `/api/documents/{id}/download` | session | `200` the stored original as an attachment (below) | `401`; `404` no such document, one outside the caller's scope, or one whose original is not stored or is missing from disk or outside the media folder, with the **same body** in every case |
-| DELETE | `/api/documents/{id}` | session + `manage_documents` | `204` no body. The document, its extracted content, its classification (since FR-10, and since D-139 with its summary), its chunks and its tag links are deleted in one transaction; the stored file is removed when that transaction commits (*convention*: FR-15 names no success code for a delete) | `401`; `404` no such document, or one outside the caller's scope, checked **before** the permission; `403` the document is in scope and the role lacks `manage_documents` |
+| DELETE | `/api/documents/{id}` | session + `manage_documents`, or since CallReady's C-19 `delete_own_documents` on a document the caller uploaded | `204` no body. The document, its extracted content, its classification (since FR-10, and since D-139 with its summary), its chunks and its tag links are deleted in one transaction; the stored file is removed when that transaction commits (*convention*: FR-15 names no success code for a delete) | `401`, also for a CallReady device token, which this route does not accept (C-02); `404` no such document, or one outside the caller's scope, checked **before** the permission, with the **same body** for both, the caller's own upload outside their scope included; since C-19 also, for a caller the permission allows, a document deleted by another request, or narrowed out of the caller's scope by a link, after the lookup and before the route locks it; `403 {"detail": "Your role does not hold the 'manage_documents' permission."}` the document is in scope and the caller may not delete it: the role lacks `manage_documents`, and either lacks `delete_own_documents` or the caller did not upload the document. Given at once, before the route locks the document, unless the role's permissions change in between, when the check under the lock gives it (C-19) |
 
 **Parameters.** All are optional, and an empty value is the same as leaving it out. A value is
 trimmed of surrounding spaces first.
@@ -1073,9 +1073,43 @@ more, `classification`, `tag_details` and `tag_options` (NIT3004 — FR-10, belo
   and a link a person removed are not tags: neither is here, a facet value or a filter hit (D-105
   and its dated note of 10 November 2026, night; see "FR-15's reads and provisional links" and
   "Removed links" in NIT3004 — FR-10). Department is the `department` field (D-72).
-- **`can_delete`** says whether the caller's role holds `manage_documents`. It is a hint for
-  showing the delete control. The server checks the permission on every `DELETE` whatever the
+- **`can_delete`** says whether the caller may delete the document: the role holds
+  `manage_documents`, or, since CallReady's C-19, it holds `delete_own_documents` and the caller
+  uploaded the document (`uploaded_by`). It is the `DELETE`'s own check, one function for both. It
+  is a hint for showing the delete control. The server checks again on every `DELETE` whatever the
   screen did (invariant 4).
+
+> **CallReady, 5 December 2026 (C-19, S3-0d): an uploader may delete their own document.**
+> `delete_own_documents`, seeded by `applications 0005`, is held by Applicant and Administrator.
+> `DELETE /api/documents/{id}` and `can_delete` allow a caller whose role holds `manage_documents`,
+> as before, or holds `delete_own_documents` and uploaded the document. So an Applicant deletes their
+> own upload, and gets the `403` on a document another user uploaded, another Applicant or the
+> Administrator, though they read it.
+>
+> - **The scope still comes first.** The uploader is read only from the row the caller's scope
+>   returned. An uploader whose own document has been narrowed away from them gets the `404` an
+>   unknown id gets, byte for byte.
+> - **A refusal is given at once; the decision to allow is made under the document's row lock.**
+>   The check is made first on the row the scoped lookup returned, and the `403` is given there,
+>   before any lock, so a refused request never waits for a row another transaction holds. A caller
+>   the check allows then takes the row's lock, reading the row again through the scope, and the
+>   same check is made on it. A link that narrows the document at the same moment either goes first,
+>   and the delete is then the `404` if the document has left the caller's scope, or waits for the
+>   delete. A document deleted by a concurrent request is the `404` too, where it was the `204` until
+>   this change. Under the lock the check refuses only if the role's permissions changed in between.
+> - **The `403`'s body is unchanged.** It names `manage_documents`, which every caller refused
+>   lacks.
+> - **`GET /api/roles` lists the new code** in both roles' `permissions`, sorted by name with the
+>   rest: the Applicant's are `contribute_content`, `delete_own_documents` and
+>   `view_knowledge_map`.
+> - **Nothing else gains the right.** `delete_own_documents` does not satisfy the narrowing check on
+>   the CR-02 link routes, which still needs `manage_documents` (C-15). It gives no tag permission and
+>   does not delete meetings, which still need `manage_meetings`. Linking a document does not make
+>   the linker its uploader. The route still takes a session and no device token.
+> - **Deleting a linked document removes its links** and the application keeps its status, so an
+>   Applicant can now empty their own application's record of what was sent (C-14's ruling 3). The
+>   links go on every application, another owner's included, where that owner linked the uploader's
+>   document.
 
 **After a delete,** a phrase that was in the document is found by neither `GET /api/search` nor
 `POST /api/ask`, because its chunks are gone (FR-15: "so that deleted material cannot
@@ -1115,7 +1149,8 @@ status. The client links to this route, never to a `/media/` path, which nothing
 permissioned deletion covers documents. The lead asked for meeting deletion on 7 November 2026.
 It mirrors the document delete (D-73) clause for clause, under a permission of its own,
 `manage_meetings`, seeded by accounts 0006 and held by Administrator only. `manage_documents` does
-not grant it, and it does not grant `manage_documents`.
+not grant it, and it does not grant `manage_documents`. Nor does CallReady's `delete_own_documents`
+(C-19), which is about a document's uploader: a meeting has no uploader's right.
 
 | Method | Path | Auth | Success | Errors |
 |---|---|---|---|---|
@@ -2684,7 +2719,9 @@ by default ... any Document or Meeting created through or linked to an applicati
 - **The permission.** When the narrowing takes read access from any role, worked out from the
   platform's effective roles for every role in the `roles` table, the caller's role, as read once,
   must hold the permission deleting the item needs in `role_permissions`: `manage_documents` for a
-  document, `manage_meetings` for a meeting. Without it the reply is `403 {"detail": "Your role does not hold the 'manage_documents'
+  document, `manage_meetings` for a meeting. Since C-19 an uploader may also delete their own
+  document with `delete_own_documents`; that code does not satisfy this check, even on the caller's
+  own upload. Without it the reply is `403 {"detail": "Your role does not hold the 'manage_documents'
   permission."}` (or `manage_meetings`), the platform's delete's own refusal, and nothing is
   written. When it takes access from no role, as when an Applicant owner narrows a document visible
   to both roles, no further permission is asked. The shipped seed gives the Administrator both
@@ -2802,7 +2839,10 @@ cannot read are not counted, so a role narrowed and widened again can show more 
 **Deleting a linked document or meeting** through `DELETE /api/documents/{id}` or
 `DELETE /api/meetings/{id}` removes its links with it, on every application, and answers exactly as
 it did before S2-3. A link being written at the same moment either waits for the delete and is then
-the `404`, or goes first and is removed by the delete (the views' docstring, "Locks").
+the `404`, or goes first and is removed by the delete (the views' docstring, "Locks"). Since C-19
+(S3-0d) the document's uploader may delete it too, and a link that goes first and narrows the
+document out of the deleter's scope makes the delete the `404`, which removes nothing (see "FR-15 —
+document repository").
 
 **Throttled and CSRF-checked** as the CR-01 section's writes are: the four routes spend from the one
 `applications` budget per user, and a write from a session needs `X-CSRFToken`. Nothing is logged.

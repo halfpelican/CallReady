@@ -108,7 +108,7 @@ A new table with a single row: when the last sync succeeded.
 
 The device token is not in Room. It is kept in encrypted storage and never logged (C-02).
 
-Signing out clears the synced rows of the cache and the sync-state row. Demo rows are not touched. Unsent notes are kept and shown; S4-2 decides what the screen says. A deployment has one account (C-06), so the outbox needs no account column.
+Signing out clears the synced rows of the cache and the sync-state row. Demo rows are not touched. Unsent notes are kept and shown; S4-2 decides what the screen says. A deployment has one account (C-06), so the outbox needs no account column. [5 December 2026, C-19: a deployment now has two accounts, both Benjamin's, and C-06 carries a note saying so. Only the Applicant account signs a phone in (C-19, item 14), a procedure that code does not enforce. The outbox needs no account column only while that holds: unsent notes are kept through sign-out, so they would be sent as whichever account signs in next. It is a point for S6-4b, and for P-14's design.]
 
 ## What does not change
 

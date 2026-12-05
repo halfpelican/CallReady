@@ -9,9 +9,13 @@ stamped and still retrievable, and the deleted document still answering question
 deletes them explicitly, in the same transaction as the document (CLAUDE.md invariant 9, D-73).
 
 **The caller has already decided that this delete may happen.** ``delete_document`` takes a
-document the view resolved through ``scoped_documents`` (404 outside scope) and checked
-``manage_documents`` against (403), in that order (D-46, D-73). Nothing here re-checks either,
-and nothing here may be reached from a route by any other path.
+document the view resolved through ``scoped_documents`` (404 outside scope) and checked with
+``may_delete_document`` (403): the role holds ``manage_documents``, or since CallReady's C-19 it
+holds ``delete_own_documents`` and the caller uploaded the document, in that order (D-46, D-73).
+Since C-19 the view makes that check twice: on the looked-up row, refusing at once, and again on
+the row it has locked and read again through the same scope, which alone allows (D-145;
+Benjamin, 5 December 2026). Nothing here re-checks either, and nothing here may be reached from a
+route by any other path.
 
 **Why this lives outside ``apps/api``.** It reads the ``Document`` and ``ContentChunk``
 managers directly, by primary key and by source, which is right for a write against a row
@@ -71,7 +75,8 @@ def delete_document(document: Document) -> None:
 
     A document deleted by a concurrent request between the caller's lookup and the lock is
     tolerated: its chunks and tag links are deleted by key, which is idempotent, and there is
-    then no row and no file left to remove.
+    then no row and no file left to remove. Since CallReady's C-19 the route locks the row
+    itself before calling this, so through the route that case is the scope's 404 instead.
     """
     with transaction.atomic():
         locked = Document.objects.select_for_update().filter(pk=document.pk).first()

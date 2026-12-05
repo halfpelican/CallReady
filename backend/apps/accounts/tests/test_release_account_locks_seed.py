@@ -27,6 +27,7 @@ from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     APPLICANT_ROLE_NAME,
     CONTRIBUTE_CONTENT_PERMISSION,
+    DELETE_OWN_DOCUMENTS_PERMISSION,
     MANAGE_DOCUMENTS_PERMISSION,
     MANAGE_MEETINGS_PERMISSION,
     MANAGE_ROLES_PERMISSION,
@@ -49,9 +50,10 @@ EARLIER_ADMINISTRATOR_CODES = {
     MANAGE_ROLES_PERMISSION, CONTRIBUTE_CONTENT_PERMISSION, MANAGE_DOCUMENTS_PERMISSION,
     MANAGE_MEETINGS_PERMISSION, REVIEW_KNOWLEDGE_GAPS_PERMISSION, MANAGE_TAGS_PERMISSION,
 }
-# accounts 0011 (FR-20, D-132) seeds view_knowledge_map for both roles after this migration, so
-# unseeding 0010's own code alone leaves it in place, on the Applicant too.
-LATER_CODES = {VIEW_KNOWLEDGE_MAP_PERMISSION}
+# accounts 0011 (FR-20, D-132) seeds view_knowledge_map for both roles after this migration, and
+# CallReady's applications 0005 (C-19) seeds delete_own_documents for both roles, so unseeding
+# 0010's own code alone leaves both in place, on the Applicant too.
+LATER_CODES = {VIEW_KNOWLEDGE_MAP_PERMISSION, DELETE_OWN_DOCUMENTS_PERMISSION}
 # docs/schema-v1.md section 1, LoginAttempts: the proposal's five columns, then FR-03's four.
 LOGIN_ATTEMPT_COLUMNS = {
     "attempt_id", "attempted_email", "source_ip", "success", "attempted_at",
@@ -60,7 +62,8 @@ LOGIN_ATTEMPT_COLUMNS = {
 # accounts 0012 (D-137, 16 November 2026) adds these two columns to users. It follows 0011, which
 # follows 0010, so migrating accounts back to 0008 reverses 0012, 0011 and 0010, and these are the
 # only users columns that go. accounts 0013 (C-18) follows 0012 and changes no column; it and
-# applications 0004, the role's rename, which depends on it, are reversed first.
+# applications 0004, the role's rename, which depends on it, are reversed first, after
+# applications 0005 (C-19), which depends on the rename and changes no column either.
 LATER_USERS_COLUMNS = {"picture", "picture_updated_at"}
 
 
@@ -112,8 +115,8 @@ def test_seed_is_reversible(employee_role, administrator_role):
     assert not RolePermission.objects.filter(
         permission__permission_name=RELEASE_ACCOUNT_LOCKS_PERMISSION
     ).exists()
-    # 0003's to 0008's seeds, and 0011's, are untouched: unseeding one migration must not undo
-    # another.
+    # 0003's to 0008's seeds, and 0011's and applications 0005's, are untouched: unseeding one
+    # migration must not undo another.
     assert permission_names(administrator_role) == EARLIER_ADMINISTRATOR_CODES | LATER_CODES
     assert permission_names(employee_role) == {CONTRIBUTE_CONTENT_PERMISSION} | LATER_CODES
     assert Role.objects.count() == 2  # the roles themselves are 0002's
@@ -135,8 +138,9 @@ def columns_of(table):
 def test_the_migrations_apply_and_reverse_through_the_executor(employee_role, administrator_role):
     """Back to 0008: 0010's seed is undone and 0009's table is dropped, and ``users`` loses only
     the two columns of accounts 0012 (D-137). 0013 (C-18) follows 0012, which follows 0011, which
-    follows 0010, so going back to 0008 reverses applications 0004 (the role's rename, which
-    depends on 0013), then 0013, 0012, 0011 and 0010. The roles row is called "Employee" until the
+    follows 0010, so going back to 0008 reverses applications 0005 (C-19's seed, which depends on
+    the rename) and applications 0004 (the role's rename, which depends on 0013), then 0013, 0012,
+    0011 and 0010. The roles row is called "Employee" until the
     test returns to the leaf; every check here reads it by primary key or by an Administrator's
     name.
     Forward to 0009: the table returns with its nine columns and no seed, and ``users`` is

@@ -9,6 +9,8 @@ Affects: CR-07, S3-3, every hosted deployment
 
 Registration is disabled by a setting in every deployment reachable from the internet. The single account is created from the command line (`manage.py createsuperuser`, as `backend/README.md` describes).
 
+[5 December 2026, C-19: there are two accounts, both Benjamin's, and both are created from the command line. The second one's role is then set to Applicant on the role-management page by the first. `docs/SPEC.md`'s row for this decision now says "Both accounts". Registration stays closed; nothing else in this decision changes.]
+
 ## Why
 
 CallReady is a single-user product (SPEC section 3). The platform's `/api/auth/register` is open by design (FR-01) and gives every registration the Employee role. On an internet-facing server that would let anyone who finds it create an account and read whatever Employees can see.

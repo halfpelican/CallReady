@@ -4,10 +4,12 @@
  * The queue sends the rows as they were when Upload was pressed, one at a time
  * (src/pages/Upload.jsx). So a row still waiting to be sent is held until the queue
  * finishes: an edit to its title would not reach the request, and a removal would
- * not stop it. A removed file that uploads anyway is stored and indexed, and an
- * Applicant cannot delete it afterwards, because deletion is Administrator-only
- * (D-73). These were found while item 6 built D-85's screens, and fixed before the
- * measured run.
+ * not stop it. A removed file that uploads anyway is stored and indexed, leaving
+ * an unwanted document behind (deletion requires `manage_documents`, or uploading
+ * it with a role holding `delete_own_documents` — both Applicant and
+ * Administrator do since C-19; before that, under D-73, deletion was
+ * Administrator-only). These were found while item 6 built D-85's screens, and
+ * fixed before the measured run.
  *
  * The queue sends through `XMLHttpRequest` (src/api/client.js `upload()`), which
  * tests/fakeApi.js answers from the same table as `fetch`.

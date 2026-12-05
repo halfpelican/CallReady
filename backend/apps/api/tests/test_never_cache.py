@@ -156,7 +156,10 @@ def test_every_permission_guarded_route_is_never_cached_when_it_answers_403(sess
 
 def test_a_delete_refused_for_want_of_manage_documents_is_never_cached(session_client, employee):
     """document-detail's DELETE answers 403 only for a document in scope (D-73). The Administrator
-    holds manage_documents, so it is revoked from the role here."""
+    holds manage_documents, so it is revoked from the role here. Every code is taken from the
+    caller's role, not manage_documents alone: the document is the Applicant's own upload, and since
+    CallReady's C-19 an uploader whose role holds delete_own_documents may delete it, so with that
+    code left the Applicant's half would be a 204, not the 403 this test needs."""
     document = Document.objects.create(
         title="In scope for both roles", file_type="pdf", uploaded_by=employee,
         visible_to_roles=[APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME],

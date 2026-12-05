@@ -329,9 +329,10 @@ their contacts and phone numbers, five job ads, one resume and six call logs. Th
 same files, so there is one copy (C-12).
 
 **Load it only into a database that holds no real material:** a local database, or an instance of
-its own. Never make a second account on a hosted server to load it into. An account made with
+its own. Never make a further account on a hosted server to load it into. An account made with
 `createsuperuser` holds the Administrator role, which reads every document and meeting on its
-server, and the real account would in turn find the demo material in its own searches. The loader
+server, and your own Administrator account would in turn find the demo material in its searches,
+as would your Applicant account if the further account were an Applicant (C-19). The loader
 cannot tell which kind of database it is in, so this rule is yours to keep.
 
 To load it:
@@ -435,6 +436,13 @@ profile pictures, is one: the API imports it, so a venv synced before it fails `
     one that moves `applications` below 0004, `accounts` below 0013, `documents` below 0015 or
     `meetings` below 0002 (the migration's four dependencies), or `retrieval` or `core` to `zero`,
     which unapply the rest as well.
+  - *5 December 2026 (C-19):* `applications 0005_seed_delete_own_documents` follows the rename. It adds
+    one permission, `delete_own_documents`, to the Applicant and Administrator roles, which lets a
+    document's uploader delete it; it changes no table and renames nothing. Applied on its own it
+    needs nothing stopped: until it runs, the server refuses an uploader's delete as before. A pull
+    that brings it together with `applications 0004` follows the steps above. Every move listed
+    above that reverses the rename now reverses 0005 first, and `migrate applications 0004` reverses
+    0005 alone; either takes the permission from both roles until `migrate` is run again.
 
 **A database set up before a feature keeps its older rows without it.** Documents classified
 before `documents` 0016 have no summary (D-139), and meetings stored before FR-16 have none

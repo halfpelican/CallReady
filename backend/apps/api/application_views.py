@@ -87,7 +87,9 @@ anything. That replaces S2-3's rule that a link neither widens nor narrows (C-14
   access is worked out from the platform's effective-roles mapping, for every role in the
   ``roles`` table; when one does, the caller's role must hold ``manage_documents`` for a document
   or ``manage_meetings`` for a meeting, read from ``role_permissions`` for the role read once, and
-  refused with the platform's deletes' 403 and message (``require_permission_to_narrow``). An
+  refused with the platform's deletes' 403 and message (``require_permission_to_narrow``). Since
+  CallReady's C-19 an uploader may also delete their own document with ``delete_own_documents``;
+  that code does not satisfy this check, which asks for ``manage_documents`` itself. An
   Applicant owner narrowing a document visible to both roles takes access from no role, since
   Administrators read Applicant material (D-66), and needs nothing more. The code uses no role name
   as a value.
@@ -460,8 +462,9 @@ def require_permission_to_narrow(request, view, role, source, narrowed, permissi
 
     ``role`` is the caller's single role read (``caller_role``), and ``narrowed`` the list built
     from it. ``permission_class`` is the platform's own ``CanManageDocuments`` or
-    ``CanManageMeetings``, the permission deleting the source needs. Whether the role holds it is
-    read from ``role_permissions`` for that role's id, with ``role_holds``, the function the
+    ``CanManageMeetings``, the permission that deletes any such source; an uploader's
+    ``delete_own_documents`` (CallReady C-19) is not it and does not pass. Whether the role holds
+    it is read from ``role_permissions`` for that role's id, with ``role_holds``, the function the
     permission classes themselves call, and a refusal is the platform's deletes' own:
     ``view.permission_denied`` with the class's message (D-73). Called after the source has been
     resolved, and locked, through the same role's scope, so a source the caller cannot read is the

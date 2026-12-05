@@ -135,20 +135,23 @@ Two roles only. Administrator generalises Applicant.
 
 Permissions are held against roles, never against individual users.
 
-The codes the accounts migrations seed, and the roles that hold each through `RolePermissions`
-(D-14). Administrator holds every code Applicant holds, which is what "Administrator generalises
+The codes the migrations seed, and the roles that hold each through `RolePermissions` (D-14): the
+accounts migrations' eight, and since CallReady's C-19 one more, seeded by `applications 0005`
+because it names the role "Applicant", which exists only once `applications 0004` has renamed it.
+Administrator holds every code Applicant holds, which is what "Administrator generalises
 Applicant" means here.
 
 | `permission_name` | Held by | Seeded by | Checked for |
 |---|---|---|---|
 | `manage_roles` | Administrator | `accounts 0003` | FR-05: the user list and a change of role |
 | `contribute_content` | Applicant, Administrator | `accounts 0004` | adding or changing content (D-30): uploads and reprocessing (FR-08), meetings (FR-09), FR-10's classification and tag routes, FR-16's summary runs and action items, and recording transcription (D-123) |
-| `manage_documents` | Administrator | `accounts 0005` | FR-15's deletion (D-73) |
+| `manage_documents` | Administrator | `accounts 0005` | FR-15's deletion of any document in the holder's scope (D-73) |
 | `manage_meetings` | Administrator | `accounts 0006` | deleting a meeting, which no FR names (D-99) |
 | `review_knowledge_gaps` | Administrator | `accounts 0007` | FR-19's routes and FR-14's knowledge-gap panel (D-107) |
 | `manage_tags` | Administrator | `accounts 0008` | FR-10's tag list and the retiring of a tag (`GET /api/tags` and `DELETE /api/tags/{id}`, D-119 finding 5), an Administrator's new value (D-128) and, since D-129, the department list |
 | `release_account_locks` | Administrator | `accounts 0010` | FR-03's release of a lock, and each account's lock state in the user list (D-130) |
 | `view_knowledge_map` | Applicant, Administrator | `accounts 0011` | FR-20's knowledge map, both views (D-132, D-138) |
+| `delete_own_documents` | Applicant, Administrator | `applications 0005` | deleting a document the caller uploaded (`Documents.uploaded_by`), after the scope's 404, and the detail's `can_delete` (CallReady C-19). Not the narrowing check on CR-02's links, which needs `manage_documents` (C-15) |
 
 ### Documents — FR-08, FR-11, FR-14, FR-15
 
@@ -1186,6 +1189,13 @@ after `documents 0011` and `0015`, whose frozen code reads the old name. Moving 
 `core` to zero, reverses it first. The executor plans it after `documents 0015`, just
 before `documents 0016`; the plan check does not pin `applications`, and the platform's own order is
 unchanged.
+`applications 0005_seed_delete_own_documents` (C-19, S3-0d, 5 December 2026) seeds
+`delete_own_documents` for Applicant and Administrator: rows only, one `RunPython`, no schema change. It
+depends on `applications 0004` alone, because it names "Applicant": an `accounts` migration
+depending on `accounts 0013` alone would run before the rename on a clean start and find no such
+role. The executor plans it immediately after `applications 0004`, before `documents 0016`, 38th of
+the project's 43 migrations. Every move that reverses the rename, listed above, reverses it first,
+and `applications` moved to 0004 reverses it alone. The platform's own order is unchanged.
 
 Enable the `vector` extension in its own migration before any table carrying a vector
 column.

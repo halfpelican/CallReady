@@ -1000,14 +1000,15 @@ export const TEXT = {
   // whatever this screen showed (CLAUDE.md §6, invariant 4).
   documentDelete: 'Delete document',
   documentDeleteConfirm: (title) => `Delete “${title}”?`,
-  // What FR-15 promises a delete does, and what D-67 does to answers that cited
-  // it. Nothing more: there is no undo, and the dialogue says so.
+  // What FR-15 promises a delete does, what D-67 does to answers that cited it,
+  // and that any link to an application goes with it (C-14 ruling 3, C-19 item 12).
+  // Nothing more: there is no undo, and the dialogue says so.
   documentDeleteBody:
-    'The document, its extracted text and its search index entries are removed, so it will no longer be found by search or used to answer questions. Earlier answers that cited it will no longer show it as a source. This cannot be undone.',
+    'The document, its extracted text and its search index entries are removed, so it will no longer be found by search or used to answer questions. Earlier answers that cited it will no longer show it as a source. It is also removed from any application it is linked to. This cannot be undone.',
   documentDeleting: 'Deleting…',
   documentDeleteCancel: 'Cancel',
   documentDeleteFailed: 'Could not delete the document',
-  documentDeleteNotPermitted: 'You do not have permission to delete documents.',
+  documentDeleteNotPermitted: 'You do not have permission to delete this document.',
   // FR-10's classification section on the detail view (src/components/
   // Classification.jsx, D-104, D-105). Every AI value is said to be one in words,
   // never by colour or position alone: "each marked as AI-generated" is the FR's

@@ -794,8 +794,9 @@ EFFECTIVE_ROLES = {
 # role_permissions, seeded by accounts migrations 0003, 0004, 0005 and 0006, 0007 for
 # REVIEW_KNOWLEDGE_GAPS_PERMISSION (under "Knowledge gaps" below), 0008 for
 # MANAGE_TAGS_PERMISSION, 0010 for RELEASE_ACCOUNT_LOCKS_PERMISSION and 0011 for
-# VIEW_KNOWLEDGE_MAP_PERMISSION (under "Knowledge map" above); a test asserts the constants and
-# the seed agree.
+# VIEW_KNOWLEDGE_MAP_PERMISSION (under "Knowledge map" above), and by CallReady's applications
+# migration 0005 for DELETE_OWN_DOCUMENTS_PERMISSION; a test asserts the constants and the seed
+# agree.
 MANAGE_ROLES_PERMISSION = "manage_roles"
 # FR-08's section 7.2 validateUpload() opens with hasContributePermission(), before
 # the signature, size and title checks, because it is the cheapest rejection and the
@@ -805,10 +806,22 @@ MANAGE_ROLES_PERMISSION = "manage_roles"
 # proposal's knowledgeArea argument is dropped — schema v1 models no knowledge area.
 CONTRIBUTE_CONTENT_PERMISSION = "contribute_content"
 # FR-15 Server-End Validation: "the requesting user must hold manage_documents to delete".
-# Held by Administrator only, seeded by accounts migration 0005 (docs/decisions.md D-73).
-# There is no ownership rule: deletion is a role permission, and D-66 puts every
-# Applicant-only document in an Administrator's scope, so no document is undeletable.
+# Held by Administrator only, seeded by accounts migration 0005 (docs/decisions.md D-73). It
+# deletes any document in the holder's scope, and D-66 puts every Applicant-only document in an
+# Administrator's scope, so no document is undeletable. Since CallReady's C-19 it is not the only
+# way to delete one: DELETE_OWN_DOCUMENTS_PERMISSION, below, lets a document's uploader delete it.
 MANAGE_DOCUMENTS_PERMISSION = "manage_documents"
+# CallReady's C-19 (S3-0d): a document's uploader may delete it, where the uploader's role holds
+# this code. Held by Applicant and Administrator, seeded by applications migration 0005. A role
+# permission, not an ownership rule written into the view alone, so that a role can be left without
+# it: a future Recruiter role is not to receive it (C-19, P-14). DELETE /api/documents/{id} and the
+# detail's can_delete read both
+# codes through one predicate (apps/api/permissions.py, may_delete_document): manage_documents
+# alone, or this one and uploaded_by is the caller, decided after the scope's 404. Ownership is read
+# only from the row the scoped lookup returned, so it never reaches a document outside the scope.
+# It confers nothing else: narrowing on a link still needs manage_documents (C-15), and it grants
+# no tag permission and no meeting deletion.
+DELETE_OWN_DOCUMENTS_PERMISSION = "delete_own_documents"
 # Deleting a meeting (docs/decisions.md D-99). NOT in the proposal: FR-09 gives Meetings Create,
 # Read and Update status only, and FR-15's deletion covers documents. Added at the lead's request
 # on 7 November 2026 as its own code rather than a reuse of manage_documents, so that granting

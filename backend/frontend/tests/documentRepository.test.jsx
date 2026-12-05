@@ -510,7 +510,7 @@ describe('D-63: extracted content is rendered as text, never as HTML', () => {
   })
 })
 
-describe('FR-15 deletion: offered only with manage_documents, and only after confirmation', () => {
+describe('FR-15 deletion: offered only when can_delete is true (manage_documents, or uploader with delete_own_documents), and only after confirmation', () => {
   it('offers no delete control when can_delete is false', async () => {
     await renderDetail(detailOf(LEAVE, { can_delete: false }))
 
@@ -529,6 +529,7 @@ describe('FR-15 deletion: offered only with manage_documents, and only after con
 
     const dialog = screen.getByRole('dialog', { name: TEXT.documentDeleteConfirm(LEAVE.title) })
     expect(dialog.textContent).toContain(TEXT.documentDeleteBody)
+    expect(dialog.textContent).toContain('It is also removed from any application it is linked to. This cannot be undone.')
     // Opening the dialogue sends nothing.
     expect(deletes(answered)).toEqual([])
 
@@ -580,6 +581,7 @@ describe('FR-15 deletion: offered only with manage_documents, and only after con
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain(TEXT.documentDeleteFailed)
     expect(alert.textContent).toContain(TEXT.documentDeleteNotPermitted)
+    expect(alert.textContent).toContain('You do not have permission to delete this document.')
     expect(screen.queryByRole('button', { name: TEXT.documentDelete })).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
     // Still on the record, which the 403 did not remove, and the download link, which

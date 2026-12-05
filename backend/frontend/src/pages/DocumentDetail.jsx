@@ -84,9 +84,10 @@ function tagsFrom(tagDetails) {
  *
  * **The delete control is shown only when the detail says `can_delete`**, and it
  * asks for confirmation before sending anything. That is usability; the server
- * checks `manage_documents` on every delete whatever this screen showed
- * (CLAUDE.md §6, invariant 4). A 204 returns to the repository at the filters the
- * user came from.
+ * checks the scope (404 first) and then `manage_documents` or uploader
+ * ownership with `delete_own_documents` on every delete whatever this screen
+ * showed (CLAUDE.md §6, invariant 4; C-19). A 204 returns to the repository at
+ * the filters the user came from.
  *
  * A document outside the caller's scope answers 404, exactly as an id that names
  * nothing does, and both render the same message. The screen never distinguishes

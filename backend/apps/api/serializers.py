@@ -368,11 +368,13 @@ class DocumentDetailSerializer(DocumentSerializer):
       this scoped route.
     - ``tags``: the document's tag names per Project, Process and Topic. Department is the
       ``department`` field already in the object (D-72).
-    - ``can_delete``: whether the caller's role holds ``manage_documents``, supplied by the view
-      in the context and resolved the way every permission is (``apps/api/permissions.py``). A
-      hint for showing the delete control; ``DELETE`` checks the permission itself whatever the
-      screen did (invariant 4). Read from the context with no default, so a caller that forgets
-      to decide it raises rather than rendering a guess.
+    - ``can_delete``: whether the caller may delete this document, supplied by the view in the
+      context from ``may_delete_document`` (``apps/api/permissions.py``), the check ``DELETE``
+      makes: the role holds ``manage_documents``, or, since CallReady's C-19, it holds
+      ``delete_own_documents`` and the caller uploaded the document. A hint for showing the delete
+      control; ``DELETE`` checks again itself whatever the screen did (invariant 4). Read from the
+      context with no default, so a caller that forgets to decide it raises rather than rendering
+      a guess.
 
     **FR-10 adds two more (D-105):** ``classification``, the ``ClassificationSerializer`` object
     or ``None`` for a document never classified, and ``tag_details``, one entry per tag link,
@@ -771,7 +773,8 @@ class MeetingDetailSerializer(MeetingSerializer):
     """``GET /api/meetings/{id}``: the meeting object plus ``can_delete`` (D-99).
 
     ``can_delete`` is whether the caller's role holds ``manage_meetings``, supplied by the view in
-    the context, exactly as ``DocumentDetailSerializer`` takes it for ``manage_documents`` (D-73).
+    the context, as ``DocumentDetailSerializer`` takes its own (D-73). A meeting has no uploader's
+    right like a document's ``delete_own_documents`` (CallReady C-19, design item 11).
     A hint for showing the delete control; ``DELETE`` checks the permission itself whatever the
     screen did (invariant 4). Read from the context with no default, so a caller that forgets to
     decide it raises rather than rendering a guess.

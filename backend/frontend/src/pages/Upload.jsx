@@ -74,9 +74,11 @@ function isPending(row) {
  * `queueRunning` is true while the queue is sending. A row still waiting to be
  * sent is held until it finishes: its title field and its Remove button are
  * disabled. The queue sends the rows as they were when Upload was pressed, so an
- * edit made meanwhile was ignored, and a file removed meanwhile was uploaded all
- * the same, where an Employee could not then delete it, because deletion is
- * Administrator-only (D-73). Rows the queue has finished with, and rows it never
+ * edit made meanwhile was ignored, and a file removed meanwhile was uploaded,
+ * stored and indexed all the same (leaving an unwanted document that must be
+ * deleted afterwards, and only a caller holding `manage_documents`, or the
+ * uploader holding `delete_own_documents` — both Applicant and Administrator —
+ * can delete it; D-73, C-19). Rows the queue has finished with, and rows it never
  * held, such as a file refused client-side, keep their actions.
  */
 export function UploadRow({ row, pageBusy = false, queueRunning = false, onTitleChange, onRetry, onRemove, titleRef }) {

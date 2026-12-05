@@ -31,6 +31,7 @@ from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     APPLICANT_ROLE_NAME,
     CONTRIBUTE_CONTENT_PERMISSION,
+    DELETE_OWN_DOCUMENTS_PERMISSION,
     MANAGE_DOCUMENTS_PERMISSION,
     MANAGE_MEETINGS_PERMISSION,
     MANAGE_ROLES_PERMISSION,
@@ -54,6 +55,10 @@ EARLIER_ADMINISTRATOR_CODES = {
     RELEASE_ACCOUNT_LOCKS_PERMISSION,
 }
 EARLIER_EMPLOYEE_CODES = {CONTRIBUTE_CONTENT_PERMISSION}
+# CallReady's applications 0005 (C-19) seeds delete_own_documents for both roles after this
+# migration, so unseeding 0011's own code alone leaves it in place on both. Migrating accounts back
+# to 0010 reverses applications 0005 too, so it is not among what is left then.
+LATER_CODES = {DELETE_OWN_DOCUMENTS_PERMISSION}
 
 
 def permission_names(role):
@@ -116,9 +121,10 @@ def test_seed_is_reversible(employee_role, administrator_role):
     assert not RolePermission.objects.filter(
         permission__permission_name=VIEW_KNOWLEDGE_MAP_PERMISSION
     ).exists()
-    # 0003's to 0010's seeds are untouched: unseeding one migration must not undo another.
-    assert permission_names(administrator_role) == EARLIER_ADMINISTRATOR_CODES
-    assert permission_names(employee_role) == EARLIER_EMPLOYEE_CODES
+    # 0003's to 0010's seeds, and applications 0005's, are untouched: unseeding one migration must
+    # not undo another.
+    assert permission_names(administrator_role) == EARLIER_ADMINISTRATOR_CODES | LATER_CODES
+    assert permission_names(employee_role) == EARLIER_EMPLOYEE_CODES | LATER_CODES
     assert Role.objects.count() == 2  # the roles themselves are 0002's
 
     with frozen_role_rows():
@@ -137,9 +143,11 @@ def test_the_migration_reverses_through_the_executor(employee_role, administrato
     merge of 17 November 2026. The test now checks that 0011 is on the path to the leaf rather than
     the leaf, so a later migration does not break this test, as the earlier seeds' tests do, and
     migrates forward to the leaf, which reapplies 0012 and, since C-18, 0013 too, with applications
-    0004, the role's rename, which depends on 0013. Going back to 0010 unapplies the rename, 0013
-    and 0012 as well, since each depends on the one before it; the roles row is called "Employee"
-    until the test returns to the leaf, and every check here reads it by primary key."""
+    0004, the role's rename, which depends on 0013, and since C-19 applications 0005, which depends
+    on the rename. Going back to 0010 unapplies applications 0005, the rename, 0013 and 0012 as
+    well, since each depends on the one before it, so both roles are left with the earlier codes
+    alone; the roles row is called "Employee" until the test returns to the leaf, and every check
+    here reads it by primary key."""
     graph = MigrationExecutor(connection).loader.graph
     leaves = [key for key in graph.leaf_nodes() if key[0] == "accounts"]
     assert len(leaves) == 1, leaves

@@ -47,6 +47,9 @@ KNOWN_FROZEN = {
     "apps.accounts.migrations.0011_seed_view_knowledge_map",
     "apps.documents.migrations.0011_grown_marks_withheld_tags",
     "apps.documents.migrations.0015_departments",
+    # CallReady's C-19 (S3-0d): the delete_own_documents seed. Written after the rename, so it
+    # freezes today's names, which the map leaves as they are.
+    "apps.applications.migrations.0005_seed_delete_own_documents",
 }
 # Fits roles.role_name's 32 characters, and no role is called it.
 SYNTHETIC_FROZEN_NAME = "Synthetic frozen role name"

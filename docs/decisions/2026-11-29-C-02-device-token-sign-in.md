@@ -56,7 +56,7 @@ These four are the review's must-change items. The design is unsafe without them
 
 ### Known and accepted
 
-- **Anyone who knows the account's email can keep it locked** by guessing: five wrong guesses every fifteen minutes is inside the rate limit, and with one account nobody else can release the lock. This is the web login's behaviour already, and the device route shares it by ruling 1. It blocks new sign-ins, not a phone already signed in. For hosting (S3): sign in with an address that is not on the resume.
+- **Anyone who knows the account's email can keep it locked** by guessing: five wrong guesses every fifteen minutes is inside the rate limit, and with one account nobody else can release the lock. This is the web login's behaviour already, and the device route shares it by ruling 1. It blocks new sign-ins, not a phone already signed in. For hosting (S3): sign in with an address that is not on the resume. [5 December 2026, C-19: there are now two accounts. The Administrator account can release the Applicant account's lock, on the page FR-03 gives it. The Administrator account's own lock still cannot be released by either account: FR-03 forbids releasing one's own, and the Applicant role does not hold `release_account_locks`. So "nobody else can release the lock" now holds for the Administrator account only.]
 - **A revoke takes effect on the next request.** A request already in progress finishes.
 
 ### What later tickets pick up

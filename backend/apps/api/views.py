@@ -160,7 +160,7 @@ from .transcription_slot import (
     take_server_slot,
     take_transcription_slot,
 )
-from .permissions import HasRolePermission, role_holds
+from .permissions import HasRolePermission, may_delete_document, role_holds
 from .repository import RepositoryFilters, browse, classification_of, repository_documents
 from .serializers import (
     CURRENT_PASSWORD_INCORRECT_MESSAGE,
@@ -494,7 +494,10 @@ CanContributeContent = HasRolePermission.for_code(CONTRIBUTE_CONTENT_PERMISSION)
 # FR-15's deletion (D-73). Deliberately NOT a permission_classes entry on any view: DRF runs
 # those in initial(), before the method, which would answer 403 for a document outside the
 # caller's scope and so confirm that it exists. DocumentDetailView.delete resolves the scope
-# first and consults this second.
+# first and decides second, since CallReady's C-19 with may_delete_document
+# (apps/api/permissions.py), which reads manage_documents or, for the uploader,
+# delete_own_documents; a refusal still carries this class's message. The link routes' narrowing
+# checks this class itself, so delete_own_documents never satisfies it (C-15, C-19).
 CanManageDocuments = HasRolePermission.for_code(MANAGE_DOCUMENTS_PERMISSION)
 # Meeting deletion (D-99), which mirrors D-73 and is not in the proposal. The same rule: never a
 # permission_classes entry, because MeetingDetailView.delete must resolve the scope first.
@@ -1638,7 +1641,10 @@ def lock_document_or_404(request, document, *, nowait=False):
     """The document's row, locked until the caller's transaction ends; the lookup's 404 if gone.
 
     Call it inside ``transaction.atomic()``, after the scoped lookup and the permission check, and
-    decide everything else under it (D-145). ``delete_document`` locks the same row first, so a
+    decide everything else under it (D-145). The document delete checks its permission both
+    before and after: since CallReady's C-19 that check reads the row (the uploader), so a
+    refusal is given from the looked-up row before the lock, and the decision to allow is made
+    again under it (Benjamin, 5 December 2026). ``delete_document`` locks the same row first, so a
     deletion either committed before this, and the answer is the 404 an id naming no document
     gets, or arrives later and waits until the reply has been decided. The row is read again
     here, so every check that follows reads it as it now stands, not as the scoped lookup found it.
@@ -1732,42 +1738,67 @@ class DocumentDetailView(APIView):
 
     **FR-15 (Stage 5 item 2) adds three fields** to the body, ``extracted_text``, ``tags`` and
     ``can_delete`` (``DocumentDetailSerializer``; D-63, D-73), and the ``DELETE`` method below.
+    Since CallReady's C-19 (S3-0d) ``can_delete`` and the ``DELETE`` share one check,
+    ``may_delete_document`` (``apps/api/permissions.py``): ``manage_documents``, or
+    ``delete_own_documents`` on a document the caller uploaded.
     """
-
-    def _may_delete(self, request) -> bool:
-        """Whether the caller's role holds ``manage_documents``, read from ``role_permissions``
-        on this request as every permission is (``apps/api/permissions.py``, D-14, D-21)."""
-        return CanManageDocuments().has_permission(request, self)
 
     def get(self, request, pk):
         document = scoped_document_or_404(request, pk)
         return Response(
             DocumentDetailSerializer(
-                document, context={"can_delete": self._may_delete(request)}
+                document, context={"can_delete": may_delete_document(request.user, document)}
             ).data
         )
 
     def delete(self, request, pk):
-        """``DELETE /api/documents/{id}``: FR-15's permissioned deletion (D-73).
+        """``DELETE /api/documents/{id}``: FR-15's permissioned deletion (D-73), and since
+        CallReady's C-19 (S3-0d) an uploader's deletion of their own document.
 
         **Scope first, permission second, and the order is the security property.** The
         document is resolved through ``scoped_documents`` exactly as ``get`` resolves it, so an
         unknown id and one outside the caller's scope are both 404, by one query (D-46). Only a
-        document the caller may see reaches the permission check, which answers 403 for a role
-        without ``manage_documents``. In the other order an Applicant could tell an
-        Administrator-only document from a non-existent one by the code: 403 for the first, 404
-        for the second. That is why the check is here and not in ``permission_classes``, which
-        DRF runs before this method.
+        document the caller may see reaches the permission check, which answers 403 unless the
+        caller's role holds ``manage_documents``, or holds ``delete_own_documents`` and the
+        document's ``uploaded_by`` is the caller (``may_delete_document``). In the other order an
+        Applicant could tell an Administrator-only document from a non-existent one by the code:
+        403 for the first, 404 for the second. That is why the check is here and not in
+        ``permission_classes``, which DRF runs before this method. Ownership is read only from the
+        row the scope returned, so an uploader whose own document has been narrowed away from them
+        gets the 404 an unknown id gets, byte for byte (invariant 1).
+
+        **A refusal is given at once; the decision to allow is made under the row lock** (C-19,
+        design item 5, and Benjamin's ruling of 5 December 2026). The check is made first on the
+        row the scoped lookup returned, and a caller it refuses gets the 403 there, before any lock
+        is taken, so a refusal never waits for a row another transaction holds, as on every other
+        route that checks its permission before it locks (D-145). A caller it allows goes on to
+        ``lock_document_or_404``, which reads the row again through the same scope, and the same
+        check is made again on that locked row, which alone decides to delete. A link made at the
+        same moment by another owner, which narrows the document (C-15) under the same lock, either
+        committed first, and the document is then the 404 if it left the caller's scope, or waits
+        until this request has finished. A document deleted by a concurrent request is that 404
+        too, where before C-19 it was a 204. Under the lock the check can refuse only if the role's
+        permissions changed since the first check: ``uploaded_by`` does not change, and the role is
+        the one read when the request was authenticated.
 
         **Then everything goes in one transaction** (``apps/documents/deletion.py``): the chunks
         and tag links by source, which have no foreign key (D-07), and the document with its
         extracted content. The stored file is removed when that transaction commits. 204 with no
-        body is a convention: FR-15 names no success code for a delete.
+        body is a convention: FR-15 names no success code for a delete. The 403's body is
+        ``CanManageDocuments.message``, which names ``manage_documents``: true of every caller
+        refused, since a caller whose role holds it is never refused.
         """
         document = scoped_document_or_404(request, pk)
-        if not self._may_delete(request):
+        # A refusal at once, from the row the scope returned, before any lock (Benjamin, 5 December
+        # 2026).
+        if not may_delete_document(request.user, document):
             self.permission_denied(request, message=CanManageDocuments.message)
-        delete_document(document)
+        with transaction.atomic():
+            locked = lock_document_or_404(request, document)
+            # The decision to allow, on the row read again under its lock (C-19, design item 5).
+            if not may_delete_document(request.user, locked):
+                self.permission_denied(request, message=CanManageDocuments.message)
+            delete_document(locked)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

@@ -32,6 +32,7 @@ from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     APPLICANT_ROLE_NAME,
     CONTRIBUTE_CONTENT_PERMISSION,
+    DELETE_OWN_DOCUMENTS_PERMISSION,
     MANAGE_DOCUMENTS_PERMISSION,
     MANAGE_MEETINGS_PERMISSION,
     MANAGE_ROLES_PERMISSION,
@@ -140,7 +141,9 @@ PROTECTED_ROUTES = {"api-root", "auth-logout", "auth-me", "role-list", "user-lis
 # document-detail is absent for a stronger reason: its DELETE checks manage_documents
 # INSIDE the method, after resolving the document through the caller's scope, because a
 # permission class runs first and would answer 403 for a document the caller cannot see
-# (D-73). apps/api/tests/test_document_delete.py proves the 403 and the 404 before it.
+# (D-73). Since CallReady's C-19 the same check also admits the uploader whose role holds
+# delete_own_documents, which a permission class could not judge, since it reads the row.
+# apps/api/tests/test_document_delete.py proves the 403 and the 404 before it.
 # meeting-detail is absent for the same reason: its DELETE checks manage_meetings inside the
 # method, after the scoped lookup (D-99). apps/api/tests/test_meeting_delete.py proves both.
 PERMISSIONED_ROUTES = {
@@ -178,6 +181,9 @@ PERMISSIONED_ROUTES = {
 # Codes checked inside a view rather than declared on it, so the seed test below covers them.
 IN_VIEW_PERMISSION_CODES = {
     MANAGE_DOCUMENTS_PERMISSION,  # DocumentDetailView.delete (D-73)
+    # DocumentDetailView.delete and its GET's can_delete, for the uploader (CallReady C-19, S3-0d),
+    # through may_delete_document, after the scoped lookup
+    DELETE_OWN_DOCUMENTS_PERMISSION,
     MANAGE_MEETINGS_PERMISSION,  # MeetingDetailView.delete (D-99)
     # FR-10's seven document routes (D-105 and its dated notes), and FR-16's four meeting writes:
     # the summary's POST and the action items' POST, PATCH and DELETE (D-125)
@@ -459,3 +465,8 @@ def test_every_permission_code_in_use_is_seeded():
     # FR-20's code is held by both roles (accounts 0011, D-132), as contribute_content is.
     assert Role.objects.filter(role_name=ADMINISTRATOR_ROLE_NAME, permissions__permission_name=VIEW_KNOWLEDGE_MAP_PERMISSION).exists()
     assert Role.objects.filter(role_name=APPLICANT_ROLE_NAME, permissions__permission_name=VIEW_KNOWLEDGE_MAP_PERMISSION).exists()
+    # CallReady's uploader's delete is held by both roles (applications 0005, C-19); manage_documents
+    # stays the Administrator's alone.
+    assert Role.objects.filter(role_name=ADMINISTRATOR_ROLE_NAME, permissions__permission_name=DELETE_OWN_DOCUMENTS_PERMISSION).exists()
+    assert Role.objects.filter(role_name=APPLICANT_ROLE_NAME, permissions__permission_name=DELETE_OWN_DOCUMENTS_PERMISSION).exists()
+    assert not Role.objects.filter(role_name=APPLICANT_ROLE_NAME, permissions__permission_name=MANAGE_DOCUMENTS_PERMISSION).exists()

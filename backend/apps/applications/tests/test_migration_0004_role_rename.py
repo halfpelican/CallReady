@@ -27,6 +27,13 @@ calling the migration's functions:
   refused with 403; a link from an Applicant session narrows to ``["Applicant"]`` with no permission.
 - **``makemigrations --check`` is clean,** for every app, with both migrations in place.
 
+**Since C-19 (S3-0d) this migration is not the leaf of ``applications``.** ``applications 0005``, the
+``delete_own_documents`` seed, depends on it, so a move below the rename reverses that seed first and
+the leaf applies it again with a new row id. The tests that stand at THIS read the base role's two
+codes as before; a test that returns to the leaf goes to ``applications_leaf()``; and the test that
+crosses 0005 compares each role's permissions by code. ``test_migration_0005_delete_own_documents.py``
+tests the seed itself.
+
 Every title and text is synthetic. The answer path runs on a stub service: no network, no key.
 """
 
@@ -42,6 +49,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.recorder import MigrationRecorder
 
 import apps.ai
@@ -54,6 +62,7 @@ from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
     APPLICANT_ROLE_NAME,
     CONTRIBUTE_CONTENT_PERMISSION,
+    DELETE_OWN_DOCUMENTS_PERMISSION,
     MANAGE_DOCUMENTS_PERMISSION,
     MANAGE_MEETINGS_PERMISSION,
     RELEVANCE_THRESHOLD,
@@ -89,7 +98,11 @@ ADMINISTRATOR_DESCRIPTION = dict(seed_roles.ROLES)[ADMINISTRATOR]
 EDITED_DESCRIPTION = "A synthetic description someone edited by hand"
 # Fits roles.role_name's 32 characters, and no role is called it.
 SYNTHETIC_ROLE = "Synthetic third role"
+# The base role's codes while the database stands at the rename, BEFORE or THIS: applications 0005
+# (C-19), which depends on the rename, gives both roles delete_own_documents only once it is applied,
+# so at the leaf the base role holds that third code too.
 BASE_ROLE_CODES = {CONTRIBUTE_CONTENT_PERMISSION, VIEW_KNOWLEDGE_MAP_PERMISSION}
+BASE_ROLE_CODES_AT_THE_LEAF = BASE_ROLE_CODES | {DELETE_OWN_DOCUMENTS_PERMISSION}
 
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
 SEARCH_TERM = "numbatware"
@@ -110,6 +123,14 @@ def applied():
     return set(MigrationRecorder(connection).applied_migrations())
 
 
+def applications_leaf():
+    """The leaf of ``applications``, read from the graph: since C-19 it is applications 0005, which
+    depends on this migration, so THIS is no longer the leaf the rest of the suite expects."""
+    [leaf] = [node for node in MigrationLoader(None, ignore_no_migrations=True).graph.leaf_nodes()
+              if node[0] == "applications"]
+    return leaf
+
+
 def step(direction):
     """``(old, new, start, target)``: the name the step replaces, the one it writes, the node the
     database stands at before it, and the node that runs it."""
@@ -125,11 +146,16 @@ def stand_at(direction):
     return old, new, start, target
 
 
-def snapshot():
-    """Every row the rename could touch, and nothing read through role logic."""
+def snapshot(*, permissions_by_name=False):
+    """Every row the rename could touch, and nothing read through role logic.
+
+    Each role's permissions are read by row id, unless ``permissions_by_name``: a test that moves the
+    executor across applications 0005 (C-19) reverses and reapplies its seed, which creates the
+    ``delete_own_documents`` row again with a new id, so it compares each role's codes by name."""
+    permission = "permission__permission_name" if permissions_by_name else "permission_id"
     return {
         "roles": sorted(Role.objects.values_list("pk", "role_name", "description")),
-        "role_permissions": sorted(RolePermission.objects.values_list("role_id", "permission_id")),
+        "role_permissions": sorted(RolePermission.objects.values_list("role_id", permission)),
         "users": sorted(get_user_model().objects.values_list("pk", "role_id")),
         "documents": sorted(Document.objects.values_list("pk", "visible_to_roles")),
         "meetings": sorted(Meeting.objects.values_list("pk", "visible_to_roles")),
@@ -264,21 +290,26 @@ def test_makemigrations_finds_nothing_to_write():
 @pytest.mark.parametrize("below", [("documents", "0014_merge_fr16_and_d128"), ("accounts", "0012_user_picture")],
                          ids=["documents", "accounts"])
 def test_moving_an_app_below_what_the_rename_needs_reverses_it_and_the_leaf_applies_it_again(employee, below):
+    """Since C-19, applications 0005 depends on the rename, so the move reverses it first and the leaf
+    applies it again after the rename. Its seed's row then has a new id, so each role's permissions are
+    compared by code (``snapshot(permissions_by_name=True)``); every other row as before."""
     with connection.cursor() as cursor:
         cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")  # documents 0015 and 0016 alter tables
     corpus = Corpus(employee, APPLICANT)
-    start = snapshot()
+    start = snapshot(permissions_by_name=True)
+    assert permission_codes(employee.role_id) == BASE_ROLE_CODES_AT_THE_LEAF  # the premise
     leaf = next(node for node in MigrationExecutor(connection).loader.graph.leaf_nodes() if node[0] == below[0])
 
     migrate_app_to(below)
-    assert THIS not in applied()
+    assert THIS not in applied() and applications_leaf() not in applied()
     assert Role.objects.get(pk=employee.role_id).role_name == EMPLOYEE
+    assert permission_codes(employee.role_id) == BASE_ROLE_CODES
     assert stored(corpus.documents["both"]) == [EMPLOYEE, ADMINISTRATOR]
     assert stored(corpus.chunks[("summary", "both")]) == [EMPLOYEE, ADMINISTRATOR]
 
     migrate_app_to(leaf)
-    assert THIS in applied()
-    assert snapshot() == start
+    assert THIS in applied() and applications_leaf() in applied()
+    assert snapshot(permissions_by_name=True) == start
 
 
 # --- Forward and reverse, through the executor --------------------------------------------------------
@@ -324,8 +355,14 @@ def test_the_forward_renames_in_place_and_the_reverse_restores_the_start_exactly
     migrate_app_to(BEFORE)
     assert snapshot() == start
 
-    migrate_app_to(THIS)  # the leaf, as the rest of the suite expects
+    migrate_app_to(THIS)
     assert snapshot() == after
+    # Then the leaf, as the rest of the suite expects: since C-19 that is applications 0005, which
+    # adds delete_own_documents to the renamed row, by its id, and changes nothing else here.
+    migrate_app_to(applications_leaf())
+    assert permission_codes(base.pk) == BASE_ROLE_CODES_AT_THE_LEAF
+    assert {key: value for key, value in snapshot().items() if key != "role_permissions"} == {
+        key: value for key, value in after.items() if key != "role_permissions"}
 
 
 def test_a_description_someone_edited_is_left_as_it_is_both_ways(employee):
@@ -342,7 +379,7 @@ def test_a_description_someone_edited_is_left_as_it_is_both_ways(employee):
     assert Role.objects.values_list("role_name", "description").get(pk=employee.role_id) == (
         EMPLOYEE, EDITED_DESCRIPTION)
 
-    migrate_app_to(THIS)
+    migrate_app_to(applications_leaf())  # the leaf again: since C-19, applications 0005
 
 
 # --- Refusals, before any write, and the check after the writes ---------------------------------------
@@ -433,7 +470,7 @@ def test_each_refusal_stops_the_step_before_it_writes_anything(employee, adminis
     undo()
     migrate_app_to(target)
     assert (THIS in applied()) == (direction == FORWARD)
-    migrate_app_to(THIS)
+    migrate_app_to(applications_leaf())  # the leaf again: since C-19, applications 0005
 
 
 @pytest.mark.parametrize("direction", DIRECTIONS)
@@ -456,7 +493,7 @@ def test_a_failed_check_after_the_writes_rolls_them_back(employee, administrator
 
     third.delete()
     migrate_app_to(target)
-    migrate_app_to(THIS)
+    migrate_app_to(applications_leaf())  # the leaf again: since C-19, applications 0005
 
 
 # --- Who reads what -----------------------------------------------------------------------------------
