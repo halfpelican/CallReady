@@ -159,7 +159,7 @@ describe('FR-05: a change the server refuses', () => {
     choose(ADMINISTRATOR.name, ROLES.employee)
     fireEvent.click(saveButton(ADMINISTRATOR.name))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByRole('heading').textContent).toBe("Change Ada Administrator's role to Employee?")
+    expect(within(dialog).getByRole('heading').textContent).toBe(`Change Ada Administrator's role to ${ROLES.employee}?`)
     fireEvent.click(within(dialog).getByRole('button', { name: 'Change role' }))
 
     // The client's own sentence, which says what to do instead; the server's detail

@@ -12,7 +12,7 @@ import { ROLES, TEXT } from '../constants.js'
  * - `administrators` sends `["Administrator"]`, and is offered only to an
  *   Administrator. A list excluding the contributor's own role is answered 403,
  *   because uploading into a scope you cannot read is how content is lost, so an
- *   Employee is never shown a choice the server would refuse.
+ *   Applicant is never shown a choice the server would refuse.
  *
  * Narrowing the options by role is usability. The server decides: it re-checks
  * the submitted list against the requesting user's own role on every request

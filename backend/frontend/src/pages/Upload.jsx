@@ -456,7 +456,7 @@ export default function Upload() {
           disabled={busy}
           onChange={(event) => setDepartment(event.target.value)}
         />
-        {/* One option means no choice to make, so an Employee is told the scope
+        {/* One option means no choice to make, so an Applicant is told the scope
             instead of being given a select with a single entry. Narrowing the
             options is usability; the server re-checks the list it is sent
             (CLAUDE.md §6, invariant 4). */}

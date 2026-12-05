@@ -285,7 +285,7 @@ def tag_scheme(document: Document) -> TagScheme:
       a retired value back into a scheme through an old readable carrier. So a Topic a person brings
       in on an Administrator-only document is carried by that document alone and offered only to
       an audience every role of which reads it: never to, and never in the prompt for, a document
-      an Employee reads, while that stays so. A value an Administrator adds (``POST /api/tags``,
+      an Applicant reads, while that stays so. A value an Administrator adds (``POST /api/tags``,
       D-128) is not grown: vocabulary, in every scheme, as a seeded value is.
 
     **An empty audience gets the full scheme**, every active tag and every active department. A
@@ -383,7 +383,7 @@ def tag_options(document: Document) -> dict[str, list[dict]]:
     overlaps the effective roles of the caller's role: some audience role R is one the caller's
     role reads. ``tag_scheme`` admits a grown tag only if EVERY audience role, R included, can read
     a source carrying it, and EFFECTIVE_ROLES is closed under generalisation (each role reads its
-    own, and an Administrator also reads all an Employee reads, D-66; apps/core/tests/
+    own, and an Administrator also reads all an Applicant reads, D-66; apps/core/tests/
     test_constants.py asserts the closure), so what R reads, the caller reads: every grown value
     offered is on a source the caller could open. A tag that is not grown is vocabulary (D-105):
     its name is offered to every reader, and its being offered says nothing about any source. An

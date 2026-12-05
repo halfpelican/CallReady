@@ -18,7 +18,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import { TEXT } from '../src/constants.js'
+import { ROLES, TEXT } from '../src/constants.js'
 import DocumentDetail from '../src/pages/DocumentDetail.jsx'
 import { serveApi } from './fakeApi.js'
 import { hidingCauses, rulesMatching } from './stylesheets.js'
@@ -49,7 +49,7 @@ const LEAVE = {
   status: 'Indexed',
   uploaded_at: '2026-09-21T10:00:00+10:00',
   department: 'Human Resources',
-  visible_to_roles: ['Employee', 'Administrator'],
+  visible_to_roles: [ROLES.employee, ROLES.administrator],
   file_size_bytes: 14203,
   uploaded_by: 'erin@example.com',
 }

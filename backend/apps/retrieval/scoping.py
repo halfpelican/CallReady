@@ -32,10 +32,12 @@ the source. Meetings are scoped by role exactly as documents are, never by
 attendance, and ``MeetingAttendees`` is a participation record that this module does
 not consult (D-16). The array holds role names (D-11). A row is in a role's scope when
 its array OVERLAPS that role's effective roles, ``EFFECTIVE_ROLES`` in
-apps/core/constants.py (D-66): Administrator generalises Employee in scope as well as in
-permissions, so an Administrator reads everything marked for Employees, while an Employee's
-effective roles are only ``Employee`` and their scope is exactly what membership of
-``Employee`` gave before. An Employee never reads Administrator-only content. What
+apps/core/constants.py (D-66): Administrator generalises Applicant in scope as well as in
+permissions, so an Administrator reads everything marked for Applicants, while an Applicant's
+effective roles are only ``Applicant`` and their scope is exactly what membership of
+``Applicant`` gives. An Applicant never reads Administrator-only content. (The base role was
+the capstone's "Employee" until CallReady's C-18 renamed it; the paragraph below keeps the
+name it was written with.) What
 ingestion writes into the array, both roles by default, is D-29's and is not changed here.
 
 **Until 5 October 2026 this paragraph said the opposite**: that membership of the reader's

@@ -88,8 +88,8 @@ anything. That replaces S2-3's rule that a link neither widens nor narrows (C-14
   ``roles`` table; when one does, the caller's role must hold ``manage_documents`` for a document
   or ``manage_meetings`` for a meeting, read from ``role_permissions`` for the role read once, and
   refused with the platform's deletes' 403 and message (``require_permission_to_narrow``). An
-  Employee owner narrowing a document visible to both roles takes access from no role, since
-  Administrators read Employee material (D-66), and needs nothing more. The code uses no role name
+  Applicant owner narrowing a document visible to both roles takes access from no role, since
+  Administrators read Applicant material (D-66), and needs nothing more. The code uses no role name
   as a value.
 - **The 403's place in the order:** after the target's 404 (scope first, permission second: D-73's
   order, so the 403 is asked only about a target the caller reads, whose ``visible_to_roles`` the
@@ -97,8 +97,8 @@ anything. That replaces S2-3's rule that a link neither widens nor narrows (C-14
   writes put their permission before their 409 cap. A caller who may not narrow the target learns
   nothing further about the application's links.
 - **Consequences, named rather than designed away.** A second owner whose role differs can hide a
-  document or meeting from the first: an Administrator owner who links what an Employee owner has
-  linked narrows it out of the Employee's scope, and the Employee's link then behaves as any hidden
+  document or meeting from the first: an Administrator owner who links what an Applicant owner has
+  linked narrows it out of the Applicant's scope, and the Applicant's link then behaves as any hidden
   link does, below, ruling 5's disclosure included. Whoever uploaded a document, and every reader
   of a meeting, loses it the same way if their role loses access. A target linked to several of
   one owner's applications is narrowed by the first link and left alone by the rest. A reader who

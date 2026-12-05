@@ -38,8 +38,8 @@ that call them; you do not own what happens inside them.
 bcrypt password hashing. Sessions invalidated server-side on logout — a logged-out
 token must not work afterwards, and that is a test, not an assumption.
 
-**FR-05 role management.** Two roles: Employee and Administrator, Administrator
-generalising Employee. Permissions held against **roles**, never against individual
+**FR-05 role management.** Two roles: Applicant and Administrator, Administrator
+generalising Applicant. Permissions held against **roles**, never against individual
 users, so access changes with a role rather than needing per-user maintenance.
 Tables: `Roles`, `Permissions`, `RolePermissions`. Role changes write an audit-log
 entry.
@@ -90,7 +90,7 @@ The detail view carries the extracted text (D-63) and a download link (Stage 5 i
 ## Definition of done
 
 `pytest` passes. Every protected endpoint you add has a test from **both** an
-Employee session and an Administrator session — Objective 01 requires 100% coverage
+Applicant session and an Administrator session — Objective 01 requires 100% coverage
 of protected endpoints from both roles, and that number is reported at the gate.
 Happy path and at least one failure path tested. Reported to the orchestrator, which
 commits it under the root convention with the FR or CR ID in the message; you do not

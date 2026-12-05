@@ -19,6 +19,7 @@ A future version may let a hiring panel view and question a published subset of 
 
 - C-06: registration stays closed.
 - No role is renamed.
+  [5 December 2026: replaced by C-18, `2026-12-05-C-18-employee-becomes-applicant.md`. The role "Employee" became "Applicant" in S3-0b; nothing else in this note moves.]
 - Existing platform code is out of scope. The decision applies to CallReady's additions only. The platform's upload route still defaults a document or meeting to every role when the request names none.
 
 ## Where the Stage 2 code stood on the day

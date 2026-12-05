@@ -10,7 +10,7 @@ export function listRoles(options = {}) {
 }
 
 /**
- * Administrator only. 200 [user object] ordered by created_at; 403 for an Employee.
+ * Administrator only. 200 [user object] ordered by created_at; 403 for an Applicant.
  *
  * FR-03 (D-130): for a holder of `release_account_locks` each user also carries
  * `lock`, either null or `{locked_until, locked_at, source_ip}`; `locked_at` and
@@ -31,7 +31,7 @@ export function listUsers(options = {}) {
  * carries a name and an address and nothing else. FR-09 gives attendee
  * association to *any* user, and naming an attendee needs a person, not their
  * standing in the organisation. Pointing this at `/users` to save a function
- * would hand every Employee the role of every colleague to satisfy a clause that
+ * would hand every Applicant the role of every colleague to satisfy a clause that
  * needs only their name — the server refuses that anyway, with the 403 a test
  * pins in place.
  */
@@ -44,7 +44,7 @@ export function listUserDirectory(options = {}) {
  * the user id travels in the path and the role id in the body (D-25).
  *
  * 200 updated user object; 400 a missing or malformed `role_id`; 401; 403 for an
- * Employee, or for an Administrator demoting themselves; 404 the user or the role
+ * Applicant, or for an Administrator demoting themselves; 404 the user or the role
  * does not exist.
  *
  * @param {string} userId UUID of the user whose role is changing.

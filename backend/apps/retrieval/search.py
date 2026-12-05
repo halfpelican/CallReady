@@ -28,7 +28,7 @@ does — the two are one convention rather than two accidents, and neither can b
 role that belongs to somebody else. A ``role_name`` parameter beside ``user`` would be two
 arguments that are not independent, and the failure it permits is the specific one worth
 designing out: a view passing one user's identity with another's role would hand an
-Employee an Administrator's result set and log it under the Employee, silently and
+Applicant an Administrator's result set and log it under the Applicant, silently and
 correctly-looking. No test inside this module could catch that, because both values would
 arrive from the caller; resolving the scope here makes invariant 1 structural instead of
 something a view has to remember to wire up. It also gets 7.10 step 2 for free: the role is

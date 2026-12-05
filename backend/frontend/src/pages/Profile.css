@@ -186,7 +186,7 @@
 
 /* The role badge in #119's colours, from tokens (FEA-7, 18 November 2026). The
    Administrator's is her #166534 on #dcfce7, the document table's "Indexed" pair,
-   6.49:1. The Employee's is her #1e40af on #dbeafe, --color-primary-hover on
+   6.49:1. The Applicant's is her #1e40af on #dbeafe, --color-primary-hover on
    --color-role-employee-surface, 7.15:1. tests/contrast.test.js holds both. Her
    borders, a shade darker than each fill (#bbf7d0, #bfdbfe, about 1.1:1 on it),
    have no token, and a token for either would need a contrast pair it cannot meet

@@ -36,6 +36,7 @@ from apps.core.constants import (
     VIEW_KNOWLEDGE_MAP_PERMISSION,
 )
 from apps.core.tests.frozen_role_names import by_todays_names, frozen_role_rows
+from apps.core.tests.migration_executor import migrate_app_to as migrate_accounts_to
 
 pytestmark = pytest.mark.django_db
 
@@ -58,7 +59,8 @@ LOGIN_ATTEMPT_COLUMNS = {
 }
 # accounts 0012 (D-137, 16 November 2026) adds these two columns to users. It follows 0011, which
 # follows 0010, so migrating accounts back to 0008 reverses 0012, 0011 and 0010, and these are the
-# only users columns that go.
+# only users columns that go. accounts 0013 (C-18) follows 0012 and changes no column; it and
+# applications 0004, the role's rename, which depends on it, are reversed first.
 LATER_USERS_COLUMNS = {"picture", "picture_updated_at"}
 
 
@@ -130,17 +132,13 @@ def columns_of(table):
         return {column.name for column in connection.introspection.get_table_description(cursor, table)}
 
 
-def migrate_accounts_to(node):
-    """Move accounts to ``node`` and leave every other app at its leaf (as 0008's test does)."""
-    executor = MigrationExecutor(connection)
-    targets = [leaf for leaf in executor.loader.graph.leaf_nodes() if leaf[0] != "accounts"] + [node]
-    executor.migrate(targets)
-
-
 def test_the_migrations_apply_and_reverse_through_the_executor(employee_role, administrator_role):
     """Back to 0008: 0010's seed is undone and 0009's table is dropped, and ``users`` loses only
-    the two columns of accounts 0012 (D-137). 0012 follows 0011, which follows 0010, so going back
-    to 0008 reverses 0012, 0011 and 0010.
+    the two columns of accounts 0012 (D-137). 0013 (C-18) follows 0012, which follows 0011, which
+    follows 0010, so going back to 0008 reverses applications 0004 (the role's rename, which
+    depends on 0013), then 0013, 0012, 0011 and 0010. The roles row is called "Employee" until the
+    test returns to the leaf; every check here reads it by primary key or by an Administrator's
+    name.
     Forward to 0009: the table returns with its nine columns and no seed, and ``users`` is
     unchanged. Forward to the leaf: the seed returns, Administrator only, and ``users`` has every
     column it had.

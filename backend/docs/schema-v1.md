@@ -78,7 +78,7 @@ project reads or writes (D-14).
 | `name` | text | required |
 | `email` | text | unique case-insensitively (D-02): the address is stored in lower case and looked up in lower case at login, so a plain unique constraint on it is enough; 409 Conflict on duplicate registration |
 | `password_hash` | text | bcrypt; never returned in any response |
-| `role_id` | UUID FK → Roles | defaults to Employee on registration; **protect** on delete |
+| `role_id` | UUID FK → Roles | defaults to Applicant on registration (the capstone's Employee, renamed by C-18); **protect** on delete |
 | `created_at` | timestamp | |
 | `failed_attempts` | integer | default 0; incremented on failed login (FR-02) |
 | `locked_until` | timestamp, nullable | five consecutive failures → 15 minutes (FR-02), by default; since D-130 decisions 7 and 8 the running `.env` policy, which can only be tightened |
@@ -106,10 +106,18 @@ MUST, so the columns belong in v1 even though the full lockout interface is FR-0
 | Field | Type | Notes |
 |---|---|---|
 | `role_id` | UUID PK | |
-| `role_name` | text, unique | "Employee", "Administrator": `ROLE_NAMES` (§3), both seeded by `accounts 0002` |
+| `role_name` | text, unique | "Applicant", "Administrator": `ROLE_NAMES` (§3), both seeded by `accounts 0002`, the first as "Employee", which `applications 0004` renamed in place, keeping its `role_id` (C-18) |
 | `description` | text | e.g. "Can curate and approve knowledge records" |
 
-Two roles only. Administrator generalises Employee.
+Two roles only. Administrator generalises Applicant.
+
+> **CallReady, 5 December 2026 (C-18, S3-0b).** The base role was the capstone's "Employee" until
+> `applications 0004_rename_employee_to_applicant` renamed it "Applicant": the `roles` row in place,
+> with its id, its permissions and its users, and every `visible_to_roles` list on Documents,
+> Meetings and ContentChunks element by element, in one transaction. Its `description` became "Can
+> keep applications and add, search and ask about documents and calls" where it still held the
+> seed's text. `accounts 0013_role_name_choices` changes only the migration state's choices. Applied
+> migrations keep the name "Employee", and so do old lines of the role-change audit log.
 
 ### Permissions — FR-06
 
@@ -128,19 +136,19 @@ Two roles only. Administrator generalises Employee.
 Permissions are held against roles, never against individual users.
 
 The codes the accounts migrations seed, and the roles that hold each through `RolePermissions`
-(D-14). Administrator holds every code Employee holds, which is what "Administrator generalises
-Employee" means here.
+(D-14). Administrator holds every code Applicant holds, which is what "Administrator generalises
+Applicant" means here.
 
 | `permission_name` | Held by | Seeded by | Checked for |
 |---|---|---|---|
 | `manage_roles` | Administrator | `accounts 0003` | FR-05: the user list and a change of role |
-| `contribute_content` | Employee, Administrator | `accounts 0004` | adding or changing content (D-30): uploads and reprocessing (FR-08), meetings (FR-09), FR-10's classification and tag routes, FR-16's summary runs and action items, and recording transcription (D-123) |
+| `contribute_content` | Applicant, Administrator | `accounts 0004` | adding or changing content (D-30): uploads and reprocessing (FR-08), meetings (FR-09), FR-10's classification and tag routes, FR-16's summary runs and action items, and recording transcription (D-123) |
 | `manage_documents` | Administrator | `accounts 0005` | FR-15's deletion (D-73) |
 | `manage_meetings` | Administrator | `accounts 0006` | deleting a meeting, which no FR names (D-99) |
 | `review_knowledge_gaps` | Administrator | `accounts 0007` | FR-19's routes and FR-14's knowledge-gap panel (D-107) |
 | `manage_tags` | Administrator | `accounts 0008` | FR-10's tag list and the retiring of a tag (`GET /api/tags` and `DELETE /api/tags/{id}`, D-119 finding 5), an Administrator's new value (D-128) and, since D-129, the department list |
 | `release_account_locks` | Administrator | `accounts 0010` | FR-03's release of a lock, and each account's lock state in the user list (D-130) |
-| `view_knowledge_map` | Employee, Administrator | `accounts 0011` | FR-20's knowledge map, both views (D-132, D-138) |
+| `view_knowledge_map` | Applicant, Administrator | `accounts 0011` | FR-20's knowledge map, both views (D-132, D-138) |
 
 ### Documents — FR-08, FR-11, FR-14, FR-15
 
@@ -402,7 +410,7 @@ in use when it runs.
 | `department_id` | UUID PK | |
 | `name` | text | trimmed, internal spaces collapsed, **case kept**; unique ignoring case (`departments_unique_name_ignoring_case`, on `LOWER(name)`). Not a `Tags` row because `Tag` lower-cases names, and the classifier writes the scheme's spelling into a blank department |
 | `active` | boolean | false once retired: a department in use is retired rather than deleted, stays on its documents and in the filters, and is no longer offered to the classifier |
-| `grown` | boolean | hidden: offered only for a document whose whole audience reads everything, today an Administrator-only document, so a document an Employee can read is never offered one (invariant 1; the security review of D-129, F1). Set by the seed on a department only material some role cannot read carries; an Administrator's addition is not hidden. Never unset |
+| `grown` | boolean | hidden: offered only for a document whose whole audience reads everything, today an Administrator-only document, so a document an Applicant can read is never offered one (invariant 1; the security review of D-129, F1). Set by the seed on a department only material some role cannot read carries; an Administrator's addition is not hidden. Never unset |
 
 ### ContentTags — FR-10, FR-15
 
@@ -900,7 +908,7 @@ SOURCE_TYPES = ("document", "meeting")
 NO_ANSWER_REASONS = ("no_relevant_passage",     # nothing above RELEVANCE_THRESHOLD
                      "no_statement_verified")   # retrieved, but verification stripped all
 # Listed here since 22 November 2026 (D-142), though each backed a column before:
-ROLE_NAMES = ("Employee", "Administrator")
+ROLE_NAMES = ("Applicant", "Administrator")   # "Employee" until C-18 (5 December 2026)
 TAG_APPLIED_BY_VALUES = ("ai", "user")
 ACCEPTED_FORMATS = frozenset({"pdf", "docx", "xlsx", "txt"})   # four since documents 0004 (D-15)
 # FR-10 (D-105), 8 November 2026:
@@ -1167,6 +1175,17 @@ migration to documents or meetings.
 `applications 0003_device_tokens` (CR-06, S2-4, 1 December 2026) depends on `applications 0002` and,
 through the swappable dependency, on `Users`, as Django generated it. It creates `DeviceTokens` and
 touches none of the platform's tables or plan.
+`accounts 0013_role_name_choices` (C-18, S3-0b, 5 December 2026) changes the role name's choices in
+migration state only, with no SQL. It depends on `accounts 0012` and is planned immediately after it,
+before `documents 0001`: the one line the rename adds to the plan the check pins.
+`applications 0004_rename_employee_to_applicant` (C-18, S3-0b) renames the role "Employee" to
+"Applicant" in `roles` and in `visible_to_roles` on Documents, Meetings and ContentChunks. It depends on
+`applications 0003`, `accounts 0013`, `documents 0015` and `meetings 0002`, so a clean start runs it
+after `documents 0011` and `0015`, whose frozen code reads the old name. Moving `applications` below
+0004, `accounts` below 0013, `documents` below 0015 or `meetings` below 0002, or `retrieval` or
+`core` to zero, reverses it first. The executor plans it after `documents 0015`, just
+before `documents 0016`; the plan check does not pin `applications`, and the platform's own order is
+unchanged.
 
 Enable the `vector` extension in its own migration before any table carrying a vector
 column.

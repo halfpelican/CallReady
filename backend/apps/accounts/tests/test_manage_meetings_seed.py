@@ -30,6 +30,7 @@ from apps.core.constants import (
     VIEW_KNOWLEDGE_MAP_PERMISSION,
 )
 from apps.core.tests.frozen_role_names import by_todays_names, frozen_role_rows
+from apps.core.tests.migration_executor import migrate_app_to as migrate_accounts_to
 
 pytestmark = pytest.mark.django_db
 
@@ -111,28 +112,16 @@ def test_seed_is_reversible(employee_role, administrator_role):
     assert MANAGE_MEETINGS_PERMISSION not in permission_names(employee_role)
 
 
-def migrate_accounts_to(node):
-    """Move accounts to ``node`` and leave every other app at its leaf.
-
-    A fresh executor each time, because one that has migrated keeps a stale view of what is
-    applied. This runs in the ordinary per-test transaction, as
-    ``apps/retrieval/tests/test_migration_0003_citation_set_null.py`` does and for its reason: the
-    ``django_migrations`` rows and the data roll back when the test ends, and the seeded roles a
-    transactional test's flush would wipe are never touched.
-    """
-    executor = MigrationExecutor(connection)
-    targets = [leaf for leaf in executor.loader.graph.leaf_nodes() if leaf[0] != "accounts"] + [node]
-    executor.migrate(targets)
-
-
 def test_the_migration_reverses_through_the_executor(employee_role, administrator_role):
     """Migrating ``accounts`` back to 0005 runs ``unseed_permissions`` as Django would, and
     forward again restores the seed. The executor plans the real graph.
 
     0006 was the leaf of ``accounts`` until 0007 (D-107) followed it, so the test now checks
     that 0006 is on the leaf's path and migrates forward to the leaf, which reapplies 0007,
-    since D-119 finding 5 0008, since D-130 0009 and 0010, since D-132 0011, and since D-137
-    0012 too.
+    since D-119 finding 5 0008, since D-130 0009 and 0010, since D-132 0011, since D-137
+    0012, and since C-18 0013 too, with applications 0004, the role's rename, which depends on
+    0013. Going back to 0005 reverses the rename first, so the roles row is called "Employee"
+    until the test returns to the leaf; every check here reads the roles by primary key.
     """
     graph = MigrationExecutor(connection).loader.graph
     [leaf] = [key for key in graph.leaf_nodes() if key[0] == "accounts"]

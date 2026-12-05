@@ -2,7 +2,7 @@ export const APP_TITLE = 'CallReady'
 
 /** Role names as the API returns them (FR-05). */
 export const ROLES = {
-  employee: 'Employee',
+  employee: 'Applicant',
   administrator: 'Administrator',
 }
 
@@ -775,7 +775,7 @@ export const TEXT = {
   // scope excluding the contributor's own role is refused by the server with a
   // 403, so it is never offered here — uploading into a scope you cannot read is
   // how content is lost.
-  visibilityEveryone: 'Everyone (Employees and Administrators)',
+  visibilityEveryone: 'Everyone (Applicants and Administrators)',
   visibilityAdministrators: 'Administrators only',
   visibilityHint: 'Who can find this in search.',
   visibilityFixed: 'Content you add is visible to everyone with an account here.',
@@ -880,7 +880,7 @@ export const TEXT = {
   repositoryResultsHeading: 'Results',
   loadingDocuments: 'Loading documents…',
   // The unfiltered 200 with an empty list. It does not say "nothing has been
-  // uploaded": an Employee is told the same whether nothing exists or nothing is
+  // uploaded": an Applicant is told the same whether nothing exists or nothing is
   // theirs to see, because the screen is not told which (CLAUDE.md §6, invariant 1).
   noDocuments: 'There are no documents to show yet.',
   documentsLoadFailed: 'Could not load documents',

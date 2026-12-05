@@ -18,7 +18,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.constants import (
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     LOGIN_ATTEMPT_EVENTS,
     ROLE_NAMES,
 )
@@ -70,8 +70,9 @@ class UserManager(BaseUserManager):
         if not email:
             raise ValueError("An email address is required.")
         if role is None:
-            # "Defaults to Employee on registration" lives here so FR-01 cannot forget it.
-            role = Role.objects.using(self._db).get(role_name=EMPLOYEE_ROLE_NAME)
+            # FR-01's "defaults to Employee on registration" lives here so FR-01 cannot forget
+            # it. The base role is called Applicant since C-18.
+            role = Role.objects.using(self._db).get(role_name=APPLICANT_ROLE_NAME)
         email = self.normalize_email(email).lower()
         user = self.model(email=email, name=name, role=role, **extra_fields)
         user.set_password(password)

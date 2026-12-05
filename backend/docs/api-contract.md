@@ -28,12 +28,23 @@ The user object, wherever a user is returned:
 
 ```json
 {"id": "uuid", "name": "Ada Lovelace", "email": "ada@example.com",
- "role": "Employee", "created_at": "2026-09-12T10:00:00+10:00",
+ "role": "Applicant", "created_at": "2026-09-12T10:00:00+10:00",
  "picture": "/api/users/uuid/picture?v=1794823200123456"}
 ```
 
 Never `password_hash` or `failed_attempts`, and never `locked_until` except, since D-130, inside
 FR-03's `lock` object (below).
+
+> **CallReady, 5 December 2026 (C-18, S3-0b).** The base role is called **"Applicant"**; until
+> then it was the capstone's "Employee". "Administrator" keeps its name. Every role value a reply
+> carries says so: the user object's `role`, `name` in `GET /api/roles`, and `visible_to_roles` on
+> documents, meetings and their passages. A request naming "Employee" in `visible_to_roles` is now
+> the `400` any unknown role name gets. The Applicant role's `description` in `GET /api/roles` is
+> "Can keep applications and add, search and ask about documents and calls" where the seed's text
+> had not been edited. Who reads what is unchanged, and so is every route, status code and key: the
+> stored name was changed by migration (`accounts 0013`, `applications 0004`), and no session or
+> device token stores a role name, so nobody is signed out. Old lines of the role-change audit log
+> still name the role "Employee".
 
 > **16 November 2026 (D-137).** Every user object carries `picture`: the address of the user's
 > profile picture, `/api/users/{id}/picture?v=<version>`, or `null` while they have none. Never a
@@ -54,28 +65,28 @@ November 2026, not an FR.
 
 | Method | Path | Auth | Success | Failures |
 |---|---|---|---|---|
-| POST | `/api/auth/register` | none | `201` user object; role is Employee | `400` a field is missing, the address is not a valid format, or the password fails the complexity rules; `409` the address is already registered; `429` past the `auth` rate (D-26) |
+| POST | `/api/auth/register` | none | `201` user object; role is Applicant | `400` a field is missing, the address is not a valid format, or the password fails the complexity rules; `409` the address is already registered; `429` past the `auth` rate (D-26) |
 | POST | `/api/auth/login` | none | `200` user object; sets the session cookie and the `csrftoken` cookie. The body is `{"email", "password"}` and, since D-137, an optional `"remember"` boolean, `false` when absent: `true` gives the session 7 days without use instead of 60 minutes (see "FR-04 — account self-service" at the end of this file) | `400` a field is missing, the address is not a valid format (checked before the database lookup), or `remember` is not a boolean; `401 {"detail": "Invalid email or password."}` for an unknown address, a wrong password, or a locked account whose password was also wrong, byte-identical in every case; `403 {"detail": "...", "code": "account_locked", "retry_after": 812}` only when the account is locked **and** the password matched, `retry_after` being, since D-130, the whole seconds until the lock ends, rounded up and at least 1; `429` past the `auth` rate (D-26) |
 | POST | `/api/auth/logout` | session | `200 {"detail": "You have been logged out."}`; the session record is destroyed server-side | `401` no valid session |
 | GET | `/api/auth/me` | session | `200` user object; refreshes the `csrftoken` cookie | `401` |
 | POST | `/api/auth/change-password` | session | Since D-137: `200 {"detail": "Your password has been changed."}`; this session stays signed in and every other session of the user ends (see "FR-04 — account self-service" at the end of this file) | `400` field errors, a wrong current password included, never `401`; `401` no valid session; `403` CSRF; `429` past the `password_change` rate, all as listed there |
 | POST | `/api/auth/password-reset` | none | Since D-137: `200 {"detail": "If an account uses this address, ..."}` for every well-formed address, the same status and body whether or not an account uses it; only an account is emailed a reset link (see "Resetting a forgotten password" at the end of this file) | `400` the address is missing or not a valid format; `429` past the `auth` rate, all as listed there |
 | POST | `/api/auth/password-reset/confirm` | none | Since D-137: `200 {"detail": "Your password has been reset. Sign in with your new password."}`; every session of the account ends, and nobody is signed in (see "Resetting a forgotten password" at the end of this file) | `400` a field is missing, blank or null; `400 {"detail": "This password reset link does not work. ..."}` for every link that does not work, one body for all; `400 {"new_password": [...]}` a password registration would refuse; `429` past the `auth` rate, all as listed there |
-| GET | `/api/roles` | session | `200 [{"role_id": "uuid", "name": "Employee", "description": "...", "permissions": ["..."]}]` | `401` |
-| GET | `/api/users` | Administrator | `200 [user object, ...]` ordered by `created_at` | `401`; `403` Employee |
+| GET | `/api/roles` | session | `200 [{"role_id": "uuid", "name": "Applicant", "description": "...", "permissions": ["..."]}]` | `401` |
+| GET | `/api/users` | Administrator | `200 [user object, ...]` ordered by `created_at` | `401`; `403` Applicant |
 | GET | `/api/users/directory` | session | `200 [{"id", "name", "email", "picture"}, ...]` ordered by name; `picture` since D-137, as in the user object | `401` |
-| PATCH | `/api/users/{id}/role` | Administrator | `200` updated user object; writes an audit entry | `400` the body is missing `role_id` or it is not a UUID; `401`; `403` Employee, or an administrator demoting themselves (*convention*: FR-05 enumerates only 200, 403 and 404); `404` the user or the role does not exist |
+| PATCH | `/api/users/{id}/role` | Administrator | `200` updated user object; writes an audit entry | `400` the body is missing `role_id` or it is not a UUID; `401`; `403` Applicant, or an administrator demoting themselves (*convention*: FR-05 enumerates only 200, 403 and 404); `404` the user or the role does not exist |
 
 **The directory is not the user list (D-34).** `GET /api/users/directory` carries a
 name and an address and nothing else — no role, no timestamps, no account state. (Since D-137 it
 also carries `picture`, which every signed-in user may see.) It
 exists because FR-09 gives attendee association to *any* user, while `GET /api/users`
 is Administrator-only: it carries the role each person holds and drives role
-management, so an Employee had no way to populate an attendee picker and FR-09's
+management, so an Applicant had no way to populate an attendee picker and FR-09's
 clause was unreachable for them. Relaxing `GET /api/users` would have handed every
-Employee the role of every colleague to satisfy a requirement that needs only their
+Applicant the role of every colleague to satisfy a requirement that needs only their
 name, so the two stay separate and a test asserts `GET /api/users` is still `403`
-for an Employee. What the directory does disclose, stated rather than glossed: every
+for an Applicant. What the directory does disclose, stated rather than glossed: every
 signed-in user can read every registered user's name and address. That is what a
 staff directory is.
 
@@ -136,7 +147,7 @@ their own administrator role, and no change may empty the administrator set, so 
 last administrator cannot be locked out by either route. Both refusals are `403`.
 
 **FR-02 role-specific dashboard.** Login sends an Administrator to `/admin` and an
-Employee to `/dashboard`, unless the user was bounced off a guarded route, in which
+Applicant to `/dashboard`, unless the user was bounced off a guarded route, in which
 case they return there. Both routes exist. Until Stage 5 the destination differed by role and the
 content did not. Since Stage 5 both render FR-14's dashboard: what its panels show differs only because
 `GET /api/dashboard` scopes it to the caller (D-70), and a role holding `review_knowledge_gaps` also
@@ -203,7 +214,7 @@ The document object:
 ```json
 {"doc_id": "uuid", "title": "Leave Policy 2026", "file_type": "pdf",
  "status": "Indexed", "uploaded_at": "2026-09-21T10:00:00+10:00",
- "department": "", "visible_to_roles": ["Employee", "Administrator"],
+ "department": "", "visible_to_roles": ["Applicant", "Administrator"],
  "file_size_bytes": 14203, "uploaded_by": "erin@example.com"}
 ```
 
@@ -355,10 +366,10 @@ FR-15's filtered browsing builds on this in Stage 5.
 
 **What "scoped to the caller's role" means everywhere in this file (D-66).** A document,
 meeting or chunk is in scope when its `visible_to_roles` overlaps the caller's *effective
-roles*: an Employee reads rows naming `Employee`, and an Administrator reads rows naming
-either role, because Administrator generalises Employee in scope as well as in
-permissions. So an Employee-only document is listed, found and readable for an
-Administrator, and an Administrator-only one is never any of those for an Employee. What
+roles*: an Applicant reads rows naming `Applicant`, and an Administrator reads rows naming
+either role, because Administrator generalises Applicant in scope as well as in
+permissions. So an Applicant-only document is listed, found and readable for an
+Administrator, and an Administrator-only one is never any of those for an Applicant. What
 an upload may *write* into `visible_to_roles` is unchanged (D-29).
 
 ### FR-09 — meeting transcripts
@@ -375,7 +386,7 @@ The meeting object:
 ```json
 {"meeting_id": "uuid", "title": "Q3 Planning Sync", "meeting_date": "2026-07-28",
  "status": "Indexed", "created_at": "2026-09-21T10:00:00+10:00",
- "visible_to_roles": ["Employee", "Administrator"],
+ "visible_to_roles": ["Applicant", "Administrator"],
  "attendees": ["erin@example.com"], "transcript_text": "..."}
 ```
 
@@ -411,7 +422,7 @@ not quietly stripped, and a test asserts the labels survive into the stored chun
 
 **Attendees are a participation record, never an access control (D-16).** Meetings
 are scoped by `visible_to_roles`, mirroring documents exactly, and the scoping code
-does not consult `MeetingAttendees` at all. An Employee who attended a meeting
+does not consult `MeetingAttendees` at all. An Applicant who attended a meeting
 visible only to Administrators still cannot read it; there is a test that says so by
 name. Knowledge has to outlive the people who were in the room, and a second scoping
 mechanism would mean two code paths through the one filter that matters most.
@@ -501,11 +512,11 @@ result count, a total, or an error message", and a grouped search reply is mostl
 counts.
 
 **The same term returns different counts to different roles, and that is by design.**
-An Employee and an Administrator searching one word over one corpus are told different
-numbers whenever a matching source is Administrator-only. The Employee's count is what
-the Employee can see, not what exists, and there is no signal — no count, no total, no
+An Applicant and an Administrator searching one word over one corpus are told different
+numbers whenever a matching source is Administrator-only. The Applicant's count is what
+the Applicant can see, not what exists, and there is no signal — no count, no total, no
 message, no altered wording — that anything was withheld. A test asserts the restricted
-title, passage and identifier appear nowhere in the Employee's rendered body.
+title, passage and identifier appear nowhere in the Applicant's rendered body.
 
 **Results are ordered by recency, never by relevance.** Documents newest-uploaded first,
 meetings newest-met first, character for character the orderings `GET /api/documents`
@@ -666,8 +677,8 @@ endpoints use.
   scope is not in question and is not applied twice: the candidate set was restricted in the
   query before it was ranked (invariant 1), so every item named is one the asking role may
   read, and a second filter here could only disagree with the first. A test asserts that an
-  Administrator-only document nearer the question than anything an Employee may read appears
-  nowhere in the Employee's rendered body, and that the same document *is* offered to an
+  Administrator-only document nearer the question than anything an Applicant may read appears
+  nowhere in the Applicant's rendered body, and that the same document *is* offered to an
   Administrator asking the same question — the weakest way to pass the first assertion would
   be a field that is empty for everybody.
 - **Identical on both no-answer paths, by design.** It is derived once, from the
@@ -786,7 +797,7 @@ recorded and can safely be asked again.
 **A question outside the caller's scope cannot reach the reply, the log or the provider.**
 The candidate set is restricted in the query, before ranking (invariant 1), and there is a
 test asserting that an Administrator-only passage nearer the question than any visible one
-appears nowhere in an Employee's rendered body, moves their `result_count` by nothing, and
+appears nowhere in an Applicant's rendered body, moves their `result_count` by nothing, and
 was never put in front of the AI service.
 
 ### FR-13 — conversations
@@ -966,7 +977,7 @@ All three parameters are optional, and an empty value for any of them (`date_fro
   `answered_at` first: the question as asked, when, and its conversation if any. There is no
   answer text, no `answered` flag and no reason field (D-68).
 - **`knowledge_gaps`** is present **only** for a caller whose role holds
-  `review_knowledge_gaps`, and absent from every other payload, so an Employee's dashboard has
+  `review_knowledge_gaps`, and absent from every other payload, so an Applicant's dashboard has
   exactly the six keys above. Its shape is under FR-19 below (D-107).
 
 **What each filter narrows (D-70):**
@@ -1567,7 +1578,7 @@ in the `tagging` scope, after the `401` and `403`, on one budget with `POST /api
 - **Seeded by `documents 0015`** from the departments in use when it runs. A department carried only by
   documents some role cannot read is seeded **hidden**. A hidden department is offered only for a
   document whose whole audience reads everything, today an Administrator-only document. A document
-  an Employee can read is never offered one, whatever documents carry it, so what an Employee sees
+  an Applicant can read is never offered one, whatever documents carry it, so what an Applicant sees
   never depends on whether a hidden department exists (invariant 1; the security review of D-129,
   finding F1). A department an Administrator adds is not hidden.
 - **The upload form and the classification confirm/edit control still take any department** as free
@@ -1743,7 +1754,7 @@ inside the method after that lookup: `403` for a role without it (invariant 4).
 |---|---|---|---|---|
 | GET | `/api/meetings/{id}/summary` | session, meeting in scope | `200` the summary state (below) when nothing is pending; **`202`** with the same body while a run is `Processing` or queued for its automatic retry | `401`; `404`; **`422`** the same body plus `detail` when the transcript is under `MINIMUM_SUMMARY_TRANSCRIPT_LENGTH` (200 words) |
 | POST | `/api/meetings/{id}/summary` | session + `contribute_content` | **`202`** the summary state, with `status` `"Processing"`. Starts a run, or reports the one already in flight for this meeting. Since D-125's third note, a run the server has no room to start, with `MAXIMUM_SUMMARIES_WAITING` already waiting, is queued at once without reaching the provider, and the `202` then carries `"Unavailable"` with `queued_for_retry` true. No body is read. | `401`; `404`, also for a meeting deleted after the scoped lookup and before the POST locks it, either to request the run or to read the reply, whatever its transcript's length; one deleted while a lock is held waits for it (D-143, D-145); `403`; `422` too short, nothing started; `429` past the "ingestion" rate |
-| POST | `/api/meetings/{id}/action-items` | session + `contribute_content` | `201` the action item object. Body `{"description": "...", "owner_id": "uuid" or null, "due_date": "YYYY-MM-DD" or null}`; only `description` is required | `401`; `404`, also for a meeting deleted after the scoped lookup and before the route locks it, whatever the body; one deleted after that waits for the reply (D-143, D-145); `403`; `400 {"description": [...]}` blank, missing or over 1,000 characters; `400 {"owner_id": ["No user has this id."]}`; `400 {"owner_id": ["This person cannot see this meeting, so its action items cannot be theirs."]}` a user whose role cannot read the meeting (D-125's third note; only an Administrator can meet it, on a meeting marked for Administrators only, since every role reads what an Employee can reach, D-66); `400 {"due_date": [...]}`; `409 {"detail": "This meeting already has 200 action items, the most one meeting can hold. Delete one to add another."}` at `MAXIMUM_ACTION_ITEMS_PER_MEETING`, every item counted, nothing written (D-125's third note); `429` past the `action_items` rate |
+| POST | `/api/meetings/{id}/action-items` | session + `contribute_content` | `201` the action item object. Body `{"description": "...", "owner_id": "uuid" or null, "due_date": "YYYY-MM-DD" or null}`; only `description` is required | `401`; `404`, also for a meeting deleted after the scoped lookup and before the route locks it, whatever the body; one deleted after that waits for the reply (D-143, D-145); `403`; `400 {"description": [...]}` blank, missing or over 1,000 characters; `400 {"owner_id": ["No user has this id."]}`; `400 {"owner_id": ["This person cannot see this meeting, so its action items cannot be theirs."]}` a user whose role cannot read the meeting (D-125's third note; only an Administrator can meet it, on a meeting marked for Administrators only, since every role reads what an Applicant can reach, D-66); `400 {"due_date": [...]}`; `409 {"detail": "This meeting already has 200 action items, the most one meeting can hold. Delete one to add another."}` at `MAXIMUM_ACTION_ITEMS_PER_MEETING`, every item counted, nothing written (D-125's third note); `429` past the `action_items` rate |
 | PATCH | `/api/meetings/{id}/action-items/{item_id}` | session + `contribute_content` | `200` the updated item. Body: any of `description`, `owner_id`, `due_date`; a field left out is unchanged, and `null` clears the owner or the date | `401`; `404` the meeting, or an `item_id` that is not one of this meeting's (the same body), also when the meeting or the item was deleted after the scoped lookup and before the route locks them, whatever the body; a deletion after that waits for the edit (D-145); `403`; `400` as above, and `400 {"non_field_errors": ["Send at least one of description, owner_id and due_date."]}` for an empty body; `429` past the `action_items` rate |
 | DELETE | `/api/meetings/{id}/action-items/{item_id}` | session + `contribute_content` | `204`, no body | `401`; `404` as PATCH; `403`; `429` past the `action_items` rate |
 
@@ -1893,7 +1904,7 @@ Responses clause unless marked *convention*.
 | Method | Path | Auth | Success | Failures |
 |---|---|---|---|---|
 | GET | `/api/auth/lockout-policy` | none | `200 {"lockout_threshold": 5, "lockout_duration_seconds": 900}`: the running policy, from `.env` (decision 7), the same for every caller. Read-only and not throttled | `405` for POST, PUT, PATCH and DELETE (*convention*). HEAD answers as GET, and OPTIONS with DRF's metadata, as on every DRF view |
-| POST | `/api/users/{id}/unlock` | Administrator (`release_account_locks`) | `200` the user as `GET /api/users` lists it, now with `"lock": null`. `locked_until` is cleared and `failed_attempts` is reset to 0, the state natural expiry reaches, and a release row is written to `LoginAttempts`. No body is read | `401` no session; `403 {"detail": "Your role does not hold the 'release_account_locks' permission."}`, given before any lookup, so an Employee cannot probe user ids; `404 {"detail": "No User matches the given query."}` for an unknown id; `403 {"detail": "You cannot release a lock on your own account."}` where the target is the requester, locked or not; `409 {"detail": "This account is not locked."}` where `locked_until` is empty or already past |
+| POST | `/api/users/{id}/unlock` | Administrator (`release_account_locks`) | `200` the user as `GET /api/users` lists it, now with `"lock": null`. `locked_until` is cleared and `failed_attempts` is reset to 0, the state natural expiry reaches, and a release row is written to `LoginAttempts`. No body is read | `401` no session; `403 {"detail": "Your role does not hold the 'release_account_locks' permission."}`, given before any lookup, so an Applicant cannot probe user ids; `404 {"detail": "No User matches the given query."}` for an unknown id; `403 {"detail": "You cannot release a lock on your own account."}` where the target is the requester, locked or not; `409 {"detail": "This account is not locked."}` where `locked_until` is empty or already past |
 
 **The release touches nothing else.**
 
@@ -1907,7 +1918,7 @@ Responses clause unless marked *convention*.
 Administrators hold it. A requester without it gets the plain user object.
 
 ```json
-{"id": "uuid", "name": "Jane Doe", "email": "jane.doe@company.com", "role": "Employee",
+{"id": "uuid", "name": "Jane Doe", "email": "jane.doe@company.com", "role": "Applicant",
  "created_at": "2026-09-20T10:00:00+10:00", "picture": null,
  "lock": {"locked_until": "2026-11-13T10:42:00+11:00",
           "locked_at": "2026-11-13T10:27:00+11:00", "source_ip": "203.0.113.42"}}
@@ -2088,7 +2099,7 @@ through one; an email, a role or any other field of a user; `Tag.active` and `Ta
 provenance (`applied_by`, `confidence`, `confirmed`); a transcript or extracted text; any total,
 "N of M" or count of what was left out, and any count taken before the scope. Attendance never
 admits a meeting: an attendee of a meeting the caller's role cannot read does not see it, and
-their own node does not count it (invariant 3). The Employee's bytes are the same whether or not
+their own node does not count it (invariant 3). The Applicant's bytes are the same whether or not
 restricted material exists.
 
 **Read only.** The route's own code runs SELECT statements and nothing else, the same number
@@ -2660,24 +2671,24 @@ by default ... any Document or Meeting created through or linked to an applicati
   read the stored one, is refused with nothing written: no visibility change, no chunk change, no
   link. The route answers that with the scope's own `404`, the body an unknown id gets. With the
   shipped roles a route cannot reach it, because of the next point; it is the backstop, and the
-  refusal a loader gets for linking, say, an Administrator-only item to an Employee owner's
+  refusal a loader gets for linking, say, an Administrator-only item to an Applicant owner's
   application.
 - **The caller's role is read once per link request**, id and name together, from the users row,
   right after the application's lock. That one value decides the scope's `404`, the narrowed list
   and the permission below. A role changed by someone else during the request cannot give those
   three different answers: the request is decided wholly on the role as it was read.
 - **Who still reads it** is the platform's effective roles (D-66): narrowed to an Administrator
-  owner's role, only Administrators; narrowed to an Employee owner's role, Employees and
-  Administrators, since an Administrator reads everything marked for Employees (C-15: "the owner
+  owner's role, only Administrators; narrowed to an Applicant owner's role, Applicants and
+  Administrators, since an Administrator reads everything marked for Applicants (C-15: "the owner
   role only" cannot shut out an Administrator).
 - **The permission.** When the narrowing takes read access from any role, worked out from the
   platform's effective roles for every role in the `roles` table, the caller's role, as read once,
   must hold the permission deleting the item needs in `role_permissions`: `manage_documents` for a
   document, `manage_meetings` for a meeting. Without it the reply is `403 {"detail": "Your role does not hold the 'manage_documents'
   permission."}` (or `manage_meetings`), the platform's delete's own refusal, and nothing is
-  written. When it takes access from no role, as when an Employee owner narrows a document visible
+  written. When it takes access from no role, as when an Applicant owner narrows a document visible
   to both roles, no further permission is asked. The shipped seed gives the Administrator both
-  permissions, and an Employee's narrowing never takes access from a role, so the `403` is reached
+  permissions, and an Applicant's narrowing never takes access from a role, so the `403` is reached
   only by changing `role_permissions`. The `403` is decided from the item's `visible_to_roles`,
   which the platform's own document and meeting replies already show the caller, and only after
   the item has passed the scope's `404`: it says nothing the `404` rule hides.
@@ -2689,10 +2700,10 @@ by default ... any Document or Meeting created through or linked to an applicati
   narrowed by the first link and not rewritten by the rest. Anyone who still reads a narrowed item
   sees its new `visible_to_roles` in the platform's replies, and so that it was narrowed, though
   not why.
-- **What an Employee can still infer about an Administrator owner's material:** FR-08's upload
+- **What an Applicant can still infer about an Administrator owner's material:** FR-08's upload
   answers `409` to bytes already stored in any scope (D-33's accepted existence oracle), so an
-  Employee who uploads the same file learns that it exists. The platform's upload route is outside
-  C-15's scope and unchanged. A conversation turn an Employee asked before the narrowing reopens as
+  Applicant who uploads the same file learns that it exists. The platform's upload route is outside
+  C-15's scope and unchanged. A conversation turn an Applicant asked before the narrowing reopens as
   a never-answered turn, the platform's re-scoped state (FR-11), which a user who remembers the
   answer can tell from a deleted source.
 

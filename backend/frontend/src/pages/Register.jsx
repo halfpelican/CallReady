@@ -188,7 +188,7 @@ export default function Register() {
   return (
     <div className="auth-page">
       <h1>Create an account</h1>
-      <p>New accounts start with the Employee role. An Administrator can change it later.</p>
+      <p>New accounts start with the Applicant role. An Administrator can change it later.</p>
       <RegisterForm
         values={values}
         fieldErrors={fieldErrors}

@@ -164,7 +164,7 @@ from apps.ai.prompting import SYSTEM_PROMPT, build_conversational_question  # no
 from apps.ai.schema import STATEMENT_LIST_SCHEMA, SchemaViolation, parse_statement_list  # noqa: E402,F401
 from apps.core.constants import (  # noqa: E402
     ADMINISTRATOR_ROLE_NAME,
-    EMPLOYEE_ROLE_NAME,
+    APPLICANT_ROLE_NAME,
     MAXIMUM_CONTEXT_TOKENS,
     MAXIMUM_CONVERSATION_TURNS,
     MAXIMUM_GENERATION_ATTEMPTS,
@@ -212,8 +212,8 @@ from apps.retrieval.verification import verify_citations  # noqa: E402
 DEFAULT_QUESTION_SET = Path(__file__).resolve().parent / "citation_questions.json"
 QUESTION_KINDS = question_set.QUESTION_KINDS
 # The order a question asked by both roles is asked in: the Administrator, who should be
-# answered, then the Employee, who should not.
-ROLES = (ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME)
+# answered, then the Applicant (the capstone's Employee, renamed by C-18), who should not.
+ROLES = (ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME)
 REFUSED = 2  # exit code: a gate refused, and no question was asked
 MANIFEST_SOURCE_KINDS = ("document", "transcript")
 
@@ -286,7 +286,7 @@ class QuestionResult:
     top_score: float | None = None
     # Where the expected source's best chunk sat in the full ranked list, 1-based, and its
     # score; None when the source is not a candidate for this role (a scoped question asked
-    # by an Employee) or the set names no source.
+    # by an Applicant) or the set names no source.
     source_rank: int | None = None
     source_score: float | None = None
     # The admission floor this run applied: the embedding model's own (D-120), or --threshold
@@ -420,7 +420,7 @@ def corpus_problems(
 def readable_by(chunk: ContentChunk, role: str) -> bool:
     """Whether ``role`` may read ``chunk``: its stamp overlaps the role's effective roles.
 
-    D-66: an Administrator reads what an Employee reads. This is
+    D-66: an Administrator reads what an Applicant reads. This is
     apps/retrieval/scoping.py's predicate (``visible_to_roles`` overlaps
     ``effective_roles(role)``) applied to rows already in memory. Before D-66 the harness
     tested ``role in visible_to_roles``; on the Objective 02 corpus, where every Employee

@@ -27,6 +27,7 @@ from apps.core.constants import (
     USER_APPLIED,
 )
 from apps.core.tests.frozen_role_names import stored_name
+from apps.core.tests.migration_executor import migrate_app_to as migrate_documents_to
 from apps.documents.models import ContentTag, Document, Tag
 from apps.meetings.models import Meeting
 
@@ -36,16 +37,6 @@ BEFORE = ("documents", "0010_tag_grown")
 AFTER = ("documents", "0011_grown_marks_withheld_tags")
 DOCUMENT_SOURCE_TYPE, MEETING_SOURCE_TYPE = SOURCE_TYPES
 BOTH_ROLES = [EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME]
-
-
-def migrate_documents_to(node):
-    """Move ``documents`` to ``node`` and leave every other app at its leaf. A fresh executor each
-    time, because one that has migrated keeps a stale view of what is applied."""
-    executor = MigrationExecutor(connection)
-    targets = [
-        leaf for leaf in executor.loader.graph.leaf_nodes() if leaf[0] != "documents"
-    ] + [node]
-    executor.migrate(targets)
 
 
 def grown_by_id(ids):

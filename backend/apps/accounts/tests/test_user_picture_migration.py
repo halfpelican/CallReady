@@ -3,7 +3,8 @@
 CLAUDE.md section 7: migrations are additive and reversible. Tested through the migration executor,
 as 0010's and 0008's are: back to 0011, which drops exactly the two columns and keeps every row,
 then forward to the leaf, which adds them back, an existing row getting an empty ``picture`` and a
-null ``picture_updated_at``.
+null ``picture_updated_at``. Since C-18 the leaf is 0013, the role name's choices, and going back to
+0011 reverses applications 0004, the role's rename, and 0013 before 0012.
 
 0012 depends on 0011, FR-20's seed (D-132). It was written against 0010 while 0011 was on a branch
 of its own, and was re-pointed to 0011 in the merge of ``main`` on 17 November 2026, before it had
@@ -16,6 +17,8 @@ import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
+from apps.core.tests.migration_executor import migrate_app_to as migrate_accounts_to
+
 pytestmark = pytest.mark.django_db
 
 THIS_MIGRATION = ("accounts", "0012_user_picture")
@@ -26,13 +29,6 @@ PICTURE_COLUMNS = {"picture", "picture_updated_at"}
 def columns_of(table):
     with connection.cursor() as cursor:
         return {column.name for column in connection.introspection.get_table_description(cursor, table)}
-
-
-def migrate_accounts_to(node):
-    """Move accounts to ``node`` and leave every other app at its leaf (as 0010's test does)."""
-    executor = MigrationExecutor(connection)
-    targets = [leaf for leaf in executor.loader.graph.leaf_nodes() if leaf[0] != "accounts"] + [node]
-    executor.migrate(targets)
 
 
 def picture_columns_of(user_id):

@@ -27,16 +27,21 @@ other test does.
 as a later seed, freezes today's names; its tests call it as it is and use none of this, since
 ``frozen_role_rows()`` would hide from it the very names it looks up.
 
-No role has been renamed since a migration froze its name, so the map is empty and each function
-here is the identity. A rename adds the frozen name and today's to the map, read from the migration
-that performs the rename so that the two cannot disagree. apps/core/tests/test_role_spelling.py
-fails, naming this map, while a frozen migration names a role that no role is called today.
+One role has been renamed since migrations froze its name: "Employee" became "Applicant" (C-18,
+S3-0b), by ``applications 0004_rename_employee_to_applicant``. The map's one entry is read from that
+migration's own ``RENAMED_FROM`` and ``RENAMED_TO``, so the two cannot disagree; a later rename adds
+its entry the same way. Until S3-0b the map was empty and each function here was the identity.
+apps/core/tests/test_role_spelling.py fails, naming this map, while a frozen migration names a role
+that no role is called today.
 """
 
+import importlib
 from contextlib import contextmanager
 
+_rename = importlib.import_module("apps.applications.migrations.0004_rename_employee_to_applicant")
+
 # Frozen name -> today's name, for each role renamed since a migration froze its name.
-RENAMED_SINCE_FROZEN: dict[str, str] = {}
+RENAMED_SINCE_FROZEN: dict[str, str] = {_rename.RENAMED_FROM: _rename.RENAMED_TO}
 
 
 def todays_name(frozen: str) -> str:

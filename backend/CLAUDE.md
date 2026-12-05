@@ -332,6 +332,13 @@ constants module.
    > cascade by design. Nothing in the repository uses any of these on a source.
    > `apps/core/visibility.py` and D-144 name each one, and on 30 November 2026
    > Benjamin chose to leave them named rather than closed.
+   >
+   > **CallReady, 5 December 2026 (C-18).** One migration, `applications 0004`, writes
+   > `visible_to_roles` on documents, meetings and chunks outside this cascade, by raw
+   > SQL, to rename the role "Employee" to "Applicant". It replaces the name element by
+   > element in all three tables in one transaction, refuses to run if any chunk differs
+   > from its source, and checks again before it commits, so a source and its chunks
+   > stay equal.
 3. **Meetings are scoped by role, never by attendance.** `Meetings.visible_to_roles`
    mirrors `Documents` exactly. Knowledge has to outlive the people who were in the
    room, and a second scoping mechanism would mean two code paths through the single
@@ -417,7 +424,7 @@ A requirement is done when **all** of these hold — not four of five:
 1. The endpoint or component behaves as its FR section specifies, including the
    error paths and the stated HTTP status codes.
 2. **Both suites pass: `pytest`, and the front-end suite (`npm test` in
-   `frontend/`).** The server side is tested from **both** an Employee and an
+   `frontend/`).** The server side is tested from **both** an Applicant and an
    Administrator session (Objective 01 requires 100% of protected endpoints
    covered from both roles). A clause that only the interface can satisfy — what
    a screen shows, withholds or offers — is tested in the front-end suite. An API

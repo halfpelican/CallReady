@@ -7,8 +7,10 @@
   migration names is called today. Left stale by a rename, it would fail the seed and backfill tests
   one by one, each for a reason that looks like its own. The test below says so once, naming the map.
 
-The rename itself has not happened, so the map is empty. The last three tests give it a synthetic
-entry, so that what a rename will rely on is shown working now, failure paths included.
+The map holds one rename, "Employee" to "Applicant" (C-18, S3-0b), read from the migration that
+performs it; a test below holds the two equal. The last three tests replace the map with a synthetic
+entry, so that what a rename relies on is shown working on a name no migration uses, failure paths
+included.
 """
 
 import importlib
@@ -96,6 +98,17 @@ def frozen_migration_modules() -> dict:
         if names:
             found[name] = names
     return found
+
+
+def test_the_map_records_the_rename_its_migration_performs():
+    """The one entry is the rename applications 0004 performs, from a name accounts 0002 seeded to a
+    name a role holds today, so a test that hands frozen code the old name hands it a real one."""
+    rename = importlib.import_module("apps.applications.migrations.0004_rename_employee_to_applicant")
+    seed = importlib.import_module("apps.accounts.migrations.0002_seed_roles")
+    assert frozen_role_names.RENAMED_SINCE_FROZEN == {rename.RENAMED_FROM: rename.RENAMED_TO}
+    assert rename.RENAMED_FROM in {name for name, _ in seed.ROLES}
+    assert rename.RENAMED_FROM not in ROLE_NAMES
+    assert rename.RENAMED_TO in ROLE_NAMES
 
 
 def test_every_role_a_frozen_migration_names_is_called_something_today():

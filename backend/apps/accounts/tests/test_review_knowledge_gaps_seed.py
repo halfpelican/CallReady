@@ -30,6 +30,7 @@ from apps.core.constants import (
     VIEW_KNOWLEDGE_MAP_PERMISSION,
 )
 from apps.core.tests.frozen_role_names import by_todays_names, frozen_role_rows
+from apps.core.tests.migration_executor import migrate_app_to as migrate_accounts_to
 
 pytestmark = pytest.mark.django_db
 
@@ -109,21 +110,15 @@ def test_seed_is_reversible(employee_role, administrator_role):
     assert REVIEW_KNOWLEDGE_GAPS_PERMISSION not in permission_names(employee_role)
 
 
-def migrate_accounts_to(node):
-    """Move accounts to ``node`` and leave every other app at its leaf (as 0006's test does)."""
-    executor = MigrationExecutor(connection)
-    targets = [leaf for leaf in executor.loader.graph.leaf_nodes() if leaf[0] != "accounts"] + [node]
-    executor.migrate(targets)
-
-
 def test_the_migration_reverses_through_the_executor(employee_role, administrator_role):
     """Migrating ``accounts`` back to 0006 runs ``unseed_permissions`` as Django would, and
     forward again restores the seed.
 
     0007 was the leaf of ``accounts`` until 0008 (D-119 finding 5) followed it, so the test now
     checks that 0007 is on the leaf's path and migrates forward to the leaf, which reapplies 0008
-    and, since D-130, D-132 and D-137, 0009, 0010, 0011 and 0012 too, as 0006's test does since
-    0007."""
+    and, since D-130, D-132, D-137 and C-18, 0009, 0010, 0011, 0012 and 0013 too, as 0006's test
+    does since 0007, and applications 0004, the role's rename, which depends on 0013. Going back
+    to 0006 reverses the rename first."""
     graph = MigrationExecutor(connection).loader.graph
     [leaf] = [key for key in graph.leaf_nodes() if key[0] == "accounts"]
     assert THIS_MIGRATION in graph.forwards_plan(leaf)

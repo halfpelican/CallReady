@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.core.constants import EMPLOYEE_ROLE_NAME, PROJECT_DIMENSION, TOPIC_DIMENSION
 from apps.core.tests.frozen_role_names import stored_name
+from apps.core.tests.migration_executor import migrate_app_to as migrate_documents_to
 from apps.documents.models import Document, DocumentAnalysis
 
 pytestmark = pytest.mark.django_db
@@ -26,19 +27,6 @@ BEFORE = ("documents", "0012_proposed_tags")
 AFTER = ("documents", "0013_rejected_tags")
 TABLE = "document_analysis"
 COLUMN = "rejected_tags"
-
-
-def migrate_documents_to(node):
-    """Move ``documents`` to ``node`` and leave every other app at its leaf; returns the historical
-    app registry at that state. A fresh executor each time, because one that has migrated keeps a
-    stale view of what is applied."""
-    executor = MigrationExecutor(connection)
-    targets = [
-        leaf for leaf in executor.loader.graph.leaf_nodes() if leaf[0] != "documents"
-    ] + [node]
-    executor.migrate(targets)
-    executor.loader.build_graph()
-    return executor.loader.project_state(targets).apps
 
 
 def documents_leaf():

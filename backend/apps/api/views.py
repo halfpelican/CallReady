@@ -510,7 +510,7 @@ CanReviewKnowledgeGaps = HasRolePermission.for_code(REVIEW_KNOWLEDGE_GAPS_PERMIS
 # same way, for the same reason.
 CanManageTags = HasRolePermission.for_code(MANAGE_TAGS_PERMISSION)
 # FR-03's release (D-130): a permission_classes entry, so the 403 comes before the lookup and an
-# Employee cannot tell a real user id from an invented one. Users are not scoped, so a 403
+# Applicant cannot tell a real user id from an invented one. Users are not scoped, so a 403
 # preceding the 404 discloses nothing.
 CanReleaseAccountLocks = HasRolePermission.for_code(RELEASE_ACCOUNT_LOCKS_PERMISSION)
 
@@ -597,7 +597,7 @@ class RegisterView(APIView):
             )
         try:
             with transaction.atomic():
-                # The manager assigns the Employee role (docs/schema-v1.md Users.role_id).
+                # The manager assigns the Applicant role (docs/schema-v1.md Users.role_id).
                 user = User.objects.create_user(data["email"], data["password"], name=data["name"])
         except IntegrityError:
             # Two registrations of the same address raced past the check above.
@@ -1227,7 +1227,7 @@ class RoleListView(APIView):
         roles = Role.objects.prefetch_related(
             Prefetch("permissions", queryset=Permission.objects.order_by("permission_name"))
         )
-        # Listed in ROLE_NAMES order (Employee, then the role that generalises it).
+        # Listed in ROLE_NAMES order (Applicant, then the role that generalises it).
         ordered = sorted(roles, key=lambda role: ROLE_NAMES.index(role.role_name))
         return Response(RoleSerializer(ordered, many=True).data)
 
@@ -1352,7 +1352,7 @@ class UserUnlockView(APIView):
 
     **The order.** 401 without a session, then 403 for a role without
     ``release_account_locks``, both from ``permission_classes`` and so before any lookup: an
-    Employee cannot tell a real user id from an invented one. Then, in one transaction, on the
+    Applicant cannot tell a real user id from an invented one. Then, in one transaction, on the
     target row:
 
     1. 404, ``get_object_or_404``'s own body, for an unknown id, as FR-05's role route gives it;
@@ -1754,7 +1754,7 @@ class DocumentDetailView(APIView):
         document is resolved through ``scoped_documents`` exactly as ``get`` resolves it, so an
         unknown id and one outside the caller's scope are both 404, by one query (D-46). Only a
         document the caller may see reaches the permission check, which answers 403 for a role
-        without ``manage_documents``. In the other order an Employee could tell an
+        without ``manage_documents``. In the other order an Applicant could tell an
         Administrator-only document from a non-existent one by the code: 403 for the first, 404
         for the second. That is why the check is here and not in ``permission_classes``, which
         DRF runs before this method.
@@ -1916,8 +1916,8 @@ class SearchView(APIView):
     **The scope is not this view's to resolve, and deliberately cannot be.**
     ``apps.retrieval.search.search`` takes the user and calls ``permission_scope`` on it
     itself, so there is no role argument for a view to miswire — a view passing one user's
-    identity with another's role would hand an Employee an Administrator's result set and
-    log it under the Employee, plausibly and silently. Nothing is filtered after the call
+    identity with another's role would hand an Applicant an Administrator's result set and
+    log it under the Applicant, plausibly and silently. Nothing is filtered after the call
     either: the counts in the reply are properties over the rows the scoped queries
     returned, so a number here can never be one taken before the permission filter
     (CLAUDE.md invariant 1, which names "a result count, a total" explicitly).
@@ -2197,7 +2197,7 @@ class MeetingDetailView(APIView):
         is resolved through ``scoped_meetings`` exactly as ``get`` resolves it, so an unknown id
         and one outside the caller's scope are both 404, by one query (D-46). Only a meeting the
         caller may see reaches the permission check, which answers 403 for a role without
-        ``manage_meetings``. In the other order an Employee could tell an Administrator-only
+        ``manage_meetings``. In the other order an Applicant could tell an Administrator-only
         meeting from a non-existent one by the code. That is why the check is here and not in
         ``permission_classes``, which DRF runs before this method.
 
@@ -3493,7 +3493,7 @@ class DashboardView(APIView):
     **The knowledge-gap panel is FR-19's, and only for a role holding ``review_knowledge_gaps``**
     (D-107, which closes D-69). For that role the payload gains ``knowledge_gaps``: the number of
     Open entries and up to ``DASHBOARD_GAP_ITEMS`` of them in the list's order. For any other role
-    the key is absent, so an Employee's payload is exactly what it was before FR-19. The filters
+    the key is absent, so an Applicant's payload is exactly what it was before FR-19. The filters
     do not narrow it.
     """
 
@@ -3562,7 +3562,7 @@ class DashboardView(APIView):
         }
         # FR-19's panel (D-107, closing D-69): present only for a role holding
         # review_knowledge_gaps, read from role_permissions on this request, and absent
-        # otherwise, so an Employee's payload keeps its shape. Not narrowed by the date or
+        # otherwise, so an Applicant's payload keeps its shape. Not narrowed by the date or
         # department filters: an entry has no department, and its dates are its own.
         if role_holds(request.user.role_id, REVIEW_KNOWLEDGE_GAPS_PERMISSION):
             open_gaps = ordered_gaps().filter(status=KNOWLEDGE_GAP_OPEN)

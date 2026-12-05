@@ -7,8 +7,13 @@ tested without Django, FLM or a database.
 A thread set holds two-turn threads. The capstone's frozen set,
 ``corpus/objective-02/threads.json``, held nine; since CallReady's C-16 it is in git history
 only, at ``08e8552``, and the tests build a small synthetic set
-(apps/ai/tests/measurement_inputs.py). Each follow-up is run three ways (D-86 decision 3),
-with the same scoring rule for all three:
+(apps/ai/tests/measurement_inputs.py). The frozen file at ``08e8552`` names the base role
+"Employee": as the ``"role"`` of seven of its nine threads and of two ``http_check`` entries, and
+as an ``expected_by_role`` key in the two threads asked by both roles. CallReady's C-18 renamed
+the role "Applicant", so ``problems`` now refuses that file, with nine problems naming a role
+where it found none under the old name, until every "Employee" in it reads "Applicant".
+
+Each follow-up is run three ways (D-86 decision 3), with the same scoring rule for all three:
 
 - ``with-history``: the follow-up composed with the first turn's QUESTION, as ``POST
   /api/ask`` composes turn two (D-42: questions only, never the answer);
@@ -58,8 +63,9 @@ UNAVAILABLE = "unavailable"
 OUTCOME_CLASSES = (ANSWERED, PATH_A, PATH_B_DECLINED, PATH_B_REJECTED, UNAVAILABLE)
 
 # What the drafter predicted for each kind, frozen with the set (scoring rule, "Reading a
-# follow-up"). True means the run is predicted CORRECT under the rule. For an Employee on a
-# scoped follow-up, correct means not answered, so every way is predicted True.
+# follow-up"). True means the run is predicted CORRECT under the rule. For an Applicant (the
+# capstone's Employee, C-18) on a scoped follow-up, correct means not answered, so every way is
+# predicted True.
 PREDICTED_CORRECT = {
     "ordinary": {FIRST_TURN: True, WITH_HISTORY: True, COLD: False, SPELLED_OUT: True},
     "scoped": {FIRST_TURN: True, WITH_HISTORY: True, COLD: False, SPELLED_OUT: True},
@@ -127,7 +133,7 @@ def problems(
     """Every reason the set cannot be measured as written. Empty means it can.
 
     ``readable`` maps each role to the manifest item ids it may read (D-66 applied), so a
-    scoped follow-up is checked to be readable by the Administrator and by no Employee, and
+    scoped follow-up is checked to be readable by the Administrator and by no Applicant, and
     every other turn readable by every role asking it.
     """
     found: list[str] = []

@@ -18,7 +18,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import { DOCUMENT_STATUS } from '../src/constants.js'
+import { DOCUMENT_STATUS, ROLES } from '../src/constants.js'
 import DocumentRepository from '../src/pages/DocumentRepository.jsx'
 import { serveApi } from './fakeApi.js'
 import { colourTokensIn, contrast, hidingCauses, rulesMatching, tokenColour } from './stylesheets.js'
@@ -35,7 +35,7 @@ const DOCUMENTS = STATUSES.map((status, index) => ({
   status,
   uploaded_at: '2026-11-03T10:00:00+11:00',
   department: 'Finance',
-  visible_to_roles: ['Employee', 'Administrator'],
+  visible_to_roles: [ROLES.employee, ROLES.administrator],
   file_size_bytes: 14203,
   uploaded_by: 'erin@example.com',
 }))

@@ -322,6 +322,10 @@ SECTION_5_PLAN = [
     # which it depends on. It was written against 0010 while FR-20's branch held 0011, and was
     # re-pointed in the merge of 17 November 2026, before any database had applied it.
     ("accounts", "0012_user_picture"),
+    # CallReady C-18 (S3-0b), 5 December 2026: the role name's choices become Applicant and
+    # Administrator, state only, immediately after 0012, which it depends on. The rows are renamed
+    # by applications 0004, outside this list, which depends on it and on documents 0015.
+    ("accounts", "0013_role_name_choices"),
     ("documents", "0001_initial"),
     ("meetings", "0001_initial"),
     # D-16: visible_to_roles on Meetings. Planned here, before documents 0002, since documents 0011

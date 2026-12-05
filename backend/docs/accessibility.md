@@ -16,6 +16,13 @@ so `frontend/tests/stylesheets.js` reads and parses every `.css` file under
 rule exists that the reader did not account for. The interface has one theme;
 there is no `prefers-color-scheme` variant, so each pair is measured once.
 
+> **CallReady, 5 December 2026 (C-18).** The role this record called "Employee" was renamed
+> "Applicant" by C-18, so the Profile page's badge now reads "Applicant" (the front end's
+> `ROLES.employee` value), the component sheet's contrast row is "Profile role badge: Applicant",
+> and the tests walk each screen as an Applicant and as an Administrator. The text below says
+> "Applicant". Identifiers keep their names: the token `--color-role-employee-surface` and the key
+> `ROLES.employee` are unchanged, and so is every ratio.
+
 ## 1. Contrast
 
 Computed from the live values in `src/styles/tokens.css` with the WCAG 2.1
@@ -44,7 +51,7 @@ or "Fail", and every token to a swatch or a row on the sheet.
 | `--color-text` #1f2933 | `--color-info-surface` #eff6ff | 13.56:1 | 4.5:1 | Pass | body text everywhere a notice can put it (PR #119’s surfaces) |
 | `--color-text` #1f2933 | `--color-status-indexed-surface` #dcfce7 | 13.43:1 | 4.5:1 | Pass | body text everywhere a notice can put it (PR #119’s surfaces) |
 | `--color-text` #1f2933 | `--color-status-not-indexed-surface` #fef3c7 | 13.25:1 | 4.5:1 | Pass | body text everywhere a notice can put it (PR #119’s surfaces) |
-| `--color-text` #1f2933 | `--color-role-employee-surface` #dbeafe | 12.09:1 | 4.5:1 | Pass | held on every surface the sweep knows; this one is the Profile page’s Employee role badge, which carries only its own text (FEA-7) |
+| `--color-text` #1f2933 | `--color-role-employee-surface` #dbeafe | 12.09:1 | 4.5:1 | Pass | held on every surface the sweep knows; this one is the Profile page’s Applicant role badge, which carries only its own text (FEA-7) |
 | `--color-text-muted` #4b5563 | `--color-surface` #ffffff | 7.56:1 | 4.5:1 | Pass | hints, metadata, empty states |
 | `--color-text-muted` #4b5563 | `--color-surface-alt` #f3f4f6 | 6.87:1 | 4.5:1 | Pass | hints, metadata, empty states |
 | `--color-text-muted` #4b5563 | `--color-danger-surface` #fef3f2 | 6.95:1 | 4.5:1 | Pass | hints, metadata, empty states |
@@ -54,7 +61,7 @@ or "Fail", and every token to a swatch or a row on the sheet.
 | `--color-text-muted` #4b5563 | `--color-info-surface` #eff6ff | 6.94:1 | 4.5:1 | Pass | hints, metadata, empty states (PR #119’s surfaces) |
 | `--color-text-muted` #4b5563 | `--color-status-indexed-surface` #dcfce7 | 6.88:1 | 4.5:1 | Pass | hints, metadata, empty states (PR #119’s surfaces) |
 | `--color-text-muted` #4b5563 | `--color-status-not-indexed-surface` #fef3c7 | 6.79:1 | 4.5:1 | Pass | hints, metadata, empty states (PR #119’s surfaces) |
-| `--color-text-muted` #4b5563 | `--color-role-employee-surface` #dbeafe | 6.19:1 | 4.5:1 | Pass | held on every surface the sweep knows; this one is the Profile page’s Employee role badge (FEA-7) |
+| `--color-text-muted` #4b5563 | `--color-role-employee-surface` #dbeafe | 6.19:1 | 4.5:1 | Pass | held on every surface the sweep knows; this one is the Profile page’s Applicant role badge (FEA-7) |
 | `--color-primary` #1d4ed8 | `--color-surface` #ffffff | 6.70:1 | 4.5:1 | Pass | links; the in-page 403’s link sits on the error notice |
 | `--color-primary` #1d4ed8 | `--color-surface-alt` #f3f4f6 | 6.09:1 | 4.5:1 | Pass | links; the in-page 403’s link sits on the error notice |
 | `--color-primary` #1d4ed8 | `--color-danger-surface` #fef3f2 | 6.16:1 | 4.5:1 | Pass | links; the in-page 403’s link sits on the error notice |
@@ -80,7 +87,7 @@ or "Fail", and every token to a swatch or a row on the sheet.
 | `--color-danger-text` #991b1b | `--color-danger-surface` #fef3f2 | 7.64:1 | 4.5:1 | Pass | every error notice’s text, by the same rule (PR #119); the title keeps `--color-danger` |
 | `--color-status-indexed` #166534 | `--color-status-indexed-surface` #dcfce7 | 6.49:1 | 4.5:1 | Pass | the document table’s “Indexed” badge (FR-15, PR #119), and the Profile page’s Administrator role badge, #119’s own colours (FEA-7) |
 | `--color-status-not-indexed` #92400e | `--color-status-not-indexed-surface` #fef3c7 | 6.37:1 | 4.5:1 | Pass | the badge for every other status (FR-15, PR #119) |
-| `--color-primary-hover` #1e40af | `--color-role-employee-surface` #dbeafe | 7.15:1 | 4.5:1 | Pass | the Profile page’s Employee role badge, #119’s own colours (FEA-7) |
+| `--color-primary-hover` #1e40af | `--color-role-employee-surface` #dbeafe | 7.15:1 | 4.5:1 | Pass | the Profile page’s Applicant role badge, #119’s own colours (FEA-7) |
 | `--color-illustration-bubble-text` #e5e7eb | `--color-text-muted` #4b5563 | 6.10:1 | 4.5:1 | Pass | the landing illustration’s left chat bubble (PR #119) |
 
 ### User-interface component boundaries and fills (SC 1.4.11, AA 3:1)
@@ -144,7 +151,7 @@ in both tables: 21 cases in `contrast.test.js`, recomputed for this table from
   criterion depends on the edge.
 
 **The Profile page's role badge (FEA-7, 18 November 2026)** is back in #119's
-colours. The Administrator's uses the “Indexed” pair; the Employee's adds one
+colours. The Administrator's uses the “Indexed” pair; the Applicant's adds one
 token, `--color-role-employee-surface`, and its three rows above (three cases in
 `contrast.test.js`). #119's borders, a shade darker than each fill (#bbf7d0 and
 #bfdbfe, about 1.1:1 against it), have no token, so each border is drawn in its
@@ -203,7 +210,7 @@ on every screen:
   (`tabIndex=0`, `role="region"`, named), ahead of the rows inside it, so the
   sideways scroll is keyboard-operable.
 
-Since 14 November 2026 the same file walks the knowledge map, as an Employee
+Since 14 November 2026 the same file walks the knowledge map, as an Applicant
 and as an Administrator, with the same four assertions (D-132; section 8 gives
 its order).
 
@@ -346,7 +353,7 @@ invisible" and the drop-zone status checks.
 `/knowledge-map` is a legend, a node-link diagram, a Selected panel and, under
 them, a table view of the same nodes and relationships. Every claim below names
 the test that holds it. `knowledgeMap.test.jsx` runs each of its cases as an
-Employee and as an Administrator.
+Applicant and as an Administrator.
 
 **Node colours and shapes (SC 1.4.1, SC 1.4.11).** FR-20: "node type
 distinguished by colour and shape".

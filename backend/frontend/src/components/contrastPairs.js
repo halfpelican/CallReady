@@ -55,6 +55,6 @@ export const CONTRAST_PAIRS = [
   { label: 'Home illustration: figure on device (non-text)', fg: '--color-illustration-figure', bg: '--color-illustration-device', minimum: 3 },
   { label: 'Home illustration: bubble text on its bubble', fg: '--color-illustration-bubble-text', bg: '--color-text-muted', minimum: 4.5 },
   { label: 'Home illustration: accent shape on page (non-text)', fg: '--color-accent', bg: '--color-background', minimum: 3 },
-  // The Profile page's Employee role badge, in #119's colours (FEA-7).
-  { label: 'Profile role badge: Employee', fg: '--color-primary-hover', bg: '--color-role-employee-surface', minimum: 4.5 },
+  // The Profile page's Applicant role badge, in #119's colours (FEA-7).
+  { label: 'Profile role badge: Applicant', fg: '--color-primary-hover', bg: '--color-role-employee-surface', minimum: 4.5 },
 ]

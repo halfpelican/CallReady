@@ -7,7 +7,7 @@ import useAuth from './useAuth.js'
  * FR-06 Front-End: "Unauthorised navigation attempts (e.g., manually typing an
  * admin URL) redirect to a '403 – Access Denied' page." So this redirects to
  * /403 rather than rendering a notice in place: typing /admin/roles as an
- * Employee must not leave the admin URL in the address bar as though the screen
+ * Applicant must not leave the admin URL in the address bar as though the screen
  * were merely empty.
  *
  * `replace` keeps the refused URL out of the history, so Back returns to where

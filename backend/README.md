@@ -284,7 +284,8 @@ It prompts for an email address, a name and a password.
 - **So `create_superuser()` assigns the Administrator role,** and that is the whole of its effect.
   Sign in with it at `/login`.
 
-Registering at `/register` will not produce one. FR-01 gives every registration the Employee role:
+Registering at `/register` will not produce one. FR-01 gives every registration the base role, called
+"Applicant" since CallReady's C-18 (the capstone's "Employee"):
 
 - **The role is set in the manager,** not the view, and no field on the request could ask for
   another. That is what the requirement specifies.
@@ -307,7 +308,7 @@ user.save(update_fields=["role"])
 ```
 
 That writes the column directly, and so goes around FR-05's guard against emptying the
-Administrator set (D-26). Promoting can only add one, but the same snippet with `Employee` would
+Administrator set (D-26). Promoting can only add one, but the same snippet with `Applicant` would
 happily remove the last. Once an Administrator exists, every further role change belongs on
 `/admin/roles`, which enforces the guard.
 
@@ -410,6 +411,30 @@ profile pictures, is one: the API imports it, so a venv synced before it fails `
 - **Python packages:** sync again when `requirements.txt` changed (above).
 - **Front-end packages:** run `npm ci` in `frontend` when `package-lock.json` changed.
 - **Schema:** run `.venv/Scripts/python.exe manage.py migrate`.
+  - *5 December 2026 (C-18):* when the pull brings `applications 0004_rename_employee_to_applicant`,
+    stop the server and both scheduled tasks before running `migrate`, and start them again after
+    it. The migration renames the role "Employee" to "Applicant" in stored data, and old code left
+    running would write the old name into new rows. Disabling a task stops its future triggers but
+    does not end a run already in progress, and a meeting-summary retry can run for up to 2,400
+    seconds with the old code loaded, so end any running instance too. With the task names
+    `scripts/register_knowledge_gap_schedule.ps1` and `scripts/register_meeting_summary_schedule.ps1`
+    give by default (use your own if you registered them under `-TaskName`):
+
+    ```powershell
+    $tasks = 'KMP knowledge-gap aggregation', 'KMP meeting summary retry'
+    foreach ($task in $tasks) { Disable-ScheduledTask -TaskName $task; Stop-ScheduledTask -TaskName $task }
+    Get-ScheduledTask -TaskName $tasks | Select-Object TaskName, State   # Disabled, neither Running
+    Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" |
+        Where-Object CommandLine -Match 'retry_meeting_summaries|aggregate_knowledge_gaps'   # nothing
+    .venv/Scripts/python.exe manage.py migrate
+    foreach ($task in $tasks) { Enable-ScheduledTask -TaskName $task }
+    ```
+
+    Each task runs `cmd.exe`, which starts Python, so the last check confirms no command from either
+    task is still running after the stop. The same holds for any `migrate` that reverses the rename:
+    one that moves `applications` below 0004, `accounts` below 0013, `documents` below 0015 or
+    `meetings` below 0002 (the migration's four dependencies), or `retrieval` or `core` to `zero`,
+    which unapply the rest as well.
 
 **A database set up before a feature keeps its older rows without it.** Documents classified
 before `documents` 0016 have no summary (D-139), and meetings stored before FR-16 have none

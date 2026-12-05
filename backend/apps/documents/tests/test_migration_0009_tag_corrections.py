@@ -21,6 +21,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 
 from apps.core.constants import AI_APPLIED, PROJECT_DIMENSION, SOURCE_TYPES
+from apps.core.tests.migration_executor import migrate_app_to as migrate_documents_to
 from apps.documents.models import ContentTag, DocumentAnalysis
 
 pytestmark = pytest.mark.django_db
@@ -28,19 +29,6 @@ pytestmark = pytest.mark.django_db
 BEFORE = ("documents", "0008_fr10_document_analysis")
 AFTER = ("documents", "0009_fr10_tag_corrections")
 DOCUMENT_SOURCE_TYPE = SOURCE_TYPES[0]
-
-
-def migrate_documents_to(node):
-    """Move ``documents`` to ``node`` and leave every other app at its leaf; returns the
-    historical app registry at that state. A fresh executor each time, because one that has
-    migrated keeps a stale view of what is applied."""
-    executor = MigrationExecutor(connection)
-    targets = [
-        leaf for leaf in executor.loader.graph.leaf_nodes() if leaf[0] != "documents"
-    ] + [node]
-    executor.migrate(targets)
-    executor.loader.build_graph()
-    return executor.loader.project_state(targets).apps
 
 
 def columns_of(table):

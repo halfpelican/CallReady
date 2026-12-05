@@ -108,7 +108,7 @@ export function MeetingTable({ meetings }) {
  * CLAUDE.md §6, invariant 3): what decides who can read a transcript is the
  * visibility scope, exactly as for a document. That is why every signed-in user
  * gets a real attendee control — FR-09's Front-End clause gives the association
- * to any user, and an Employee naming an Administrator as an attendee grants
+ * to any user, and an Applicant naming an Administrator as an attendee grants
  * that Administrator nothing they did not already have.
  *
  * The picker reads GET /api/users/directory: name and address, no role (D-34).
@@ -358,7 +358,7 @@ export default function Meetings() {
    * The directory returns a name and an address and no role (D-34), so that is
    * what an option shows: nothing here sorts, groups or labels by standing in
    * the organisation, and there is no field to do it with. The hint says what
-   * naming someone does and does not do, because an Employee can now name an
+   * naming someone does and does not do, because an Applicant can now name an
    * Administrator and it has to be plain that this grants nothing (D-16,
    * CLAUDE.md §6, invariant 3).
    */

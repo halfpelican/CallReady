@@ -22,7 +22,7 @@ than a red one, because it will be believed.
 
 ## The number that gets reported at the gate
 
-Objective 01 requires **100% of protected endpoints exercised from both an Employee
+Objective 01 requires **100% of protected endpoints exercised from both an Applicant
 session and an Administrator session.** Maintain this as a generated matrix, not a
 hand-kept list: enumerate protected routes from the URL conf, assert every one has
 both tests, and fail the suite when a route appears with no coverage. A new endpoint

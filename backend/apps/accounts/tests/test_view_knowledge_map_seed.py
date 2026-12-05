@@ -40,6 +40,7 @@ from apps.core.constants import (
     VIEW_KNOWLEDGE_MAP_PERMISSION,
 )
 from apps.core.tests.frozen_role_names import by_todays_names, frozen_role_rows
+from apps.core.tests.migration_executor import migrate_app_to as migrate_accounts_to
 
 pytestmark = pytest.mark.django_db
 
@@ -126,13 +127,6 @@ def test_seed_is_reversible(employee_role, administrator_role):
     assert VIEW_KNOWLEDGE_MAP_PERMISSION in permission_names(employee_role)
 
 
-def migrate_accounts_to(node):
-    """Move accounts to ``node`` and leave every other app at its leaf (as 0008's test does)."""
-    executor = MigrationExecutor(connection)
-    targets = [leaf for leaf in executor.loader.graph.leaf_nodes() if leaf[0] != "accounts"] + [node]
-    executor.migrate(targets)
-
-
 def test_the_migration_reverses_through_the_executor(employee_role, administrator_role):
     """Migrating ``accounts`` back to 0010 runs ``unseed_permissions`` as Django would, and forward
     again, to the leaf, restores the seed for both roles. This also proves ``accounts`` has one
@@ -142,8 +136,10 @@ def test_the_migration_reverses_through_the_executor(employee_role, administrato
     0011 was that leaf until accounts 0012 (D-137, ``users.picture``) was re-pointed onto it in the
     merge of 17 November 2026. The test now checks that 0011 is on the path to the leaf rather than
     the leaf, so a later migration does not break this test, as the earlier seeds' tests do, and
-    migrates forward to the leaf, which reapplies 0012 too. Going back to 0010 unapplies 0012 as
-    well, since it depends on 0011."""
+    migrates forward to the leaf, which reapplies 0012 and, since C-18, 0013 too, with applications
+    0004, the role's rename, which depends on 0013. Going back to 0010 unapplies the rename, 0013
+    and 0012 as well, since each depends on the one before it; the roles row is called "Employee"
+    until the test returns to the leaf, and every check here reads it by primary key."""
     graph = MigrationExecutor(connection).loader.graph
     leaves = [key for key in graph.leaf_nodes() if key[0] == "accounts"]
     assert len(leaves) == 1, leaves

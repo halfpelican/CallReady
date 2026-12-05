@@ -170,7 +170,7 @@ class DirectoryEntrySerializer(serializers.ModelSerializer):
 
 class RegisterSerializer(serializers.Serializer):
     """FR-01 request body. The role is never accepted from the client: registration
-    always creates an Employee (docs/schema-v1.md Users.role_id)."""
+    always creates an Applicant (docs/schema-v1.md Users.role_id)."""
 
     name = serializers.CharField(max_length=NAME_MAX_LENGTH)
     # Bounded by the column itself, so the two cannot drift. Without the bound an
@@ -930,7 +930,7 @@ class ActionItemWriteSerializer(serializers.Serializer):
     second is the security review of 12 November (D-125's third note): an owner is given the
     item, its passages and the meeting's title, and the automatic match already refuses anyone
     outside the meeting's scope (apps/meetings/owners.py). The refusal discloses nothing the
-    caller lacks: an Employee can reach only meetings every role can read (D-66), so only an
+    caller lacks: an Applicant can reach only meetings every role can read (D-66), so only an
     Administrator, who reads every user's role through FR-05, is ever refused. Both routes run
     this check while they hold the meeting's row lock (D-145), so the meeting is there while it
     runs; ``can_read_meeting`` makes its own scoped query by the meeting's key. Until D-145 a

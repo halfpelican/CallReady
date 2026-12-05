@@ -44,7 +44,7 @@ do, on purpose and under names that say so, to set up a link without the narrowi
 
 **Who reads afterwards.** The stored list is one role's name, the value the platform's own scoping
 stores (D-11). The platform's effective roles then decide who reads it (D-66): a document narrowed
-to an Employee owner's role is still read by Administrators, and one narrowed to an Administrator
+to an Applicant owner's role is still read by Administrators, and one narrowed to an Administrator
 owner's role is read by Administrators only. The code uses no role name as a value: roles come
 from the ``roles`` table and from the owner's or caller's row.
 
@@ -79,7 +79,7 @@ class OwnerCannotReadError(NarrowingRefusedError):
 class NarrowingWouldWidenError(NarrowingRefusedError):
     """Some role would read the narrowed list and does not read the stored one: the "narrowing"
     would widen. Reached when the narrowed list and the item disagree, as for a loader that links
-    an Administrator-only item to an Employee owner's application."""
+    an Administrator-only item to an Applicant owner's application."""
 
 
 def owner_scope(application) -> list[str]:
@@ -106,7 +106,7 @@ def _existing_roles() -> list[str]:
 def roles_losing_read_access(current, narrowed) -> list[str]:
     """Every role in the ``roles`` table that reads a row carrying ``current`` and would not read
     it carrying ``narrowed``. Empty when the narrowing takes access from no role, as when an
-    Employee owner narrows a document visible to both roles, which Administrators still read."""
+    Applicant owner narrows a document visible to both roles, which Administrators still read."""
     return sorted(name for name in _existing_roles() if reads(name, current) and not reads(name, narrowed))
 
 

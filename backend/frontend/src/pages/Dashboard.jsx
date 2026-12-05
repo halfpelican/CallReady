@@ -461,7 +461,7 @@ function KnowledgeGapsSummary({ gaps }) {
 /**
  * FR-14 dashboard overview: "the platform's entry point after login, presenting
  * a summary of recent documents, meetings, indexed content, and recent questions
- * in a single view". FR-02's login sends an Employee to `/dashboard` and an
+ * in a single view". FR-02's login sends an Applicant to `/dashboard` and an
  * Administrator to `/admin`, and both render this (D-70); the content differs
  * only because the server scopes it to the caller's role.
  *

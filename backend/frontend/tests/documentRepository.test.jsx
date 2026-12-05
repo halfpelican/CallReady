@@ -18,7 +18,7 @@ import { useLayoutEffect } from 'react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { documentDownloadUrl } from '../src/api/documents.js'
-import { DOCUMENT_STATUS, TEXT } from '../src/constants.js'
+import { DOCUMENT_STATUS, ROLES, TEXT } from '../src/constants.js'
 import DocumentDetail from '../src/pages/DocumentDetail.jsx'
 import DocumentRepository from '../src/pages/DocumentRepository.jsx'
 import { formatDate } from '../src/utils/dates.js'
@@ -33,7 +33,7 @@ const LEAVE = {
   status: 'Indexed',
   uploaded_at: '2026-09-21T10:00:00+10:00',
   department: 'Human Resources',
-  visible_to_roles: ['Employee', 'Administrator'],
+  visible_to_roles: [ROLES.employee, ROLES.administrator],
   file_size_bytes: 14203,
   uploaded_by: 'erin@example.com',
 }
@@ -45,7 +45,7 @@ const SUPPLIERS = {
   status: 'Indexed',
   uploaded_at: '2026-09-18T09:00:00+10:00',
   department: 'Finance',
-  visible_to_roles: ['Employee', 'Administrator'],
+  visible_to_roles: [ROLES.employee, ROLES.administrator],
   file_size_bytes: 20480,
   uploaded_by: 'ada@example.com',
 }
@@ -466,7 +466,7 @@ describe('FR-15 detail view: metadata', () => {
       [TEXT.documentFieldUploaded]: formatDate(LEAVE.uploaded_at),
       [TEXT.documentFieldStatus]: LEAVE.status,
       [TEXT.documentFieldDepartment]: LEAVE.department,
-      [TEXT.documentFieldVisibleTo]: 'Employee, Administrator',
+      [TEXT.documentFieldVisibleTo]: `${ROLES.employee}, ${ROLES.administrator}`,
       [TEXT.documentFieldProject]: 'policy refresh',
       [TEXT.documentFieldProcess]: TEXT.documentNoTags,
       [TEXT.documentFieldTopic]: 'people',

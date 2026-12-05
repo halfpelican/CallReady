@@ -19,7 +19,7 @@ import { useLayoutEffect } from 'react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../src/App.jsx'
-import { TEXT } from '../src/constants.js'
+import { ROLES, TEXT } from '../src/constants.js'
 import { serveApi } from './fakeApi.js'
 
 /** No session: `GET /api/auth/me` answers 401, as for any visitor. */
@@ -154,7 +154,7 @@ describe('FR-01: the form, its password meter and its gate', () => {
       ...SIGNED_OUT,
       'POST /api/auth/register': {
         status: 201,
-        body: { id: 'user-jane', name: VALID.name, email: VALID.email, role: 'Employee', created_at: '2026-11-02T09:00:00+11:00' },
+        body: { id: 'user-jane', name: VALID.name, email: VALID.email, role: ROLES.employee, created_at: '2026-11-02T09:00:00+11:00' },
       },
     })
     renderApp('/register')

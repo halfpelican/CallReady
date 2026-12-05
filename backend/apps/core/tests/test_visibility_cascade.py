@@ -438,7 +438,7 @@ def test_a_related_manager_update_cascades_too(employee):
 def test_a_queryset_update_reads_the_stored_scope_back_rather_than_the_argument(employee):
     """An expression, not a list: the cascade stamps what the database stored.
 
-    ``array_remove(visible_to_roles, 'Employee')`` produces a DIFFERENT result per row, so
+    ``array_remove(visible_to_roles, 'Applicant')`` produces a DIFFERENT result per row, so
     there is no single value in ``kwargs`` to copy onto the chunks, and the two documents
     must end up with two different stamps. A cascade that trusted the argument would stamp
     both chunks with an SQL expression object or with one row's answer for both.
@@ -526,7 +526,7 @@ def _narrow_by_queryset_update_filtered_on_the_column(source):
 
 
 def _narrow_by_expression_update(source):
-    """``array_remove(visible_to_roles, 'Employee')``: a value only the database computes."""
+    """``array_remove(visible_to_roles, 'Applicant')``: a value only the database computes."""
     from django.contrib.postgres.fields import ArrayField
     from django.db.models import CharField, F, Func, Value
 

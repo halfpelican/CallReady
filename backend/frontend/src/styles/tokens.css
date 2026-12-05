@@ -160,7 +160,7 @@
 
   /* The Profile page's role badge (FEA-7, 18 November 2026), in #119's colours. The
      Administrator's is the "Indexed" pair above, #166534 on #dcfce7, which #119
-     wrote. The Employee's text is --color-primary-hover, #119's #1e40af, on this,
+     wrote. The Applicant's text is --color-primary-hover, #119's #1e40af, on this,
      #119's light blue. */
   --color-role-employee-surface: #dbeafe;      /* primary-hover on it 7.15:1 | body text 12.09:1 | muted 6.19:1 */
 

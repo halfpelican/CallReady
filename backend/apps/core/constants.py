@@ -770,22 +770,28 @@ EVIDENCE_MAP_RELATIONSHIPS = ("cites",)
 DEFAULT_DOCUMENT_STATUS = DOCUMENT_STATUS_VALUES[0]
 DEFAULT_MEETING_STATUS = MEETING_STATUS_VALUES[0]
 
-# The two roles (FR-05). Administrator generalises Employee; registration defaults
-# to Employee (docs/schema-v1.md, Users.role_id).
-ROLE_NAMES = ("Employee", "Administrator")
-EMPLOYEE_ROLE_NAME, ADMINISTRATOR_ROLE_NAME = ROLE_NAMES
+# The two roles (FR-05). Administrator generalises Applicant; registration defaults
+# to Applicant (docs/schema-v1.md, Users.role_id). The base role was the capstone's "Employee"
+# until CallReady's C-18 renamed it: the stored name changed by migration (accounts 0013 and
+# applications 0004), and applied migrations still name it "Employee", as they must.
+ROLE_NAMES = ("Applicant", "Administrator")
+APPLICANT_ROLE_NAME, ADMINISTRATOR_ROLE_NAME = ROLE_NAMES
+# TEMPORARY ALIAS (C-18). The tests still name the base role through this constant; ticket
+# S3-0c moves them to APPLICANT_ROLE_NAME and removes this line. Production code uses
+# APPLICANT_ROLE_NAME.
+EMPLOYEE_ROLE_NAME = APPLICANT_ROLE_NAME
 
 # The role names whose content each role may read (FR-11, docs/decisions.md D-66).
-# Administrator generalises Employee in scope as well as in permissions — the proposal's
-# role model ("Employee <|-- Admin", each role adding capability to the one below) and
-# docs/schema-v1.md's "Administrator generalises Employee". apps/retrieval/scoping.py
-# admits a row when its visible_to_roles OVERLAPS these, so an Employee's scope is exactly
-# what membership of "Employee" gave before, and an Administrator also reads everything
-# marked for Employees. A role missing from this map reads nothing (scoping fails closed).
+# Administrator generalises Applicant in scope as well as in permissions — the proposal's
+# role model (its "Employee <|-- Admin", each role adding capability to the one below) and
+# docs/schema-v1.md's "Administrator generalises Applicant". apps/retrieval/scoping.py
+# admits a row when its visible_to_roles OVERLAPS these, so an Applicant's scope is exactly
+# what membership of "Applicant" gives, and an Administrator also reads everything marked
+# for Applicants. A role missing from this map reads nothing (scoping fails closed).
 # This settles how scope is READ; what ingestion WRITES into visible_to_roles is D-29's.
 EFFECTIVE_ROLES = {
-    EMPLOYEE_ROLE_NAME: (EMPLOYEE_ROLE_NAME,),
-    ADMINISTRATOR_ROLE_NAME: (ADMINISTRATOR_ROLE_NAME, EMPLOYEE_ROLE_NAME),
+    APPLICANT_ROLE_NAME: (APPLICANT_ROLE_NAME,),
+    ADMINISTRATOR_ROLE_NAME: (ADMINISTRATOR_ROLE_NAME, APPLICANT_ROLE_NAME),
 }
 
 # Permission codes (FR-05, FR-06; docs/decisions.md D-14). Held against roles in
@@ -805,13 +811,13 @@ CONTRIBUTE_CONTENT_PERMISSION = "contribute_content"
 # FR-15 Server-End Validation: "the requesting user must hold manage_documents to delete".
 # Held by Administrator only, seeded by accounts migration 0005 (docs/decisions.md D-73).
 # There is no ownership rule: deletion is a role permission, and D-66 puts every
-# Employee-only document in an Administrator's scope, so no document is undeletable.
+# Applicant-only document in an Administrator's scope, so no document is undeletable.
 MANAGE_DOCUMENTS_PERMISSION = "manage_documents"
 # Deleting a meeting (docs/decisions.md D-99). NOT in the proposal: FR-09 gives Meetings Create,
 # Read and Update status only, and FR-15's deletion covers documents. Added at the lead's request
 # on 7 November 2026 as its own code rather than a reuse of manage_documents, so that granting
 # one never grants the other. Held by Administrator only, seeded by accounts migration 0006.
-# D-66 puts every Employee-only meeting in an Administrator's scope, so none is undeletable.
+# D-66 puts every Applicant-only meeting in an Administrator's scope, so none is undeletable.
 MANAGE_MEETINGS_PERMISSION = "manage_meetings"
 # FR-10's taxonomy administered (D-119 finding 5; D-105's dated note of 10 November 2026, night):
 # GET /api/tags lists every tag with its count of sources, and DELETE /api/tags/{id} deactivates

@@ -20,7 +20,7 @@ cookie flags are in scope, not ignored. On the phone, confirm there is no networ
 on the incoming-call path and that a call is never blocked, silenced, rejected or
 recorded. You do not run git commands that change state.
 
-Assume an authenticated Employee who is curious, persistent and reads the API
+Assume an authenticated Applicant who is curious, persistent and reads the API
 responses carefully. Most realistic failures here are not break-ins; they are an
 ordinary user seeing something their role should not reveal.
 

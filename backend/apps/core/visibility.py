@@ -173,6 +173,15 @@ Closing any of the first five is a decision for the project lead, not taken here
 reindex`` re-derives the stamp from the source as it rebuilds each chunk, so it is correct by
 a different route. The remedy for a known disagreement is ``restamp_chunks`` below, called
 directly.
+
+**CallReady, 5 December 2026 (C-18, S3-0b).** ``applications 0004_rename_employee_to_applicant``
+renames the role "Employee" to "Applicant" with raw SQL, the last route in the table, on sources
+and chunks alike: the first write to ``visible_to_roles`` outside the cascade in application code
+or a migration (``apps/api/tests/test_source_rows_fail_closed.py``, named above, writes a chunk's
+list directly, on purpose). It keeps the two in step itself. It refuses to start while any chunk
+whose source exists differs from its source's list, it replaces the name element by element in all
+three tables, which keeps a chunk equal to its source, and it checks the same comparison again
+before it commits.
 """
 
 import warnings
@@ -218,8 +227,8 @@ def restamp_chunks(*, source_type: str, source_ids, visible_to_roles) -> int:
     to apply: **every chunk of this source carries this source's scope**, which is true
     afterwards whether or not it was true before.
 
-    Array equality in Postgres is ordered, so ``["Employee", "Administrator"]`` and
-    ``["Administrator", "Employee"]`` are different values and the second would be rewritten
+    Array equality in Postgres is ordered, so ``["Applicant", "Administrator"]`` and
+    ``["Administrator", "Applicant"]`` are different values and the second would be rewritten
     over the first. That is correct rather than merely harmless: the chunk is meant to carry
     the source's array, and ``scoped_chunks`` tests membership, so neither order changes who
     may read it.

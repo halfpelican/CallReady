@@ -277,7 +277,7 @@ def test_no_answer_message_is_fixed_non_empty_text():
 
 # The two roles' names (FR-05), pinned on purpose. Written once, so that a rename changes this line
 # and nothing else in this file; the two tests below read it.
-PINNED_ROLE_NAMES = ("Employee", "Administrator")
+PINNED_ROLE_NAMES = ("Applicant", "Administrator")
 
 
 def test_schema_v1_vocabularies_match_the_document():
@@ -305,7 +305,9 @@ def test_derived_names_point_into_their_vocabularies():
     # begins, so the vocabulary's first value is what a new row holds (D-28).
     assert constants.DEFAULT_DOCUMENT_STATUS == "Processing"
     assert constants.DEFAULT_MEETING_STATUS == "Received"
-    assert (constants.EMPLOYEE_ROLE_NAME, constants.ADMINISTRATOR_ROLE_NAME) == PINNED_ROLE_NAMES
+    assert (constants.APPLICANT_ROLE_NAME, constants.ADMINISTRATOR_ROLE_NAME) == PINNED_ROLE_NAMES
+    # The temporary alias C-18 keeps until S3-0c moves the tests to APPLICANT_ROLE_NAME.
+    assert constants.EMPLOYEE_ROLE_NAME == constants.APPLICANT_ROLE_NAME
 
 
 @pytest.mark.parametrize("name", VOCABULARIES)

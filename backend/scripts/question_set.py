@@ -10,9 +10,13 @@ Two shapes are read.
 - the shape of ``corpus/objective-02/questions.json``, the thirty-question set (D-84
   section 2), which since CallReady's C-16 is in git history only, at ``08e8552``. The shape
   is still read. A scoped question in it has ``"role": "both"`` and
-  ``"expected_by_role": {"Administrator": "answer", "Employee": "no-answer"}``, and it is
+  ``"expected_by_role": {"Administrator": "answer", "Applicant": "no-answer"}``, and it is
   asked once per role. It shows scoping only if the Administrator gets the answer and the
-  Employee gets the no-answer state.
+  Applicant gets the no-answer state. The role values and these keys are role names, and the
+  file as it stands at ``08e8552`` names the base role "Employee", both as the ``"role"`` of its
+  one-role questions and as an ``expected_by_role`` key. CallReady's C-18 renamed the role, so
+  ``problems`` now refuses that file (27 problems, where it found none under the old name) until
+  every "Employee" in those two places reads "Applicant".
 
 ``expand_runs`` turns either shape into runs, each with one role and one expected outcome
 (``expects_answer``). A run's id is the question's id, with ``@<role>`` added for a

@@ -18,7 +18,7 @@ import { join } from 'node:path'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { NETWORK_ERROR_STATUS, messageForStatus } from '../src/api/client.js'
-import { TAG_NAME_MAXIMUM_LENGTH, TEXT, VALIDATION } from '../src/constants.js'
+import { ROLES, TAG_NAME_MAXIMUM_LENGTH, TEXT, VALIDATION } from '../src/constants.js'
 import DocumentDetail from '../src/pages/DocumentDetail.jsx'
 import { TOPIC_ALREADY_OFFERED_MESSAGE, heldResponse, serveApi } from './fakeApi.js'
 import { hidingCauses } from './stylesheets.js'
@@ -32,7 +32,7 @@ const LEAVE = {
   status: 'Indexed',
   uploaded_at: '2026-09-21T10:00:00+10:00',
   department: 'Human Resources',
-  visible_to_roles: ['Employee', 'Administrator'],
+  visible_to_roles: [ROLES.employee, ROLES.administrator],
   file_size_bytes: 14203,
   uploaded_by: 'erin@example.com',
 }

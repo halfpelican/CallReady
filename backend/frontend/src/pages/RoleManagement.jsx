@@ -375,7 +375,7 @@ export default function RoleManagement() {
     }
     if (error.status === 403) {
       // The permission has gone since the list loaded. Fall back to the same
-      // notice an Employee would see, and re-read who we are.
+      // notice an Applicant would see, and re-read who we are.
       setLoadError(error)
       refresh()
       return

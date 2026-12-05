@@ -69,7 +69,7 @@ const COLOR_TOKENS = [
   '--color-illustration-device',
   '--color-illustration-figure',
   '--color-illustration-bubble-text',
-  // The Profile page's Employee role badge, in #119's light blue (FEA-7).
+  // The Profile page's Applicant role badge, in #119's light blue (FEA-7).
   '--color-role-employee-surface',
 ]
 
@@ -800,7 +800,7 @@ export default function ComponentSheet() {
             onCancel={() => setDialogOpen(null)}
           >
             <p>
-              Jane Doe (jane@example.com) currently has the Employee role. The change takes effect on their
+              Jane Doe (jane@example.com) currently has the Applicant role. The change takes effect on their
               next request and is recorded in the audit log.
             </p>
           </Dialog>
@@ -841,16 +841,16 @@ export default function ComponentSheet() {
             label="Role"
             name="role-demo"
             options={[
-              { value: 'Employee', label: 'Employee' },
+              { value: 'Applicant', label: 'Applicant' },
               { value: 'Administrator', label: 'Administrator' },
             ]}
-            defaultValue="Employee"
+            defaultValue="Applicant"
           />
           <SelectInput
             label="Role"
             name="role-error-demo"
-            options={[{ value: 'Employee', label: 'Employee' }]}
-            defaultValue="Employee"
+            options={[{ value: 'Applicant', label: 'Applicant' }]}
+            defaultValue="Applicant"
             error="Choose a valid role."
           />
         </div>
