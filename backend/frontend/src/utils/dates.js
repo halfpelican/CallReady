@@ -1,6 +1,7 @@
 /** Date formatting shared by the screens that list records. */
 
 const dateFormat = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' })
+const dateTimeFormat = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'medium' })
 
 /**
  * An ISO date or timestamp from the API, in the reader's locale format. An
@@ -9,6 +10,16 @@ const dateFormat = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' })
 export function formatDate(iso) {
   const date = new Date(iso)
   return Number.isNaN(date.getTime()) ? '' : dateFormat.format(date)
+}
+
+/**
+ * An ISO timestamp from the API formatted with both date and time of day, or
+ * empty string when missing or unparseable.
+ */
+export function formatDateTime(iso) {
+  if (!iso) return ''
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? '' : dateTimeFormat.format(date)
 }
 
 /**

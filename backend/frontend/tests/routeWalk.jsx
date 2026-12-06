@@ -148,6 +148,14 @@ const APPLICATION = {
   updated_at: '2026-11-21T14:02:11+11:00',
 }
 
+const DEVICE = {
+  id: '8d9b4f21-0000-4000-8000-000000000001',
+  name: 'Pixel 8',
+  created_at: '2026-12-01T20:15:00+11:00',
+  last_used_at: '2026-12-03T08:02:41+11:00',
+  valid: true,
+}
+
 /* ---- The pages: what each asks the API for on mount, and how it shows it has rendered ---- */
 
 /** The page's own level-1 heading, once it is there. */
@@ -364,6 +372,14 @@ const PROFILE = {
   settled: () => pageHeading(PROFILE_TEXT.heading),
 }
 
+const DEVICES = {
+  api: { 'GET /api/devices': { body: [DEVICE] } },
+  async settled() {
+    await pageHeading(TEXT.devicesHeading)
+    await screen.findByRole('rowheader', { name: DEVICE.name })
+  },
+}
+
 // It shows a search field too, as one of the components on the sheet.
 const COMPONENT_SHEET = {
   api: {},
@@ -470,6 +486,8 @@ export const WALK = [
   ...asEachRole('/ask', ASK),
   // FR-20 (D-132): inside RequireAuth and behind no role guard, so each role stays.
   ...asEachRole('/knowledge-map', KNOWLEDGE_MAP),
+  // CR-06 (S7-1f): inside RequireAuth and behind no role guard, so each role stays.
+  ...asEachRole('/devices', DEVICES),
   // #119's Profile page (D-137): inside RequireAuth and behind no role guard, so each role stays.
   ...asEachRole('/profile', PROFILE),
   // Outside RequireAuth: both render before the session check has answered.

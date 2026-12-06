@@ -2937,8 +2937,8 @@ request, as a session's are, so a role or permission changed between two request
   hasher or its work factor changed, as it ends the account's other sessions: over-cautious, not
   unsafe. The fingerprint does not use `SECRET_KEY`, so rotating the key ends no token.
 - **Revoked**: by the phone itself, or through `DELETE /api/devices/{id}` with a session. The web
-  app's page for the device list comes with S7-1f; until it exists, a password change is the way to
-  end a token from the web app, and it ends every token on the account.
+  app's Devices page, at `/devices`, lists the account's devices and revokes one through that
+  route (S7-1f). A password change ends every token on the account.
 
 **The sign-in shares login's decision** (ruling 7). The credential and lockout decision is login's
 own code, `LoginView.decide_credentials`, run for both routes, so every refusal is login's reply for
@@ -3001,7 +3001,7 @@ self-revoke and the device list are not throttled.
 **Every reply is never cached** (D-76), the sign-in's `201` included.
 
 **Out of scope here:** sync (S2-5, the next section); the after-call note (S6-4); the web app's page that lists and
-revokes devices (S7-1f, the front end's; the `409`'s "device list in the web app" is that page);
+revokes devices (the front end's, built in S7-1f at `/devices`; the `409`'s "device list in the web app" is that page);
 the phone's storage, sign-out and handling of a `401`
 (S4-2); and, for hosting (S3), the proxy count the
 `auth` rate depends on, keeping the `Authorization` header out of the proxy's access log, and

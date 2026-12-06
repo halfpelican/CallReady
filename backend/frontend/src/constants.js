@@ -489,6 +489,17 @@ export const APPLICATION_DOCUMENT_KINDS = ['job_ad', 'resume', 'cover_letter', '
 export const SNAPSHOT_DOCUMENT_KINDS = ['job_ad', 'resume', 'cover_letter']
 
 /**
+ * Minimum interval between `last_used_at` writes on a device token, in whole
+ * hours, copying `DEVICE_TOKEN_USE_RECORD_INTERVAL` in
+ * `backend/apps/core/constants.py` (CR-06 / S7-1f; C-02). The server writes
+ * `last_used_at` at most this often, and only when the token is used. The
+ * Devices page names this lag in its introduction so the user knows why
+ * "Last used" may be behind. `apps/api/tests/test_front_end_constants_agreement.py`
+ * should hold this equal to the server interval.
+ */
+export const DEVICE_USE_RECORD_HOURS = 1
+
+/**
  * A whole number as a sentence writes it, thousands grouped: 1,024. Read by
  * character-limit hints, validation messages and the proposal-too-long notice (D-135).
  */
@@ -2524,4 +2535,52 @@ export const TEXT = {
   applicationMarkAppliedSnapshotHint:
     'You can link the resume and cover letter you sent in the Documents section below, before or after marking this application Applied.',
   applicationMarkAppliedFailedTitle: 'Could not mark as Applied',
+
+  /* ---- CR-06 (S7-1f) signed-in devices list and revocation --------------- */
+  devicesHeading: 'Devices',
+  devicesIntro: `Phones signed in with the CallReady app. Web browser sign-ins are not listed here. Revoking a device stops it reaching your account from its next request; anything it has already synced stays on it. Changing your password ends access for every device and signs out every other web browser. Last used can be up to ${DEVICE_USE_RECORD_HOURS === 1 ? 'an hour' : `${DEVICE_USE_RECORD_HOURS} hours`} behind.`,
+  devicesTableCaption: 'Signed-in devices',
+  devicesFeedbackRegion: 'Device list messages',
+  devicesColumnDevice: 'Device',
+  devicesColumnStatus: 'Status',
+  devicesColumnSignedIn: 'Signed in',
+  devicesColumnLastUsed: 'Last used',
+  devicesColumnAction: 'Action',
+  deviceStatusActive: 'Active',
+  deviceStatusEnded: 'Ended',
+  deviceStatusUnknown: 'Unknown',
+  loadingDevices: 'Loading devices…',
+  noDevicesTitle: 'No devices signed in',
+  noDevices: 'When you sign in to CallReady on your phone, it will appear here.',
+  devicesLoadFailed: 'Could not load devices',
+  deviceRevoke: 'Revoke',
+  deviceRevoking: 'Revoking…',
+  deviceRevokeLabel: (name, signedIn) => (signedIn ? `Revoke ${name}, signed in ${signedIn}` : `Revoke ${name}`),
+  deviceRemove: 'Remove',
+  deviceRemoving: 'Removing…',
+  deviceRemoveLabel: (name, signedIn) => (signedIn ? `Remove ${name}, signed in ${signedIn}` : `Remove ${name}`),
+  deviceSignedInSentence: (signedIn) => `Signed in ${signedIn}.`,
+  deviceRevokeConfirmTitle: (name) => `Revoke “${name}”?`,
+  deviceRevokeConfirmBody:
+    'This device will stop reaching your account on its next request, and will need your email and password to sign in again. Anything it has already synced stays on it. For a lost or stolen phone, also change your password and erase the phone remotely.',
+  deviceRemoveConfirmTitle: (name) => `Remove “${name}”?`,
+  deviceRemoveConfirmBody: 'This ended device entry will be removed from the list.',
+  deviceActionCancel: 'Cancel',
+  deviceRevokedTitle: 'Device revoked',
+  deviceRevoked: (name, signedIn) =>
+    signedIn
+      ? `“${name}”, signed in ${signedIn}, has been revoked. It can no longer reach your account from its next request. Anything it has already synced stays on it.`
+      : `“${name}” has been revoked. It can no longer reach your account from its next request. Anything it has already synced stays on it.`,
+  deviceRemovedTitle: 'Device removed',
+  deviceRemoved: (name, signedIn) =>
+    signedIn
+      ? `“${name}”, signed in ${signedIn}, has been removed from the list.`
+      : `“${name}” has been removed from the list.`,
+  deviceRevokeFailed: 'Could not revoke device',
+  deviceRemoveFailed: 'Could not remove device',
+  deviceNotFound: 'That device could not be found. It may already have been revoked or removed.',
+  devicePageOutOfDate: 'This page is out of date. Reload it and try again.',
+  deviceAccountChanged:
+    "You are now signed in as a different account, so this list shows that account's devices. Nothing was changed.",
+  deviceRevokeRateLimited: (when) => `Too many device changes in a short time. Please try again ${when}.`,
 }

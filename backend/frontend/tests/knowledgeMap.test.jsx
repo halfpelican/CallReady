@@ -1974,8 +1974,8 @@ describe.each(BOTH_ROLES)('FR-20 knowledge map, as an $role', (user) => {
       expect(links[place].getAttribute('href')).toBe('/knowledge-map')
       expect(links[place].getAttribute('aria-current')).toBe('page')
       if (user.role === ROLES.administrator) {
-        // The three Administrator links stay together, after it.
-        expect(names.slice(place + 1, place + 4)).toEqual(['Role management', TEXT.gapsHeading, TEXT.tagsHeading])
+        // Devices sits right after Knowledge map; the three Administrator links stay together after it.
+        expect(names.slice(place + 1, place + 5)).toEqual([TEXT.devicesHeading, 'Role management', TEXT.gapsHeading, TEXT.tagsHeading])
       } else {
         expect(names).not.toContain('Role management')
       }

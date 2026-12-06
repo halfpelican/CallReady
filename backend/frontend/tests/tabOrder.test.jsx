@@ -545,6 +545,39 @@ describe('tab order, screen by screen', () => {
     expect(stops.filter((stop) => stop.type === 'file')).toEqual([])
   })
 
+  it('devices: Devices nav link sits ahead of Profile and Log out, and the scrollable table precedes its action button', async () => {
+    signedIn({
+      'GET /api/devices': {
+        body: [
+          {
+            id: 'dev-1',
+            name: 'Pixel 8',
+            created_at: '2026-12-01T20:15:00+11:00',
+            last_used_at: '2026-12-03T08:02:41+11:00',
+            valid: true,
+          },
+        ],
+      },
+    })
+    renderApp('/devices')
+    const nav = screen.getByRole('navigation', { name: 'Primary' })
+    const revoke = await screen.findByRole('button', { name: /^Revoke Pixel 8/ })
+
+    const stops = walk()
+    const scrollRegion = screen.getByRole('region', { name: TEXT.devicesTableCaption })
+    expectOrder(stops, [
+      'Skip to content',
+      TEXT.searchFieldLabel,
+      within(nav).getByRole('link', { name: TEXT.mapHeading }),
+      within(nav).getByRole('link', { name: TEXT.devicesHeading }),
+      PROFILE_TEXT.navLabel,
+      'Log out',
+      scrollRegion,
+      revoke,
+    ])
+    expect(stops.indexOf(scrollRegion)).toBeLessThan(stops.indexOf(revoke))
+  })
+
   it('ask: the question and its actions come before the list of previous conversations, at every width', async () => {
     signedIn({
       'GET /api/conversations': { body: [CONVERSATION_SUMMARY] },

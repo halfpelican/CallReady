@@ -848,7 +848,7 @@ application, and is not scoped by role.
 (`DEVICE_TOKEN_IDLE_LIFETIME`) and less than 365 since `created_at`
 (`DEVICE_TOKEN_MAXIMUM_LIFETIME`). One function decides it (`apps/applications/device_tokens.py`,
 `is_live`), on the stored values, before anything is written. A dead row stays until
-`DELETE /api/devices/{id}` deletes it (the web app's device page, S7-1f, will call that route) or
+`DELETE /api/devices/{id}` deletes it (the web app's Devices page, S7-1f, calls that route) or
 the account's next device sign-in does.
 
 > **The route holds the table to a limit the table does not have:** at most 10 live tokens an account

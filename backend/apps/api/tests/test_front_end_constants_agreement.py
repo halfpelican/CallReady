@@ -105,6 +105,16 @@ copies a value of ``apps/core/constants.py``:
   ``SNAPSHOT_ALREADY_LINKED_MESSAGES`` gives each snapshot kind its already-linked sentence by its
   place in the second list. So a reorder on the server fails here, and whoever updates the copy
   must check those two reads as well, since this test cannot see them.
+- ``DEVICE_USE_RECORD_HOURS`` (since 6 December 2026, S7-1f, CR-06): ``DEVICE_TOKEN_USE_RECORD_INTERVAL``
+  in whole hours. The server moves a device token's ``last_used_at`` at most once in that interval,
+  and only on a request whose token is live (``apps/applications/device_tokens.py``, ``record_use``),
+  so the Devices page's "Last used" column, which shows that time, can be behind by up to it. The
+  page's introduction, ``TEXT.devicesIntro``, states the lag from the copy: "up to an hour" while it
+  is 1. A drifted copy tells the user the wrong lag for the column they read to judge whether a phone
+  is still in use. A copy in whole hours can equal only a whole-hour interval, so the test first
+  checks that the server's is one. It also checks that the ``devicesIntro`` line names the copy.
+  That does not check what the sentence says; ``frontend/tests/devices.test.jsx`` renders the page
+  and reads it.
 
 **What it does not hold.** ``TEXT.noAnswerFallback`` and ``TEXT.provenanceRemovedFallback``
 are held by the front-end suite, which reads ``apps/core/constants.py`` itself
@@ -173,6 +183,7 @@ from __future__ import annotations
 
 import ast
 import re
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -390,6 +401,45 @@ def test_the_clients_remembered_session_days_equal_the_servers(client_source):
         f"constants.js has REMEMBERED_SESSION_DAYS = {client}, and apps/core/constants.py has "
         f"{constants.REMEMBERED_SESSION_DAYS}. The sign-in page's hint would promise a session "
         "length the server does not give."
+    )
+
+
+def test_the_clients_device_use_record_hours_equal_the_servers_interval(client_source):
+    """CR-06's Devices page (S7-1f): the server moves a device token's last_used_at at most once
+    every DEVICE_TOKEN_USE_RECORD_INTERVAL, so the "Last used" column can be behind by up to it, and
+    the page's introduction names that lag from the client's copy, in whole hours."""
+    interval = constants.DEVICE_TOKEN_USE_RECORD_INTERVAL
+    assert interval > timedelta(0) and interval % timedelta(hours=1) == timedelta(0), (
+        f"apps/core/constants.py has DEVICE_TOKEN_USE_RECORD_INTERVAL = {interval!r}, not a positive whole "
+        "number of hours. constants.js copies it as DEVICE_USE_RECORD_HOURS, and a copy in whole hours can "
+        "only equal a whole-hour interval: the copy and the Devices page's sentence need a different unit."
+    )
+    client = _javascript_integer(_exported(client_source, "DEVICE_USE_RECORD_HOURS"))
+    server = interval // timedelta(hours=1)
+    assert client == server, (
+        f"constants.js has DEVICE_USE_RECORD_HOURS = {client}, and apps/core/constants.py has "
+        f"DEVICE_TOKEN_USE_RECORD_INTERVAL = {interval!r}, {server} in whole hours. The Devices page "
+        "would tell the user its Last used column can be behind by a span the server does not use."
+    )
+
+
+def test_the_devices_intro_names_the_clients_copy(client_source):
+    """TEXT.devicesIntro states the Last used lag from DEVICE_USE_RECORD_HOURS, so the test above
+    holds the sentence as well as the copy.
+
+    This finds the entry by its key and reads its one line as text. It proves the name appears on
+    that line, and not what the rendered sentence says: an entry that names the copy can still spell
+    a lag itself, as it spells "an hour" when the copy is 1. frontend/tests/devices.test.jsx renders
+    the page and reads the sentence."""
+    lines = re.findall(r"^[ \t]+devicesIntro:(.*)$", client_source, re.MULTILINE)
+    assert len(lines) == 1, (
+        f"constants.js has {len(lines)} lines that start with the key devicesIntro; this test reads exactly one"
+    )
+    assert re.search(r"\bDEVICE_USE_RECORD_HOURS\b", lines[0]), (
+        "The devicesIntro line of constants.js does not read DEVICE_USE_RECORD_HOURS. If the sentence now "
+        "states the lag in a literal of its own, it no longer follows the server's interval: build it from "
+        "the copy again. If the entry now runs over several lines, this test reads only the first: teach it "
+        "to read the rest rather than dropping the check."
     )
 
 

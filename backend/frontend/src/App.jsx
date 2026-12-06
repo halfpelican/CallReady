@@ -17,6 +17,7 @@ import ApplicationDetail from './pages/ApplicationDetail.jsx'
 import Applications from './pages/Applications.jsx'
 import Ask from './pages/Ask.jsx'
 import Dashboard from './pages/Dashboard.jsx'
+import Devices from './pages/Devices.jsx'
 import DocumentDetail from './pages/DocumentDetail.jsx'
 import DocumentRepository from './pages/DocumentRepository.jsx'
 import Home from './pages/Home.jsx'
@@ -89,6 +90,7 @@ function PrimaryNav({ onLogoutError }) {
               checks `view_knowledge_map`, which both roles hold (accounts 0011), on
               every request (invariant 4). */}
           <NavLink to={KNOWLEDGE_MAP_PATH}>{TEXT.mapHeading}</NavLink>
+          <NavLink to="/devices">{TEXT.devicesHeading}</NavLink>
         </>
       ) : null}
       {/* FR-05: the role management screen "is entirely hidden and inaccessible
@@ -230,6 +232,7 @@ export default function App() {
                 Both roles, so RequireAuth alone; its selection is in the query
                 string. */}
             <Route path="knowledge-map" element={<KnowledgeMap />} />
+            <Route path="devices" element={<Devices />} />
           </Route>
           {/* FR-06: where a guarded route sends an unauthorised navigation attempt. */}
           <Route path="403" element={<AccessDenied />} />

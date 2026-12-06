@@ -1,0 +1,112 @@
+/* CR-06 (S7-1f) devices list and revocation page. Tokens only; status colours
+   reuse verified pairs from tokens.css and tests/contrast.test.js. */
+
+.devices-page {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4);
+}
+
+.devices-page h1 {
+  margin: 0 0 var(--space-2);
+}
+
+.devices-page__intro {
+  max-width: var(--measure-text);
+  margin: 0 0 var(--space-5);
+  color: var(--color-text-muted);
+}
+
+.devices-feedback {
+  margin-bottom: var(--space-4);
+}
+
+.devices-feedback:empty {
+  margin-bottom: 0;
+}
+
+.devices-feedback:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.devices-table-wrap {
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.devices-table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: var(--color-surface);
+}
+
+.devices-table th,
+.devices-table td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+  font-size: var(--text-sm);
+}
+
+.devices-table thead th {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-semibold);
+  background-color: var(--color-surface-alt);
+  white-space: nowrap;
+}
+
+/* Device names are untrusted single-line labels capped on the server by
+   DEVICE_NAME_MAX_LENGTH; breaking unbroken tokens keeps narrow viewports
+   free from expanding past the table. */
+.devices-table tbody th {
+  color: var(--color-heading);
+  font-weight: var(--weight-medium);
+  max-width: var(--layout-field-max-width);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.devices-table tbody tr:last-child th,
+.devices-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.devices-table__time {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.devices-table__action {
+  white-space: nowrap;
+}
+
+.device-status {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.device-status--active {
+  background-color: var(--color-status-indexed-surface);
+  color: var(--color-status-indexed);
+}
+
+.device-status--ended {
+  background-color: var(--color-surface-alt);
+  color: var(--color-text);
+}
+
+.device-status--unknown {
+  background-color: var(--color-status-not-indexed-surface);
+  color: var(--color-status-not-indexed);
+}
+
+.devices-error__actions {
+  margin-top: var(--space-3);
+}

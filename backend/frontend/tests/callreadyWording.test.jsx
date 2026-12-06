@@ -144,6 +144,7 @@ describe('S7-1a: CallReady branding, navigation and wording', () => {
       expect(within(nav).getByRole('link', { name: 'Upload' }).getAttribute('href')).toBe('/upload')
       expect(within(nav).getByRole('link', { name: 'Ask' }).getAttribute('href')).toBe('/ask')
       expect(within(nav).getByRole('link', { name: 'Knowledge map' }).getAttribute('href')).toBe('/knowledge-map')
+      expect(within(nav).getByRole('link', { name: 'Devices' }).getAttribute('href')).toBe('/devices')
       expect(within(nav).queryByRole('link', { name: 'Component sheet' })).toBeNull()
 
       if (user.role === ROLES.administrator) {
