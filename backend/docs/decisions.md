@@ -4898,6 +4898,10 @@ throttle D-49 deferred to item 5
 4. **`NUM_PROXIES = 0`** in `REST_FRAMEWORK`. Unset, DRF keys anonymous throttles on the
    client-sent `X-Forwarded-For` header, so D-26's login throttle could be dodged by changing
    that header on each request. If item 9 puts a reverse proxy in front, it makes this 1.
+   [CallReady, 6 December 2026, C-21: not so. Behind CallReady's proxy `NUM_PROXIES` stays 0
+   (Benjamin's ruling 3). Waitress 3.0.2 removes `X-Forwarded-For` from every peer it does not
+   trust, so in `deploy/compose.yml` Waitress trusts the proxy by its fixed address and sets
+   `REMOTE_ADDR` to the address the proxy saw.]
 
 **Why.** One ask can hold a worker for up to 900 s, and only the two auth endpoints were throttled
 (D-49). A rate limit bounds how many requests a user sends. The in-flight slot bounds what one

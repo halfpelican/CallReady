@@ -1,0 +1,16 @@
+# The untracked environment file Compose and the server read (deploy/.env.example lists it). It
+# holds this stack's secrets. backend/.gitignore ignores it too; this line keeps it so if that
+# file changes.
+.env
+
+# Certificates and keys. Caddy's local authority, its key and its certificates live only in
+# Caddy's data volume. A copy taken out of it, such as the root certificate for a trust store or a
+# smoke check, is never committed (Benjamin's ruling 2, C-21).
+*.crt
+*.cer
+*.der
+*.pem
+*.key
+*.p12
+*.pfx
+*.csr

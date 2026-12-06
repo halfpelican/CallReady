@@ -15,6 +15,8 @@ Read `CLAUDE.md` before changing anything. The other documents you will reach fo
 - **`docs/schema-v1.md`** defines every table and the fixed vocabularies.
 - **`docs/ai-provider.md`** defines the contract every AI provider must meet.
 - **`docs/alpha-deployment.md`** is the runbook for the deployed alpha.
+- **`deploy/README.md`** (CallReady S3-2a) runs the server, its database and an HTTPS proxy as
+  one Docker Compose stack, the hosted configuration, with its PowerShell commands.
 - **`docs/measurement-runbook.md`** is the record of the exact steps of one capstone measured run
   (Objectives 02 and 03). Most of it can no longer be run: the corpus, the load tests and the
   scripts it uses left the working tree with CallReady's C-16, and git history keeps them.

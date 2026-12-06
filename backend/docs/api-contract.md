@@ -1201,6 +1201,11 @@ A request over its rate is answered with DRF's 429, `{"detail": "Request was thr
 available in N seconds."}`, and a `Retry-After` header in seconds. The rate is checked before the
 body is validated, so a rejected request counts as well. `X-Forwarded-For` is not trusted
 (`NUM_PROXIES = 0`), so the `auth` limit is keyed on the connecting address.
+[CallReady, 6 December 2026, C-21: in the hosted stack (`deploy/compose.yml`) Waitress takes the
+connecting address from the proxy alone, by the proxy's fixed address, and Django still trusts no
+header. On Docker Desktop that address was the proxy network's gateway for every request sent from
+the machine itself, so the `auth` limit is one bucket there; that the phone's routes arrive from
+the same address is inferred (C-21, the note under ruling 3). No route or response changes.]
 
 **One ask in flight per user (D-79).** While a user's question is being answered, another
 `POST /api/ask` from the same user answers at once:

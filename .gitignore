@@ -12,6 +12,18 @@ google-services.json
 *service-account*.json
 credentials*.json
 .claude/settings.local.json
+# Certificates and keys, anywhere in the repository. The hosted stack's local authority keeps its
+# key and certificates in the proxy's data volume, and a copy taken out of it is never committed
+# (C-21, Benjamin's ruling 2). Checked with git ls-files on 6 December 2026, before each pattern
+# was added: no tracked file matched any of these eight.
+*.crt
+*.pem
+*.key
+*.cer
+*.der
+*.p12
+*.pfx
+*.csr
 
 # --- Local databases ---
 *.db

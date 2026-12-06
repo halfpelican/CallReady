@@ -373,7 +373,10 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB
 # view and gets the API's JSON 413 rather than Waitress's text. That includes the Objective 02
 # ingestion's oversized item: scripts/ingest_objective02.py generates it 1 MiB past the ceiling,
 # so its recorded outcome, the view's 413, is unchanged. Every documented serve command carries
-# this value, and apps/api/tests/test_request_body_bound.py reads them.
+# this value, and apps/api/tests/test_request_body_bound.py reads them. The hosted stack's Waitress
+# command in deploy/compose.yml carries it too (CallReady S3-2a), and
+# apps/core/tests/test_hosted_deployment_files.py reads that one; the proxy's 52MiB cap is the
+# same number of bytes.
 MAX_REQUEST_BODY_BYTES = MAX_UPLOAD_BYTES + 2 * 1024 * 1024  # 54525952
 
 # Formats admitted at upload, established from the file's CONTENT (FR-08:

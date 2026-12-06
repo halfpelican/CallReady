@@ -2,9 +2,11 @@
 
 **The settings.** D-64 has ``ALLOWED_HOSTS``, ``CSRF_TRUSTED_ORIGINS``, ``SESSION_COOKIE_SECURE``
 and ``CSRF_COOKIE_SECURE`` read from the environment and defaulting to the loopback values, and
-item 9 adds ``SPA_DIST_DIR``. The live settings carry whatever the developer's ``.env`` says, so
-the defaults are read by executing ``config/settings.py`` afresh with ``.env`` not read and those
-variables unset (``load_settings``).
+item 9 adds ``SPA_DIST_DIR``. CallReady's S3-2a adds ``CALLREADY_HOSTED`` and
+``SECURE_HSTS_SECONDS``, both off by default, and pins ``NUM_PROXIES`` at 0 (C-21); the check the
+flag turns on is tested in ``apps/core/tests/test_hosted_check.py``. The live settings carry
+whatever the developer's ``.env`` says, so the defaults are read by executing ``config/settings.py``
+afresh with ``.env`` not read and those variables unset (``load_settings``).
 
 **The error pages.** Under ``DEBUG=False`` Django answers an unhandled exception through
 ``handler500`` and a disallowed ``Host`` through ``handler400``, both HTML by default. Under
@@ -33,6 +35,9 @@ DEPLOYMENT_VARIABLES = (
     "SESSION_COOKIE_SECURE",
     "CSRF_COOKIE_SECURE",
     "SPA_DIST_DIR",
+    # CallReady S3-2a: the hosted configuration's flag and Django's HSTS header.
+    "CALLREADY_HOSTED",
+    "SECURE_HSTS_SECONDS",
 )
 
 # What add_never_cache_headers sets (D-76), as test_never_cache.py states it.
@@ -72,6 +77,9 @@ def test_the_deployment_settings_default_to_the_loopback_values(monkeypatch):
     assert loaded.CSRF_COOKIE_SECURE is False
     assert loaded.SPA_DIST_DIR == Path(settings.BASE_DIR) / "frontend" / "dist"
     assert loaded.WHITENOISE_ROOT == loaded.SPA_DIST_DIR
+    # CallReady S3-2a: the hosted configuration is off, and Django sends no HSTS header.
+    assert loaded.CALLREADY_HOSTED is False
+    assert loaded.SECURE_HSTS_SECONDS == 0
 
 
 def test_each_deployment_setting_is_read_from_the_environment(monkeypatch, tmp_path):
@@ -85,6 +93,8 @@ def test_each_deployment_setting_is_read_from_the_environment(monkeypatch, tmp_p
         SESSION_COOKIE_SECURE="True",
         CSRF_COOKIE_SECURE="True",
         SPA_DIST_DIR=str(build),
+        CALLREADY_HOSTED="True",
+        SECURE_HSTS_SECONDS="3600",
     )
 
     assert loaded.DEBUG is True
@@ -94,6 +104,45 @@ def test_each_deployment_setting_is_read_from_the_environment(monkeypatch, tmp_p
     assert loaded.CSRF_COOKIE_SECURE is True
     assert loaded.SPA_DIST_DIR == build
     assert loaded.WHITENOISE_ROOT == build
+    assert loaded.CALLREADY_HOSTED is True
+    assert loaded.SECURE_HSTS_SECONDS == 3600
+
+
+def test_an_empty_csrf_trusted_origins_is_an_empty_list(monkeypatch):
+    """deploy/.env.example sets CSRF_TRUSTED_ORIGINS empty, meaning the site's own origin only:
+    django-environ reads that as no origin at all, not as one empty one."""
+    loaded = load_settings(monkeypatch, CSRF_TRUSTED_ORIGINS="")
+
+    assert loaded.CSRF_TRUSTED_ORIGINS == []
+
+
+def test_num_proxies_stays_explicitly_zero(monkeypatch):
+    """Benjamin's ruling 3 of 5 December 2026 (C-21): NUM_PROXIES stays explicitly 0, behind the
+    hosted proxy too. An unset value keys the rate limit on a header the client controls: DRF's
+    default is None, which reads X-Forwarded-For. Behind the proxy Waitress trusts the proxy and
+    sets REMOTE_ADDR to the client address, so 0 is right there as well.
+
+    Read from config/settings.py executed afresh, so a .env cannot hide a change, and the key must
+    be written out: removed, it would be DRF's None, not 0."""
+    loaded = load_settings(monkeypatch)
+
+    assert "NUM_PROXIES" in loaded.REST_FRAMEWORK, (
+        "NUM_PROXIES was removed: an unset value keys the rate limit on a header the client controls"
+    )
+    assert loaded.REST_FRAMEWORK["NUM_PROXIES"] == 0, (
+        "NUM_PROXIES must stay 0 (Benjamin's ruling 3, C-21): Waitress sets REMOTE_ADDR behind the proxy"
+    )
+    assert type(loaded.REST_FRAMEWORK["NUM_PROXIES"]) is int
+
+
+def test_settings_set_no_secure_proxy_ssl_header(monkeypatch):
+    """Benjamin's ruling 3 (C-21): Django sets no SECURE_PROXY_SSL_HEADER. Behind the hosted proxy
+    the scheme comes from Waitress, which takes X-Forwarded-Proto from the proxy's address alone
+    and sets wsgi.url_scheme; Django trusts no header for it."""
+    loaded = load_settings(monkeypatch)
+
+    assert not hasattr(loaded, "SECURE_PROXY_SSL_HEADER")
+    assert settings.SECURE_PROXY_SSL_HEADER is None
 
 
 def test_debug_set_in_the_shell_overrides_debug_in_dotenv(monkeypatch, tmp_path):

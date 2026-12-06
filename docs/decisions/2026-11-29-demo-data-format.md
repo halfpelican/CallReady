@@ -64,7 +64,7 @@ Known and accepted:
 
 For later tickets:
 
-- S3-2 and S3-5: decide whether the hosted server can load the demo at all. `security-reviewer` suggests an environment setting the loader requires, left unset on the hosted server as C-06 does for registration. A backend-only image will not contain `demo-data/`.
+- S3-2 and S3-5: decide whether the hosted server can load the demo at all. `security-reviewer` suggests an environment setting the loader requires, left unset on the hosted server as C-06 does for registration. A backend-only image will not contain `demo-data/`. [6 December 2026, C-21: Benjamin's ruling 6 decided that the demo set is not in the image; a one-off command mounts it read-only (`backend/deploy/README.md`). The environment setting `security-reviewer` suggested was not built. C-21's "For later tickets", S3-4c item 2, carries the question of a guard before the demo set is loaded on the server.]
 - S6-2 extends the loader to the two demo prep cards, once the server stores prep cards. Passages stay delimited as data, and a prep card's text is displayed as text.
 - S6-4 decides what happens to a short after-call note (C-05, addition of this date), and may reuse the loader's function that composes a note's text. If the call record stores a call type, the list of types moves to `backend/apps/core/constants.py`.
 - S7-4's README says how to run the demo.

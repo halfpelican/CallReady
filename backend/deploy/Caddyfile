@@ -1,0 +1,42 @@
+# The HTTPS proxy in front of the server (CallReady S3-2a, CR-07; C-03, C-21).
+#
+# One file for this machine and a later VM. The {$...} values come from deploy/.env through
+# deploy/compose.yml, and Caddy substitutes them before it parses the file:
+#
+# - CALLREADY_SITE_ADDRESS: callready.localhost:8443 here (Benjamin's ruling 4); the domain on a VM.
+# - CALLREADY_HTTP_PORT: the plain-HTTP port, which only redirects to HTTPS. 8080 here, 80 on a VM.
+# - CALLREADY_CADDY_LOCAL_CERTS: "local_certs" here, so every certificate comes from Caddy's own
+#   local authority; empty on a VM, which then gets a public certificate for its domain.
+#
+# What is deliberately absent:
+#
+# - No access log (no log directive): the reset link carries its token in the query string, and
+#   Caddy does not redact a URL (C-21 finding 2).
+# - No trusted proxies: nothing sits in front of Caddy, so it ignores a client's own
+#   X-Forwarded-For and sends the address it saw (C-21 finding 1).
+# - No HSTS header: the other checkout serves plain HTTP on the same host names (Benjamin's
+#   ruling 2). Caddy adds none of its own (checked at S3-2a, C-21).
+# - No timeouts beyond Caddy's defaults, none of which cuts an ask of up to 2,775 s (C-21 finding 1).
+{
+	http_port {$CALLREADY_HTTP_PORT}
+	# Never try to install the local authority's root into a trust store: inside a container only
+	# the container's own could be reached (C-21 finding 3). Benjamin trusts the root himself.
+	# Harmless on a VM, where no local authority is used.
+	skip_install_trust
+	{$CALLREADY_CADDY_LOCAL_CERTS}
+}
+
+{$CALLREADY_SITE_ADDRESS} {
+	# Waitress's own ceiling is 54,525,952 bytes, exactly 52 MiB (MAX_REQUEST_BODY_BYTES, D-124).
+	# Not "52MB", which is 52,000,000 bytes, below MAX_UPLOAD_BYTES (C-21 finding 1).
+	request_body {
+		max_size 52MiB
+	}
+	reverse_proxy server:8000 {
+		transport http {
+			# Below Waitress's 120 s close of an idle connection (channel_timeout), so Caddy never
+			# reuses a connection Waitress is closing (C-21 finding 1).
+			keepalive 60s
+		}
+	}
+}

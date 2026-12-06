@@ -1,0 +1,171 @@
+# backend/deploy: the hosted configuration
+
+The server, its database and an HTTPS proxy as one Docker Compose stack (CallReady S3-2a, CR-07;
+C-03, C-21 in the root `docs/decisions/`). It runs on this machine now and on a VM later (C-20).
+This is not the runbook: the runbook is S3-4a's `docs/deployment.md`, which decides where the
+volumes and backups live, how the phone reaches the server, and which commands run on a schedule.
+
+- **Three services.** `db` (PostgreSQL 16 with pgvector), `server` (the image `backend/Dockerfile`
+  builds: Waitress, one process with 24 threads, as a user that is not root), and `proxy` (Caddy).
+- **Only the proxy publishes a port** (C-03): HTTPS on 8443, and plain HTTP on 8080, which only
+  redirects. Each has its own bind address in `deploy\.env`, and both are 127.0.0.1. Neither the
+  server's own port nor the database's is published.
+- **Registration is still open in code until S3-3** (C-06). So neither port may be published
+  beyond 127.0.0.1 yet: keep `CALLREADY_HTTPS_BIND_ADDRESS` and `CALLREADY_HTTP_BIND_ADDRESS` at
+  127.0.0.1.
+- **The hosted check is always on in this stack.** `compose.yml` writes the hosted flag on and
+  `DEBUG` off into the server's environment itself; they are not `deploy\.env` choices. The server
+  then refuses to start on an unsafe value in `deploy\.env` (`apps/core/checks.py`).
+- **No scheduled commands run.** Nothing in the stack runs `retry_meeting_summaries`,
+  `aggregate_knowledge_gaps` or the clearing of expired sessions; S3-4a sets them up. Until then a
+  meeting summary run that fails stays queued for a retry that never comes, and one cut off by a
+  restart is never reclaimed: `retry_meeting_summaries` does both, and nothing runs it.
+- **The address is `https://callready.localhost:8443`** (Benjamin's ruling 4). The certificate
+  comes from Caddy's own local authority, whose key and certificates live only in the proxy's data
+  volume. A browser trusts it only once its root certificate is imported, which is Benjamin's step.
+- **Its own names.** The project is `callready-hosted`, never `callready`, the development
+  database's project (C-10). Its database is `callready_hosted`. `backend\docker-compose.yml` is
+  the development database and has nothing to do with this folder.
+
+## Commands
+
+PowerShell, from the repository root. Every command goes through `$dc`, which names this stack's
+project, its folder and its file. `-p` makes the project name independent of any `.env` file and
+of any variable in the session. At S3-2a, on Compose 5.7.0, a `COMPOSE_PROJECT_NAME` left set in
+the session named the project when `-p` was left out, and `-p` overrode it (C-21, "What S3-2a
+built and measured").
+
+**A `CALLREADY_...` variable left set in the PowerShell session outranks `deploy\.env`** for the
+values `compose.yml` interpolates: the two bind addresses, the two ports, the site address, the
+local-certificates line and the three database values. That is Compose's rule for interpolation,
+and at S3-2a it was seen for two of them: with `CALLREADY_HTTPS_BIND_ADDRESS=0.0.0.0` set in the
+session, `docker @dc config` showed HTTPS published on every interface although `deploy\.env`
+said 127.0.0.1, and a session `CALLREADY_DB_NAME` replaced the database's name. The values the
+server takes from `deploy\.env` through `env_file` are passed as written: a session
+`SESSION_COOKIE_SECURE=False` did not reach the server. Remove such a variable
+(`Remove-Item Env:NAME`), or open a new session, before running these commands.
+
+```powershell
+$dc = @('compose', '-p', 'callready-hosted', '--project-directory', 'backend\deploy', '-f', 'backend\deploy\compose.yml')
+```
+
+**Once: the environment file.** Copy the example, then put a generated value into each empty
+secret: the first command's output into `CALLREADY_DB_PASSWORD`, the second's into `SECRET_KEY`.
+Leave the provider's keys empty to run without the AI features. `deploy\.env` is never committed.
+Put each comment on its own line.
+
+```powershell
+Copy-Item backend\deploy\.env.example backend\deploy\.env
+python -c "import secrets; print(secrets.token_hex(32))"
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+```
+
+**Before the first start: the file and the ports.** The first command prints nothing, or names a
+missing value among the four that `compose.yml` requires: `CALLREADY_DB_NAME`, `CALLREADY_DB_USER`,
+`CALLREADY_DB_PASSWORD` and `CALLREADY_SITE_ADDRESS`. It does not look inside the values the
+server reads: an empty `SECRET_KEY` passes it, and the server's start-up check refuses it instead.
+The second command must print nothing: if something already listens on 8443 or 8080, choose other
+ports in `deploy\.env` and leave that program alone.
+
+```powershell
+docker @dc config --quiet
+Get-NetTCPConnection -State Listen -LocalPort 8443, 8080 -ErrorAction SilentlyContinue
+```
+
+**Build** the server's image, and check the Caddyfile.
+
+```powershell
+docker @dc build server
+docker @dc run --rm --no-deps proxy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+```
+
+**Migrate.** A one-off command, never part of the server's start. Run it after every build that
+brings a migration, with the server stopped.
+
+```powershell
+docker @dc up -d db
+docker @dc run --rm server python manage.py migrate
+```
+
+**Start**, and see what runs. The server runs `manage.py check` before Waitress starts, and refuses
+to start on an unsafe value in `deploy\.env`. A refused server does not stay down: with
+`restart: unless-stopped`, Docker starts it again and again (at S3-2a, six times in 18 seconds),
+and `docker @dc ps` shows it as `Restarting`, or as up for a second at a time. Its log says why.
+With the provider's keys set, each of those starts also sends the start-up check's probe to the
+provider. Correct `deploy\.env`, then run `docker @dc up -d` again.
+
+```powershell
+docker @dc up -d
+docker @dc ps
+docker @dc logs server
+```
+
+**Stop.** `stop` keeps the containers; `down` removes them and the networks. Both keep every
+volume: the database, the uploaded files, the logs, the outbox and the local authority. Never add
+`-v` to `down`.
+
+```powershell
+docker @dc stop
+docker @dc down
+```
+
+**The server's own log files** are in the `logs` volume: `waitress.log`, `errors.log`,
+`audit.log` and `attempts.log`. Waitress writes to `waitress.log`, not to `docker @dc logs`. Reset
+emails are files in the `outbox` volume.
+
+```powershell
+docker @dc exec server tail -n 50 /srv/callready/logs/waitress.log
+```
+
+**The local authority's root certificate**, copied out to a folder outside the repository, for
+curl's `--cacert` and, later, for Benjamin to import into a trust store. It is not to be imported
+into the Windows certificate store until S3-4a decides how the root is limited (C-21, "For later
+tickets", S3-4a items 4 and 8). Its key never leaves the volume. Keep the `caddy_data` volume: a
+new one makes a new authority, and every trust store would have to import it again. Files ending
+in `.crt`, `.cer`, `.der`, `.pem`, `.key`, `.p12`, `.pfx` or `.csr` are ignored by git anywhere in
+the repository.
+
+```powershell
+docker @dc cp proxy:/data/caddy/pki/authorities/local/root.crt "$env:USERPROFILE\callready-local-root.crt"
+```
+
+The names this stack creates: the image `callready-hosted-server:latest`; the containers
+`callready-hosted-db-1`, `callready-hosted-server-1` and `callready-hosted-proxy-1`; the networks
+`callready-hosted_edge` and `callready-hosted_data`; and the volumes `callready-hosted_pgdata`,
+`callready-hosted_caddy_data`, `callready-hosted_caddy_config`, `callready-hosted_media`,
+`callready-hosted_logs` and `callready-hosted_outbox`.
+
+```powershell
+docker ps --filter "label=com.docker.compose.project=callready-hosted"
+docker volume ls --filter "label=com.docker.compose.project=callready-hosted"
+```
+
+## The demo set
+
+The image holds no demo data (Benjamin's ruling 6). This one-off command mounts the repository's
+`demo-data\` read-only where the loader looks for it, `/app/demo-data` beside the server's code at
+`/app/backend` (the loader reads the folder beside `BASE_DIR` and takes no folder option, S2-6). It
+runs as the server does, so it shares the server's media volume, its database and its environment.
+
+Benjamin's conditions:
+
+- **Only before S3-6, while the server holds no real material.**
+- **Into one of the two accounts, never a further one.** The loader also refuses an account that
+  has been used (`docs/decisions/2026-11-29-demo-data-format.md`, "Addition, S2-6").
+
+```powershell
+docker @dc run --rm -v "${PWD}\demo-data:/app/demo-data:ro" server python manage.py load_demo_data --owner <the account's address>
+```
+
+What it needs, from the code (`apps/applications/demo_data.py`, `apps/ingestion/documents.py`):
+
+- **The provider's keys, by default.** The load first asks the provider's health check, which
+  needs `ANTHROPIC_API_KEY` and reaches Claude, and refuses if it fails. Then each document and
+  call note is embedded through Voyage, which needs `VOYAGE_API_KEY` and **spends embedding
+  credit**, and each document is classified through Claude, which spends Anthropic credit. No demo
+  call note is long enough to be summarised. A load in which any item does not end indexed fails
+  and leaves nothing in the database.
+- **`--allow-unindexed`** skips the health check, loads anyway and reports each item's status.
+  Without `VOYAGE_API_KEY` no item can be embedded, so each is stored with its extracted text but
+  not indexed: retrieval cannot find it until it is re-indexed. Without `ANTHROPIC_API_KEY` each
+  document is left unclassified, which never fails a load. Not run at S3-2a.

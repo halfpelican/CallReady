@@ -438,8 +438,8 @@ What would change it:
 - **The proxy.**
   - Use Caddy, or another proxy that gets and renews its own certificates. Its data directory, which holds the certificates and the account key, has to be a persistent volume.
   - Set `request_body` `max_size` at or just above 54,525,952 bytes.
-  - Set the proxy's timeouts longer than the ask slot (2,775 s), and allow for a large sync reply (C-12). Caddy's reverse-proxy defaults were not read for this note.
-- **`NUM_PROXIES` goes from 0 to 1 behind the proxy.** The comment in `backend/config/settings.py` says so (D-79). The proxy must set X-Forwarded-For.
+  - Set the proxy's timeouts longer than the ask slot (2,775 s), and allow for a large sync reply (C-12). Caddy's reverse-proxy defaults were not read for this note. [6 December 2026: C-21, finding 1, read them. None of Caddy's default timeouts cuts a request of 2,775 s, so S3-2a set none; the one setting it needed was the upstream keepalive, below Waitress's 120 s.]
+- **`NUM_PROXIES` goes from 0 to 1 behind the proxy.** The comment in `backend/config/settings.py` says so (D-79). The proxy must set X-Forwarded-For. [5 December 2026, C-21: wrong. Waitress 3.0.2 removes X-Forwarded-For from every peer it does not trust, so `NUM_PROXIES` stays 0 (Benjamin's ruling 3). Waitress trusts the proxy by its fixed address and sets REMOTE_ADDR itself. S3-2a corrected the comment.]
 - **The database container publishes no port beyond the Compose network.**
 - **Build the sync caps before measuring.** C-12 asks for one sync in flight per user and a cap for the whole server. e2-medium has 4 GB in all.
 - **Logs, `MEDIA_ROOT` and the email outbox go on volumes or the host disk** that the backup covers.
@@ -610,7 +610,7 @@ Until he goes live, Benjamin runs the Compose setup on his own Windows 11 machin
 
 - **Ports.** Publish the proxy's port, never Django's own (C-03, "What later tickets carry from this"). The examples above use 8000 only as a stand-in for that published port. Publish it on 127.0.0.1 by default. That serves the emulator (10.0.2.2) and the USB way. Publish on all interfaces only for the Wi-Fi way, and only after S3-3. The database stays on 127.0.0.1.
 - **`ALLOWED_HOSTS`.** Add `10.0.2.2` for the emulator, and the LAN address for Wi-Fi. The default is `127.0.0.1` and `localhost`, and the port is not part of the match.
-- **`CSRF_TRUSTED_ORIGINS`.** "Token requests are not CSRF-checked" (C-02), so the phone needs nothing here. For a browser opening the web app at a new address, Django "requires that header [Origin] match the origin present in the `Host` header". Whether the platform's own check (D-124, `backend/apps/api/authentication.py`) also needs the new origin listed is for S3-2 to confirm. The default list is `http://127.0.0.1:8000` and `http://localhost:8000`.
+- **`CSRF_TRUSTED_ORIGINS`.** "Token requests are not CSRF-checked" (C-02), so the phone needs nothing here. For a browser opening the web app at a new address, Django "requires that header [Origin] match the origin present in the `Host` header". Whether the platform's own check (D-124, `backend/apps/api/authentication.py`) also needs the new origin listed is for S3-2 to confirm. The default list is `http://127.0.0.1:8000` and `http://localhost:8000`. [6 December 2026: C-21, finding 5, settles it: the platform's check is Django's own, so it needs nothing beyond Django's rule. S3-2a's run passed an unsafe request with `CSRF_TRUSTED_ORIGINS` empty, because Waitress marks a request from the proxy as https.]
 - **Plain HTTP and cookies.** Over plain HTTP, `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` stay false, as the alpha runbook sets them on loopback. That concerns the web app only. `PUBLIC_BASE_URL`, which builds reset links, names the local address.
 
 ### Not verified in this section

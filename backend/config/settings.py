@@ -180,6 +180,20 @@ CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = env.bool("SESSION_COOKIE_SECURE", default=False)
 CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=False)
 
+# --- The hosted configuration (CallReady S3-2a, CR-07, C-21) ----------------------------------
+# CALLREADY_HOSTED says this process serves the hosted configuration: the Compose stack in
+# deploy/, behind its HTTPS proxy. When it is on, a system check refuses to start the process on
+# an unsafe value (apps/core/checks.py lists them), and config/wsgi.py refuses to serve. Off by
+# default, so development, the test suite and the loopback alpha are unchanged. It is not a
+# deploy/.env choice: deploy/compose.yml writes it into the server's environment, with DEBUG off,
+# so a missing or misspelt line in deploy/.env cannot turn it off.
+CALLREADY_HOSTED = env.bool("CALLREADY_HOSTED", default=False)
+# Django's HSTS header, from SecurityMiddleware, on HTTPS responses only, and only above 0. 0 by
+# default and in the local hosted stack: the other checkout serves plain HTTP on the same host
+# names, so the local proxy sends no HSTS header (Benjamin's ruling 2 of 5 December 2026, C-21).
+# A VM with a public name may start at 3600 (C-21 finding 5).
+SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)
+
 # --- Account lockout (FR-02 enforces, FR-03's configuration clause, D-130 decision 7) --------
 # FR-03: "threshold and lockout duration are configuration values rather than literals, so the
 # policy can be tightened without code changes." So they are .env variables, defaulting to
@@ -348,8 +362,15 @@ REST_FRAMEWORK = {
     },
     # X-Forwarded-For is not trusted: an anonymous throttle is keyed on REMOTE_ADDR, the
     # connecting address. Unset, DRF keys it on the client-sent header, so the auth limit
-    # could be dodged by changing that header on every request (D-79). Nothing sits in front
-    # of the server today; if Stage 5 item 9 puts a reverse proxy there, it makes this 1.
+    # could be dodged by changing that header on every request (D-79).
+    #
+    # **It stays 0 behind the hosted proxy** (Benjamin's ruling 3 of 5 December 2026, C-21). This
+    # comment said a reverse proxy "makes this 1", which was wrong: Waitress 3.0.2 removes
+    # X-Forwarded-For from every peer it does not trust, so 1 by itself would key every client on
+    # the proxy's own address. In deploy/compose.yml Waitress trusts the proxy by its fixed address
+    # (--trusted-proxy) and sets REMOTE_ADDR to the client address the proxy saw, so 0 gives the
+    # client there too, and REMOTE_ADDR is all Django and DRF read. A test in
+    # apps/api/tests/test_production_settings.py fails if this is removed or changed.
     "NUM_PROXIES": 0,
 }
 

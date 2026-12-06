@@ -1,0 +1,25 @@
+# What the image build may read (CallReady S3-2a). Everything is left out, then only what the
+# server and the front-end build need is let back in. A file nobody listed below never reaches the
+# build: .env, media/, logs/, outbox/, .venv/, the docs, the tests and their fixtures.
+*
+
+!manage.py
+!requirements.txt
+!config
+!apps
+!frontend
+!deploy/server-entrypoint.sh
+# One file of scripts/: three management commands (classify_documents, summarise_documents,
+# summarise_meetings) import scripts.measurement_record at module level for C-10's guard, and fail
+# to import without it (checked at S3-2a, C-21).
+!scripts/measurement_record.py
+
+# Inside what was let back in, still left out.
+**/__pycache__
+**/*.py[cod]
+apps/**/tests
+frontend/node_modules
+frontend/dist
+frontend/tests
+**/.env
+**/.env.*

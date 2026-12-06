@@ -196,6 +196,7 @@ For later tickets:
 
 - S3-2 and S3-5 measure the reply at the limits. They allow one sync in flight for each user and a cap for the whole server, as `backend/apps/api/ask_slot.py` and `transcription_slot.py` do for their routes. If the server cannot hold a reply at the limits, the limits are lowered or the reply is streamed. The proxy's buffering and timeouts are set with a large reply in mind.
 - S3-2's fix for the empty session row (C-02) covers this route, with a test.
+- [6 December 2026: S3-2 is now three tickets (C-21, ruling 1). In the two lines above, "S3-2" means S3-2b: the sync caps, the measurement of the reply, which C-21 asks to be taken through the proxy ("For later tickets", a reviewer's proposal), and the session-row fix. S3-2a left the proxy's buffering and timeouts at Caddy's defaults, none of which cuts a long reply (C-21, finding 1).]
 - If Stage 3 adds error reporting that captures local variables, it is turned off for this route. Its variables hold the whole reply: names, emails, numbers and notes.
 - S2-6's loader links through the linking module, which does not check the kind. The loader passes one of the four.
 - S4-1 reads `prep_card` as an object that may be null, adds the two tables for linked titles, and reads a kind that is null or unknown as `other`, as ruled above.
