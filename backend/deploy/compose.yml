@@ -82,6 +82,16 @@ services:
       ATTEMPTS_LOG_PATH: /srv/callready/logs/attempts.log
       EMAIL_FILE_PATH: /srv/callready/outbox
       SPA_DIST_DIR: /app/backend/frontend/dist
+      # At most two glibc malloc arenas, shared by Waitress's 24 threads (S3-2b; C-12, "What S3-2b
+      # built"). With glibc's default, six syncs at the account limits in a row raised the memory
+      # left after each by 182 to 198 MB and the next peak by 171 to 183 MB: the first peaked at
+      # 1,133 MB and the sixth at 2,004 MB. With two arenas, twelve in a row peaked at 1,130 MB, then
+      # between 1,201 and 1,321 MB. With one Waitress thread and glibc's default, the peak stopped
+      # rising too. So the growth is inferred to come from each sync running on another of the 24
+      # threads, which glibc gives arenas of their own; no run recorded which thread served a sync.
+      # Cost: threads that call malloc at the same moment share two locks instead of having their
+      # own; the sync took as long with it as without (measured alone, one client).
+      MALLOC_ARENA_MAX: "2"
     # ONE Waitress process, with 24 threads (D-85). The rate-limit counters, the in-flight slots
     # and the password-reset cooldowns live in that one process's memory (CACHES in
     # config/settings.py, a per-process LocMemCache; apps/api/ask_slot.py explains). A second

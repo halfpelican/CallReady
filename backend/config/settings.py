@@ -87,13 +87,20 @@ MIDDLEWARE = [
     # Every /api/ response is marked never-cache (D-76). First, so it is the outermost
     # layer and sees every response, including one another middleware returns early.
     "config.middleware.NeverCacheApiMiddleware",
+    # Releases a sync's slots when the response that comes back up is not the sync's own, so a
+    # later middleware that raises or answers in its place cannot leave them held (CallReady
+    # S3-2b; apps/api/application_sync_slot.py). Second, so every middleware below runs inside it.
+    "apps.api.application_sync_slot.ReleaseSyncSlotsMiddleware",
     # Also sets X-Content-Type-Options: nosniff, which is what binds a download to the
     # Content-Type its signature chose (D-75).
     "django.middleware.security.SecurityMiddleware",
     # Serves the built SPA's files (WHITENOISE_ROOT below) before any session or view work,
     # directly after SecurityMiddleware as WhiteNoise's documentation places it (Stage 5 item 9).
     "whitenoise.middleware.WhiteNoiseMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    # Django's session middleware with two changes, on any route (CallReady S3-2b; C-02's S3-2 row;
+    # config/middleware.py says how): a cookie that cannot be a session key is treated as no
+    # session, and a cookie naming no live session writes no session row.
+    "config.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     # Resolves the session cookie to request.user, which DRF's session

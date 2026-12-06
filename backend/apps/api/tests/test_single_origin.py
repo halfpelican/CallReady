@@ -193,6 +193,8 @@ def test_whitenoise_sits_directly_after_the_security_middleware():
     middleware = settings.MIDDLEWARE
     security = middleware.index("django.middleware.security.SecurityMiddleware")
     assert middleware[security + 1] == "whitenoise.middleware.WhiteNoiseMiddleware"
+    # CallReady S3-2b: the session middleware is the project's subclass of Django's
+    # (config/middleware.py), in the same place.
     assert middleware.index("whitenoise.middleware.WhiteNoiseMiddleware") < middleware.index(
-        "django.contrib.sessions.middleware.SessionMiddleware"
+        "config.middleware.SessionMiddleware"
     )

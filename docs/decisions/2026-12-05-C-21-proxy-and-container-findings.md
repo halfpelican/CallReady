@@ -3,7 +3,7 @@
 Date: 2026-12-05
 Decided by: Benjamin, on the points under "Benjamin's rulings". Researched by `docs-researcher` for S3-2
 Status: Findings for S3-2, with Benjamin's rulings of 5 December 2026 on S3-2's plan, and his note of 6 December under ruling 3. The findings themselves decide nothing. "What S3-2a built and measured", at the end, records what S3-2a built and ran
-Affects: CR-07; C-02, C-03, C-10, C-12, C-13, C-16, C-20; S3-2a, S3-2b, S3-2c, S3-3, S3-4a, S3-4c, S3-4d, S3-5, S3-6, S4-2, S4-3. The research itself changed no code and installed, started or provisioned nothing. S3-2a's code and its runs on this machine are recorded in "What S3-2a built and measured"
+Affects: CR-07; C-02, C-03, C-10, C-12, C-13, C-16, C-20; S3-2a, S3-2b, S3-2c, S3-3, S3-4a, S3-4b, S3-4c, S3-4d, S3-5, S3-6, S4-2, S4-3. The research itself changed no code and installed, started or provisioned nothing. S3-2a's code and its runs on this machine are recorded in "What S3-2a built and measured"
 
 ## What was asked
 
@@ -76,12 +76,13 @@ credit."
 These items come from S3-2a's two reviews (`security-reviewer` and `requirements-auditor`) and from Benjamin's rulings
 above. Where an item is a reviewer's proposal and not a ruling, the ticket's plan puts it to Benjamin. An item is closed in
 one of two ways: it is done and the evidence is named, or Benjamin's dated word says it is not to be done. The backlog lines
-for S3-2b, S3-3, S3-4a, S3-4c, S3-4d, S3-5 and S4-2 point here. The lists are what the two reviews raised, not a full list of each
+for S3-2b, S3-3, S3-4a, S3-4b, S3-4c, S3-4d, S3-5 and S4-2 point here. The lists are what the two reviews raised, not a full list of each
 ticket's work.
 
 **S3-2b**
 
 1. The sync reply at the account limits is sent through the proxy, not only to the server, when it is measured (C-12).
+   [6 December 2026: done. C-12, "Addition, S3-2b", has the runs.]
 
 **S3-3**
 
@@ -130,6 +131,29 @@ ticket's work.
    `security-reviewer` showed it for this stack's own port and inferred it for the development database. S3-4d records
    whether that is accepted.
 
+**S3-4b**
+
+1. With the machine size chosen, decide whether the account limits come down (C-13: 2,000 applications, 50 contacts each,
+   10 numbers each) or the sync reply is streamed, from the figures in C-12, "Addition, S3-2b". Benjamin deferred this
+   here on 6 December 2026. C-12's measured figures are the floor case: every optional text empty and nothing linked.
+   With every text at its longest the reply at the limits is about 490 MB by `security-reviewer`'s arithmetic, not
+   measured, and one such sync may exceed the machine's memory by itself. An out-of-memory kill restarts the server
+   and empties its rate counters and slots. The limits are decided against that case, measured or with the arithmetic
+   stated.
+2. On the chosen machine, 30 syncs at the account limits in a row, one at a time, leave the server's peak memory
+   flat. S3-2b stopped the growth in the peak over twelve in a row on this machine; the memory left after a sync
+   still rose under that peak, by about 12 to 18 MB a sync on average over the series measured (single steps ran from 5 to 35 MB), and
+   Benjamin accepted that on 6 December 2026 with this check.
+3. The machine's size is chosen with S3-2b's figures in hand (C-12, "What S3-2b built"): the memory one sync at the
+   limits needs with the two-arena setting, the memory the server keeps afterwards, and the reply held in Waitress's
+   spool file until the proxy closes the connection.
+4. What the two-arena setting (`MALLOC_ARENA_MAX=2` in `deploy/compose.yml`) costs other routes under load was not
+   measured. Measured, or accepted unmeasured.
+5. With one sync slot for the whole server, one account at or near the limits can keep every other account from
+   syncing for as long as it likes, within its own rate (`security-reviewer`, S3-2b). Benjamin accepted this on
+   6 December 2026 while one account syncs: the Administrator account signs no phone in (C-19). Before a second syncing account exists, the limits, the
+   cap or a fairness rule are revisited.
+
 **S3-4c**
 
 1. On the VM, a sign-in from a known external address shows that address in the login record, and a forged
@@ -165,6 +189,24 @@ ticket's work.
    forced off on the command line (`-e CALLREADY_HOSTED=False`), and a WSGI application built without `config/wsgi.py`
    (`waitress-serve --call django.core.wsgi:get_wsgi_application`). Each needs a command written for the purpose.
    Accepted, or closed by a refusal in the app's start-up.
+9. Waitress keeps each sync's reply in an unlinked file in the server container's `/tmp` until its connection to the
+   proxy closes: at least until the client has read it, and in S3-2b's runs about 60 s after the last byte, which is
+   the proxy's keepalive. The file is 108.8 MB at the floor case of the limits. The one-sync cap does not bound these
+   files, because a slot is freed once Waitress holds the bytes; `security-reviewer` held two at once from one
+   account in S3-2b's review. A client that keeps reading slowly keeps its file: by the reviewer's reading, Waitress
+   closes a connection only after 120 s with nothing sent, and Caddy sets no write timeout. Today's bounds are the
+   sync rate (10 a minute for each user), the disk, and Waitress's default limit of 100 connections, at which it
+   accepts no new connection on any route. Decided: a write timeout or minimum read rate at the proxy, a size limit
+   on `/tmp`, or accepted while one account syncs. Slow readers of any route are part of the same check.
+10. A held sync slot is a cache entry, and under pressure the cache can drop it, which would let two syncs run at
+    once (inferred by `security-reviewer`, not tested; it needs most of the cache's 100,000 places filled with live
+    entries, which takes many client addresses). Considered with the rate limit for each address in item 7.
+11. When `ReleaseSyncSlotsMiddleware` frees a failed sync's slots, the sync's reply is not freed with them; it stays
+    until Python's collector runs (C-12, "What S3-2b built"; measured in S3-2b's security review). Benjamin ruled on
+    6 December 2026 that it is recorded and carried here. Fixed, by cutting the same references the normal close
+    cuts, or accepted.
+12. A NUL byte elsewhere in a request, for example in a query parameter that reaches a database filter, may also
+    answer 500 (`requirements-auditor`'s observation in S3-2b; not looked at). Looked at here or in S3-2c.
 
 **S4-2**
 

@@ -1377,10 +1377,38 @@ DEVICE_THROTTLE_RATE = "30/min"
 # token, so two phones of one account share it, and only once the token has been accepted: a
 # refused token is the 401 and spends nothing, while every request past it counts, a refused method
 # included. Benjamin's ruling 1 for S2-5, kept after the reviews, makes the reply unpaged, so the
-# route has a rate of its own. Its size at the limits above has not been measured; by arithmetic it
-# is at least about 110 MB of JSON there (docs/api-contract.md, "CallReady — CR-06 sync", "The size
-# of the reply"). The rate bounds how often, not how many at once: ten can be in flight together.
+# route has a rate of its own. At the limits above the reply is 108,814,001 bytes of JSON (measured
+# at S3-2b; docs/api-contract.md, "CallReady — CR-06 sync", "The size of the reply"). The rate
+# bounds how often; the two slots below bound how many at once.
 # The figure is the S2-5 brief's: the phone pulls on app open and from a periodic background job
 # (SPEC section 7), well under ten a minute, and S4-3, which builds that job, may lower it (C-12,
 # "Addition, S2-5", "Decided in the build").
 SYNC_THROTTLE_RATE = "10/min"
+
+# --- CallReady: the sync's slots (CR-06, S3-2b; C-12, "Addition, S3-2b"; C-21, ruling 5) --------
+# apps/api/application_sync_slot.py holds them. Measured at S3-2b, through the proxy, at the limits
+# (2,000 applications, 50 contacts each, 10 numbers each): one sync took 13.0 to 14.9 s from the
+# request to the last byte when run alone, with a peak of 1,135 MB in the server process, and two at
+# once each took about 27 s to the last byte and peaked at 1,919 MB together (C-12, "Addition,
+# S3-2b"). A sync holds its slots until Waitress has taken the reply, not until the client has read
+# it (apps/api/application_sync.py); the two holds measured are under SYNC_REFUSED_RETRY_SECONDS.
+# - The most syncs the whole server runs at once (Benjamin's ruling 1 on the measurement): two at
+#   once gain no speed, and one at the limits is all a 2 GB machine holds from a fresh process.
+MAXIMUM_SYNCS_IN_FLIGHT = 1
+# - The codes of the two refusals, each a 429 with Retry-After (C-21, ruling 5): this user's own sync
+#   is still running, or the server's slot is held by another user's. The phone's copy, which S4-3
+#   adds, is to be pinned against these; the phone treats neither as a sign-out.
+SYNC_IN_FLIGHT_CODE = "sync_in_flight"
+SYNC_BUSY_CODE = "sync_busy"
+# - Retry-After for both refusals, in seconds (Benjamin's ruling 5 on the measurement, C-12). The
+#   server's slot was free again, after a sync at the limits began, between 9.7 and 14.5 s in three
+#   runs on the working tree's code, and between 26.3 and 31.7 s in one run on the rebuilt image
+#   with the laptop on battery (C-12, "What S3-2b built"). Sixty is about twice the slow run's upper
+#   bound, so a phone that waits it out finds the slot free in either measured case. A sync is
+#   never urgent: the phone's cache keeps serving alerts while it waits (C-12).
+SYNC_REFUSED_RETRY_SECONDS = 60
+# - How long a slot may outlive its request, in seconds. It matters only if the release is never
+#   reached (application_sync_slot.py says when that can happen), so it is sized to outlast the
+#   longest sync, as ASK_SLOT_TIMEOUT_SECONDS is, not to free a slot early: about ten times the
+#   longest hold measured, the 26.3 to 31.7 s of the run on battery.
+SYNC_SLOT_TIMEOUT_SECONDS = 300

@@ -58,6 +58,7 @@ from apps.core.constants import (
     LOCKOUT_THRESHOLD,
     MAXIMUM_DEVICE_TOKENS_PER_ACCOUNT,
 )
+from config.middleware import could_be_a_session_key
 from conftest import PASSWORD
 
 pytestmark = pytest.mark.django_db
@@ -207,7 +208,14 @@ def test_a_session_alone_gets_no_token(session_client):
 # The three cases of a session cookie on the two routes that never load the session (the contract's
 # "Cookies"): none, which is the phone's case, above; one naming a live session; one naming none.
 
-MADE_UP_SESSION_KEY = "madeupsessionkey" * 2  # long enough to be read as a key (Django needs 8)
+# Made up, but shaped as the database engine's keys are, 32 lower-case letters or digits, so the
+# session middleware reads the row it names rather than refusing it unread (config/middleware.py,
+# ``could_be_a_session_key``; the test below holds it to that shape).
+MADE_UP_SESSION_KEY = "madeupsessionkey" * 2
+
+
+def test_the_made_up_key_has_the_shape_the_session_middleware_reads():
+    assert could_be_a_session_key(MADE_UP_SESSION_KEY)
 
 
 def dead_session_key(user, kind):
@@ -236,14 +244,17 @@ def signed_in_sessions():
 
 @pytest.mark.parametrize("kind", ["made up", "expired", "signed out"])
 @pytest.mark.parametrize("route", ["sign-in", "self-revoke"])
-def test_a_cookie_naming_no_live_session_gets_a_new_empty_signed_out_session(employee, route, kind):
-    """Neither route loads the session, so Django's session middleware, saving on every request,
-    writes a new, empty session row and sends its cookie under a new key. That session signs no one
-    in, the sign-in issues no token on it, and the reply sets no CSRF cookie. (Every
-    session-authenticated route loads the session and deletes such a cookie instead: the test after
-    this one.)"""
+def test_a_cookie_naming_no_live_session_is_deleted_and_writes_no_session_row(employee, route, kind):
+    """Neither route loads the session. Until S3-2b, Django's session middleware, saving on every
+    request, then wrote a new, empty session row and sent its cookie under a new key. Since S3-2b
+    the project's session middleware loads the session the cookie names before it saves
+    (config/middleware.py), finds none, and deletes the cookie, as every session-authenticated route
+    does: no row is written, nobody is signed in, the sign-in issues no token, and the reply sets no
+    CSRF cookie. ``test_dead_session_cookie.py`` holds the sync, the page route and an unmatched path
+    to the same."""
     dead_key = dead_session_key(employee, kind)
     device, token = make_token(employee)
+    sessions = Session.objects.count()
     client = APIClient()
     client.cookies[settings.SESSION_COOKIE_NAME] = dead_key
 
@@ -255,17 +266,18 @@ def test_a_cookie_naming_no_live_session_gets_a_new_empty_signed_out_session(emp
         response = token_client(token).post(REVOKE_URL, HTTP_COOKIE=f"{settings.SESSION_COOKIE_NAME}={dead_key}")
         assert response.status_code == 204
 
-    new_key = response.cookies[settings.SESSION_COOKIE_NAME].value
-    assert new_key and new_key != dead_key
-    assert Session.objects.get(session_key=new_key).get_decoded() == {}
+    cookie = response.cookies[settings.SESSION_COOKIE_NAME]
+    assert cookie.value == ""
+    assert cookie["max-age"] == 0
+    assert Session.objects.count() == sessions
     assert signed_in_sessions() == []
     assert settings.CSRF_COOKIE_NAME not in response.cookies
 
 
 def test_a_session_route_deletes_such_a_cookie_and_so_does_either_route_for_a_value_too_short_to_be_a_key(employee):
-    """The contrast the contract draws: a session-authenticated route loads the session, finds none,
-    and deletes the cookie, writing no row. A value under 8 characters is no key at all, so the two
-    token routes delete it too."""
+    """A session-authenticated route loads the session, finds none, and deletes the cookie, writing
+    no row; since S3-2b the two token routes do the same (the test above). A value under 8
+    characters is no key at all, so the two token routes deleted it even before."""
     sessions = Session.objects.count()
 
     client = APIClient()

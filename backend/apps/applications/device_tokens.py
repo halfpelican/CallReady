@@ -203,9 +203,10 @@ class DeviceTokenAuthentication(BaseAuthentication):
 
     ``authenticate_header`` names the scheme, so DRF keeps the 401 a 401 rather than turning it
     into a 403 (``apps/api/authentication.py`` says why), and sends ``WWW-Authenticate: Bearer``.
-    Nothing here reads or writes ``request.session``. Django's session middleware still acts on a
-    session cookie the request carries, before and after the view; ``apps/api/application_devices.py``
-    says what each kind of cookie gets back.
+    Nothing here reads or writes ``request.session``. The session middleware, the project's subclass
+    of Django's (``config/middleware.py``, since S3-2b), still acts on a session cookie the request
+    carries, before and after the view; ``apps/api/application_devices.py`` says what each kind of
+    cookie gets back.
     """
 
     def authenticate_header(self, request):

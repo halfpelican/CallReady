@@ -99,24 +99,69 @@ the columns the reply sends, rather than model instances, so no model instance, 
 every column of its table, is built for each one: less memory and time per row, by an amount not
 measured.
 
-**The size of the reply has not been measured at the limits.** The whole reply is built in memory
-before it is sent. By arithmetic, at the limits (2,000 applications, 50 contacts each, 10 numbers
-each) it is at least about 110 MB of JSON. ``security-reviewer``'s standalone script, run outside
-the server, measured about 737 bytes of server memory per number at the peak of building a reply.
-Carried by multiplication to the limits' 1,000,000 numbers, that is about 0.74 GB for the numbers
-alone, and with the contacts, the applications and the JSON text on top, more than 1 GB for one
-request: an extrapolation from the script, not a measurement of this route.
-``docs/api-contract.md``, "CallReady — CR-06 sync", "The size of the reply", has the figures and
-where each comes from; C-12's "Addition, S2-5", "Known and accepted", has them too. S3-2 and S3-5
-measure the reply and allow one sync in flight per user, with a cap for the whole server (that
-note's "For later tickets"). Until then nothing here limits how many syncs of one user are in
-flight: the rate counts requests as they arrive, so up to ten can run at once.
+**The size of the reply, measured at S3-2b.** The whole reply is built in memory before it is
+sent. At the limits (2,000 applications, 50 contacts each, 10 numbers each) it is 108,814,001 bytes
+of JSON, and building and rendering it raised the server process's memory by about 1 GB (C-12,
+"Addition, S3-2b"; ``docs/api-contract.md``, "CallReady — CR-06 sync", "The size of the reply").
+
+**One sync at a time** (S3-2b; C-21, ruling 5; Benjamin's ruling 1 on the measurement). Before any
+read, ``get`` takes this user's slot and then the server's one slot
+(``apps/api/application_sync_slot.py``). A user whose own sync holds their slot is refused with 429
+``sync_in_flight``; a request that finds the server's slot held by another user's sync is refused
+with 429 ``sync_busy``, and gives its own slot back at once. Both carry ``Retry-After``
+(``SYNC_REFUSED_RETRY_SECONDS``) and a ``code``, so a client tells them apart from the rate's 429,
+whose body has only ``detail``. A refusal runs none of the five reads: its only queries are the
+authenticator's, before the view, the token's lookup and, at most once an hour, the write of the
+token's last use.
+
+**The slots are held until the reply has been handed over, not until ``get`` returns.** ``get``
+returns a ``SyncResponse`` holding the slots. Django then renders it (DRF's ``JSONRenderer``, about
+1 s at the limits), and the WSGI server takes the bytes and calls the response's ``close()``.
+Waitress 3.0.2 calls it once it has copied the reply's one chunk into its own output buffer, which
+it spools to a file above 1 MB, and before the client has read it all (``waitress/task.py``,
+``execute``; ``channel.py``, ``write_soon``). Released when ``get`` returned, the slot would be
+free for a second sync while the first reply's list of dicts and its rendered bytes were still in
+memory. Every path releases, once (``SyncSlots.release`` does nothing a second time):
+
+- **Success:** ``SyncResponse.close()``, under Waitress and under Django's test client alike, which
+  both close a response once they have taken its content.
+- **An exception while building:** ``get`` releases before it re-raises, so the 500 holds nothing.
+- **An exception while rendering:** ``SyncResponse.rendered_content`` releases before it re-raises.
+  Django then answers its own 500 and never closes this response, so the close alone would miss it.
+- **A client that disconnects:** Waitress's ``finally`` still closes the response. A client that
+  leaves before the reply is ready does not end the work: the slots stay held until the reply has
+  been built and rendered, and Waitress closes the response once it finds the connection gone.
+- **Another response leaving in this one's place:** a middleware below
+  ``ReleaseSyncSlotsMiddleware`` that raises after ``get`` has returned, so that Django answers for
+  the exception instead (a 500 for a database failure; a 400 for Django's ``SessionInterrupted``,
+  raised from the session middleware's ``process_response``), or that returns a response of its
+  own. ``get`` keeps the slots on the request too, and
+  that middleware releases them unless the response coming back up is the ``SyncResponse`` holding
+  them (``apps/api/application_sync_slot.py``).
+
+What can still miss the release is named in ``application_sync_slot.py``: the process killed or
+dying before it runs, a server that never closes the response it was handed,
+``NeverCacheApiMiddleware`` above it raising, and Django's WSGI handler failing after the middleware
+stack and before the server has the response. A restart empties the slots in the first case; the
+slots' timeout covers the other three. When the release middleware or ``rendered_content`` frees
+the slots, this response is never closed, so its reply stays in memory until Python's collector
+runs (C-12, "What S3-2b built"; recorded, not fixed, by Benjamin's ruling 7 there).
+
+**The reply is let go at the close** (S3-2b; C-12, "Addition, S3-2b", point 5). DRF ties a response
+into reference cycles: ``rendered_content`` stores the response in its own ``renderer_context``, and
+that context holds the view, whose ``response`` attribute is the response. So a sync's reply, the
+list of dicts and the rendered bytes, outlived its request until Python's cyclic garbage collector
+next ran, which is set off by later allocations: in S3-2b's measurement, 150 s with no request
+freed nothing. ``SyncResponse.close()`` breaks both links, so the reply is freed as soon as the
+WSGI server drops the response, by reference counting alone.
 
 **Throttled in its own scope, ``sync``**, per user (``SYNC_THROTTLE_RATE``). DRF checks the token,
 then the permission, then the rate, all before the view runs and before it looks at the method. So
 the order of refusals is a 401 (no credentials, or the one body for a token that is not live), then
-the 429, then the 200 or the 405. A request refused with the 401 spends nothing; every request past
-it does, a 405 included, and past the rate even a refused method gets the 429.
+the rate's 429, then the 405 for any method but GET, then, for a GET, the slots' 429s, then the
+200. A request refused with the 401 spends nothing; every request past it does, a 405 and a slot's
+429 included, and past the rate even a refused method gets the rate's 429. The transcription route
+orders its rate and its slots the same way.
 
 **Only GET.** ``http_method_names`` is ``["get"]``, so every other method, ``HEAD`` and ``OPTIONS``
 included, is the 405 once the token and the rate have passed (``Allow: GET``). ``HEAD`` would do a
@@ -130,7 +175,7 @@ from collections import defaultdict
 from contextlib import contextmanager
 
 from django.db import DEFAULT_DB_ALIAS, transaction
-from rest_framework import serializers
+from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -142,13 +187,24 @@ from apps.api.application_serializers import (
     meeting_link_order,
     phone_number_order,
 )
+from apps.api.application_sync_slot import SyncSlots, keep_on_request, take_sync_slots
 from apps.api.application_views import caller_role, own_applications
 from apps.applications.device_tokens import DeviceTokenAuthentication
 from apps.applications.models import ApplicationDocument, ApplicationMeeting, Contact, PhoneNumber
+from apps.core.constants import SYNC_BUSY_CODE, SYNC_IN_FLIGHT_CODE, SYNC_REFUSED_RETRY_SECONDS
 from apps.retrieval.scoping import scoped_documents, scoped_meetings
 
 # The first statement of the sync's own transaction (the module docstring's "One snapshot").
 SNAPSHOT_STATEMENT = "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+
+# The two slot refusals' texts (the module docstring's "One sync at a time"). Neither is a sign-out,
+# and neither suggests one: nothing changed, and the same request can be sent again later.
+SYNC_REFUSAL_MESSAGES = {
+    SYNC_IN_FLIGHT_CODE: (
+        "A sync for this account is already running. Nothing was sent; try again in a moment."
+    ),
+    SYNC_BUSY_CODE: "The server is busy with another sync. Nothing was sent; try again in a moment.",
+}
 
 # DRF's own fields, so a date and a time are written exactly as the detail route writes them: a date
 # YYYY-MM-DD, a time ISO 8601 in the server's time zone.
@@ -335,6 +391,50 @@ def sync_reply(request):
     ]
 
 
+class SyncResponse(Response):
+    """The sync's 200: DRF's ``Response``, holding the request's ``SyncSlots`` until the reply has
+    been handed over (the module docstring's "The slots are held until the reply has been handed
+    over" and "The reply is let go at the close")."""
+
+    def __init__(self, data, *, slots: SyncSlots, **kwargs):
+        super().__init__(data, **kwargs)
+        self.sync_slots = slots
+
+    @property
+    def rendered_content(self):
+        """DRF's rendering; a failure releases the slots, because Django then answers its own 500
+        and never closes this response."""
+        try:
+            return super().rendered_content
+        except BaseException:
+            self.sync_slots.release()
+            raise
+
+    def close(self):
+        """Django's close, then: break the two reference cycles DRF made, so the reply is freed by
+        reference counting once the WSGI server drops this response, and release the slots. The
+        reply itself is left in place, so a test client that reads ``data`` after its close still
+        can."""
+        try:
+            super().close()
+        finally:
+            context = getattr(self, "renderer_context", None) or {}
+            view = context.get("view")
+            if view is not None and getattr(view, "response", None) is self:
+                view.response = None
+            self.renderer_context = None
+            self.sync_slots.release()
+
+
+def slot_refusal(code):
+    """The 429 for a slot that is held: ``sync_in_flight`` or ``sync_busy``, with Retry-After."""
+    return Response(
+        {"detail": SYNC_REFUSAL_MESSAGES[code], "code": code},
+        status=status.HTTP_429_TOO_MANY_REQUESTS,
+        headers={"Retry-After": str(SYNC_REFUSED_RETRY_SECONDS)},
+    )
+
+
 class SyncView(APIView):
     """``GET /api/sync``: every application of the token's user, in one snapshot. The module
     docstring has the rules."""
@@ -346,6 +446,16 @@ class SyncView(APIView):
     http_method_names = ["get"]
 
     def get(self, request):
-        with one_snapshot():
-            reply = sync_reply(request)
-        return Response(reply)
+        slots = take_sync_slots(request.user)
+        if not isinstance(slots, SyncSlots):
+            return slot_refusal(slots)
+        # On Django's own request, so ReleaseSyncSlotsMiddleware frees them if another response
+        # leaves in this one's place.
+        keep_on_request(request._request, slots)
+        try:
+            with one_snapshot():
+                reply = sync_reply(request)
+            return SyncResponse(reply, slots=slots)
+        except BaseException:
+            slots.release()
+            raise

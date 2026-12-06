@@ -188,6 +188,16 @@ def test_compose_writes_the_hosted_flag_on_and_debug_off_into_the_servers_enviro
     assert environment["DEBUG"][0] == '"False"'
 
 
+def test_compose_limits_the_servers_malloc_arenas_to_two():
+    """CallReady S3-2b (C-12, "What S3-2b built"): with glibc's default, six syncs at the account
+    limits in a row raised the next peak by 171 to 183 MB each; with two arenas the peak stopped
+    rising, and with one Waitress thread it stopped too, so the growth is inferred to come from
+    syncs running on different threads with arenas of their own. Written into the server's
+    ``environment``, which every one-off command of the service shares."""
+    environment = mapping(services()["server"]["environment"][1], 6)
+    assert environment["MALLOC_ARENA_MAX"][0] == '"2"'
+
+
 def test_neither_the_example_nor_the_readme_offers_the_flag_or_debug_as_a_dotenv_choice():
     values = env_example()
 

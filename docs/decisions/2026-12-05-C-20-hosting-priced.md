@@ -97,7 +97,7 @@ Every figure below rests on these assumptions. Change one and the lines it drive
 - **e2-medium can hold one such reply,** in 4 GB, provided Stage 3 builds the cap of one sync in flight per user and a small cap for the whole server, as C-12 already asks.
 - **e2-standard-2 leaves room** for two or three such replies at once, and for growth.
 - **e2-micro (1 GB) is out.**
-- **This is an estimate, not a measurement.** It rests on C-12's figures. S3-2 and S3-5 measure.
+- **This is an estimate, not a measurement.** It rests on C-12's figures. S3-2 and S3-5 measure. [6 December 2026, S3-2b: measured on Benjamin's laptop through the proxy, at the account limits with every optional text empty and nothing linked: the reply is 108,814,001 bytes, and with S3-2b's changes one sync peaked at about 1.32 GB in the server process and 1.42 to 1.51 GB for its container. Not yet measured on e2-medium. See C-12, "Addition, S3-2b" and "What S3-2b built".]
 
 ### Monthly total at e2-medium
 
@@ -396,7 +396,7 @@ Each limit below is quoted from current official documentation, listed under Sou
     - The eligibility rules for .au names.
     - Melbourne's Nearline storage price, which was not found.
     - The default timeouts and buffering of Caddy's reverse proxy, which were not read.
-11. **The memory one sync reply needs at the limits.** It has not been measured anywhere (C-12), and it drives the machine size.
+11. **The memory one sync reply needs at the limits.** It has not been measured anywhere (C-12), and it drives the machine size. [6 December 2026, S3-2b: measured on Benjamin's laptop through the proxy, at the account limits with every optional text empty and nothing linked: the reply is 108,814,001 bytes, and with S3-2b's changes one sync peaked at about 1.32 GB in the server process and 1.42 to 1.51 GB for its container. Not yet measured on e2-medium. See C-12, "Addition, S3-2b" and "What S3-2b built". With every text at its longest the reply is about 490 MB by arithmetic, unmeasured (C-21, "For later tickets", S3-4b item 1).]
 12. **Last-updated dates.** Most pages show none; see Sources.
 
 ## Recommendation
@@ -428,7 +428,7 @@ What would change it:
   - **The two sides are not on the same basis.** Option A's totals include snapshots, a bucket copy and egress. The $24 includes the disk, a transfer allowance and the address, but no backups.
   - **On one basis** (VM, disk and address, with no backups on either side) the difference is $13.20 to $18.40; see "Other providers, for context".
   - **DigitalOcean's $24 is not confirmed as a Sydney price.**
-- **If S3-2 or S3-5 measures more than about 2 GB for one sync reply at the limits,** choose e2-standard-2 ($68.68 in Melbourne) or lower the limits.
+- **If S3-2 or S3-5 measures more than about 2 GB for one sync reply at the limits,** choose e2-standard-2 ($68.68 in Melbourne) or lower the limits. [6 December 2026, S3-2b: measured on Benjamin's laptop through the proxy, at the account limits with every optional text empty and nothing linked: the reply is 108,814,001 bytes, and with S3-2b's changes one sync peaked at about 1.32 GB in the server process and 1.42 to 1.51 GB for its container. Not yet measured on e2-medium. See C-12, "Addition, S3-2b" and "What S3-2b built". S3-4b decides the machine and the limits from these (C-21, "For later tickets", S3-4b).]
 
 ## What S3-2 to S3-5 need from this
 
@@ -441,7 +441,7 @@ What would change it:
   - Set the proxy's timeouts longer than the ask slot (2,775 s), and allow for a large sync reply (C-12). Caddy's reverse-proxy defaults were not read for this note. [6 December 2026: C-21, finding 1, read them. None of Caddy's default timeouts cuts a request of 2,775 s, so S3-2a set none; the one setting it needed was the upstream keepalive, below Waitress's 120 s.]
 - **`NUM_PROXIES` goes from 0 to 1 behind the proxy.** The comment in `backend/config/settings.py` says so (D-79). The proxy must set X-Forwarded-For. [5 December 2026, C-21: wrong. Waitress 3.0.2 removes X-Forwarded-For from every peer it does not trust, so `NUM_PROXIES` stays 0 (Benjamin's ruling 3). Waitress trusts the proxy by its fixed address and sets REMOTE_ADDR itself. S3-2a corrected the comment.]
 - **The database container publishes no port beyond the Compose network.**
-- **Build the sync caps before measuring.** C-12 asks for one sync in flight per user and a cap for the whole server. e2-medium has 4 GB in all.
+- **Build the sync caps before measuring.** C-12 asks for one sync in flight per user and a cap for the whole server. e2-medium has 4 GB in all. [6 December 2026, S3-2b: built, one sync in flight for each user and one for the whole server (C-12, "What S3-2b built").]
 - **Logs, `MEDIA_ROOT` and the email outbox go on volumes or the host disk** that the backup covers.
 - **Name the hosted database neither `callready` nor `kmp`** if the backfill commands are to run there (C-10).
 

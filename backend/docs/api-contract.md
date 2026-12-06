@@ -2973,21 +2973,27 @@ the `401`. On the device list: the `401`. On the device delete: the `401`, the C
 `devices` rate's `429`, then the `404`.
 
 **Cookies.** Neither the sign-in nor the self-revoke creates a session of its own, calls anything
-that sets a cookie, or reads or writes `request.session` in its code. Django's session middleware
-(`SESSION_SAVE_EVERY_REQUEST`) still acts on a session cookie a request carries, and on these two
-routes there are three cases:
+that sets a cookie, or reads or writes `request.session` in its code. The project's session
+middleware (`config/middleware.py`, Django's with two changes since S3-2b; `SESSION_SAVE_EVERY_REQUEST`)
+still acts on a session cookie a request carries, and on these two routes there are four cases:
 
-- **No cookie**, as the phone sends: no `Set-Cookie` on any reply.
+- **No cookie**, as the phone sends: no `Set-Cookie` on any reply, and no session query.
 - **A cookie naming a live session:** that session's cookie comes back refreshed, under the same
   key. It is the session the browser already held; neither route signs anyone in or out.
-- **A cookie naming no live session** (made up, expired, or ended by a sign-out): the middleware
-  writes a new, empty, signed-out session row and sends its cookie, under a new key. The session is
-  anonymous: no one is signed in by it, and the sign-in still answers on the password alone. This
-  happens because neither route ever loads the session (the sign-in has no authenticator, and the
-  self-revoke only the token's), while every session-authenticated `/api/` route loads it, finds
-  nothing, and deletes such a cookie instead. A value too short to be a session key (under 8
-  characters) is deleted on these routes too. The platform-wide behaviour is recorded for hosting
-  (S3) in C-02 and is not this ticket's to change.
+- **A cookie naming no live session** (made up, expired, or ended by a sign-out): the cookie is
+  deleted (`Set-Cookie` with an empty value and `Max-Age=0`) and no session row is written, as on
+  every session-authenticated `/api/` route. The sign-in still answers on the password alone. It
+  costs one query, the read of the row the cookie names. Until S3-2b, Django's own middleware wrote
+  a new, empty, signed-out session row here and sent its cookie under a new key, because neither
+  route loads the session; since S3-2b the middleware loads the session a cookie names before it
+  decides whether to save, on every route, the sync, the web app's pages and an unmatched path
+  included (C-02, the S3-2 row).
+- **A cookie that cannot be a session key:** anything but 32 characters, each a lower-case ASCII
+  letter or a digit, the shape of every key the database engine makes. It is treated as no cookie:
+  deleted, with no query. Before S3-2b such a value of 8 characters or more was looked up, and one
+  holding a NUL made the lookup fail with a `500` (`security-reviewer`, S3-2b).
+- **On a `5xx` reply** the middleware saves nothing, as Django's does: no row is written, and a
+  well-shaped cookie naming no live session is left as it was, not deleted.
 
 **CSRF.** A token request carries no cookie, and a browser never adds an `Authorization: Bearer`
 header by itself, so the token routes run no CSRF check. The device delete, a session's unsafe
@@ -3020,7 +3026,7 @@ write transaction (C-12, "The cache"). The view is `apps/api/application_sync.py
 
 | Method | Path | Auth | Success | Failures |
 |---|---|---|---|---|
-| GET | `/api/sync` | a device token, and no session; both roles; owner only | `200 [application, ...]`: every application the token's user owns, each with its contacts and their numbers, the titles of the documents and meetings linked to it that the user's role reads now, and its prep-card state (below). A JSON list, `[]` for an account with none. Not paginated: `MAXIMUM_APPLICATIONS_PER_OWNER` and the other caps of the CR-01 and CR-02 sections bound it | `401 {"detail": "Authentication credentials were not provided."}` with no `Authorization: Bearer` header, a session alone included; `401 {"detail": "This device is not signed in, or its sign-in has ended. Sign in again."}` for a Bearer value that is not a live token (the CR-06 device tokens section's one body); both with `WWW-Authenticate: Bearer`; `429` past the `sync` rate, whatever the method; `405 {"detail": "Method \"POST\" not allowed."}` (naming the method sent), with `Allow: GET`, for any other method once the token and the rate have passed, `HEAD` and `OPTIONS` included |
+| GET | `/api/sync` | a device token, and no session; both roles; owner only | `200 [application, ...]`: every application the token's user owns, each with its contacts and their numbers, the titles of the documents and meetings linked to it that the user's role reads now, and its prep-card state (below). A JSON list, `[]` for an account with none. Not paginated: `MAXIMUM_APPLICATIONS_PER_OWNER` and the other caps of the CR-01 and CR-02 sections bound it | `401 {"detail": "Authentication credentials were not provided."}` with no `Authorization: Bearer` header, a session alone included; `401 {"detail": "This device is not signed in, or its sign-in has ended. Sign in again."}` for a Bearer value that is not a live token (the CR-06 device tokens section's one body); both with `WWW-Authenticate: Bearer`; `429` past the `sync` rate, whatever the method; `429 {"detail": "A sync for this account is already running. Nothing was sent; try again in a moment.", "code": "sync_in_flight"}` with `Retry-After: 60` while a sync of the same user is still running; `429 {"detail": "The server is busy with another sync. Nothing was sent; try again in a moment.", "code": "sync_busy"}` with `Retry-After: 60` while another user's sync holds the server's one slot (below, "One sync at a time"); `405 {"detail": "Method \"POST\" not allowed."}` (naming the method sent), with `Allow: GET`, for any other method once the token and the rate have passed, `HEAD` and `OPTIONS` included |
 
 **A device token, and no session** (C-02, rulings 2 and 3). `Authorization: Bearer <token>` is the
 only way in. A signed-in browser session is the first `401` above, and a request carrying both a
@@ -3031,11 +3037,35 @@ its user and nothing more (C-15): the user and their role are read on every requ
 and nothing of anyone else's. No permission code is checked; an Administrator's token returns that
 Administrator's applications and no more.
 
-**The order of refusals:** a `401` (no credentials, or a token that is not live), then the `429`, then
-the `200`, or the `405` for any method but `GET`. The rate is counted once the token has passed and
-before the method is looked at: a request refused with the `401` spends nothing of it, every other
-request spends one, a `405` included, and past the rate a refused method gets the `429`, not the
-`405` (C-12, "Addition, S2-5", "Known and accepted").
+**The order of refusals:** a `401` (no credentials, or a token that is not live), then the rate's
+`429`, then the `405` for any method but `GET`, then the slots' `429`s (`sync_in_flight`, then
+`sync_busy`), then the `200`. The rate is counted once the token has passed and before the method
+is looked at: a request refused with the `401` spends nothing of it, every other request spends
+one, a `405` and a slot's `429` included, and past the rate a refused method gets the rate's `429`,
+not the `405` (C-12, "Addition, S2-5", "Known and accepted").
+
+**One sync at a time** (S3-2b; C-21, ruling 5; C-12, "Addition, S3-2b", and Benjamin's rulings on
+the measurement). A user has at most one sync in flight, and the whole server at most one
+(`MAXIMUM_SYNCS_IN_FLIGHT`), across every user. Past either, the request is refused at once, before
+any read:
+
+- **`429` with `code` `sync_in_flight`**: a sync of this user's is still running, from this phone or
+  another of the account's.
+- **`429` with `code` `sync_busy`**: another user's sync holds the server's slot.
+- Both carry `Retry-After: 60` (`SYNC_REFUSED_RETRY_SECONDS`) and the body `{"detail", "code"}`; the
+  rate's `429` has DRF's body, `detail` alone, so a client tells the three apart by `code`. Both codes
+  are server constants (`SYNC_IN_FLIGHT_CODE`, `SYNC_BUSY_CODE` in `apps/core/constants.py`).
+- **Neither is a sign-out.** Nothing changed and nothing was sent; the phone keeps its cache and its
+  token and tries again later (S4-3 builds that side).
+- A sync's slots are held until its reply has been handed to the server, not only until the reply
+  is built: past the rendering, until the WSGI server has taken the bytes and closed the response.
+  Under Waitress that is once the reply sits in Waitress's own buffer, before the client has read
+  it all. At the account limits, measured through the proxy, the server's slot was free again
+  between 9.7 and 14.5 s after the request in three runs on the working tree's code, one of them
+  with a client whose last byte came 63.9 s after the request. It was free again between 10.2 and
+  13.7 s on the second rebuilt image on mains power, and between 26.3 and 31.7 s in one run on the
+  first rebuilt image with the laptop on battery. A client that gave up after 3 s did not free it
+  sooner, since the reply is still built (C-12, "What S3-2b built").
 
 **The application in the reply.** The detail route's fields under the detail route's names (the
 CR-01 section's application object), then four keys of the sync's own:
@@ -3148,28 +3178,26 @@ one account share one budget, and another account's budget is its own. A `429` c
 `Retry-After`.
 
 **No cookie and no CSRF.** A token request carries no cookie and gets none back; a browser never adds
-an `Authorization: Bearer` header by itself, so the route runs no CSRF check. What Django's session
+an `Authorization: Bearer` header by itself, so the route runs no CSRF check. What the session
 middleware does with a cookie a request does carry is the same here as on the device token routes
-(the CR-06 device tokens section, "Cookies").
+(the CR-06 device tokens section, "Cookies"): since S3-2b a cookie naming no live session is
+deleted and writes no row.
 
 **Every reply is never cached** (D-76), the `200` included. **Nothing is logged.**
 
-**The size of the reply** has not been measured at the caps. The whole reply is built in memory
-before it is sent. By arithmetic, the caps (2,000 applications, 50 contacts each, 10 numbers each)
-allow 1,000,000 numbers, each at least 93 bytes in DRF's compact JSON when its E.164 form has 12
-characters, as an Australian mobile or landline does, and it has no label; with the 100,000 contacts
-on top, that is a floor of about 110 MB of JSON when every optional text is empty and nothing is
-linked. `security-reviewer`'s standalone script, run outside the server, measured about 737 bytes of
-server memory per number at the peak of building a reply. Carried by multiplication to the caps'
-1,000,000 numbers, that is about 0.74 GB for the numbers alone, and with the contacts, the
-applications and the JSON text on top, more than 1 GB for one request: an extrapolation from the
-script. Nothing in this route was measured for these figures.
-Benjamin kept one reply with them in front of him (C-12, "Addition, S2-5", "Ruled after the
-reviews"). S3-2 and S3-5 measure the reply and allow one sync in flight per user, with a cap for the
-whole server (that note's "For later tickets"). Until then the `sync` rate bounds how often a user
-syncs, not how many syncs run at once: ten may be in flight together. Only the account's owner,
-signed in with a session, can add applications, contacts or numbers; a token cannot. The number of
-database queries is fixed, whatever the number of applications, contacts, numbers or links.
+**The size of the reply**, measured at S3-2b through the proxy (C-12, "Addition, S3-2b"). The whole
+reply is built in memory before it is sent. At the caps (2,000 applications, 50 contacts each, 10
+numbers each), with every optional text empty and nothing linked, it is 108,814,001 bytes of JSON:
+each number's entry is 93 bytes and a comma when its E.164 form has 12 characters and it has no
+label. Building and rendering it raised the server process's memory by about 1 GB. On one laptop
+it took 12.2 to 14.2 s to the first byte on the image before S3-2b, 10.9 to 12.7 s with S3-2b's
+code (mounted from the working tree, and on the second rebuilt image on mains power), and 26.9 to
+28.9 s on the first rebuilt image with the laptop on battery. The proxy does not compress it.
+Benjamin kept one reply (C-12, "Addition, S2-5", "Ruled after the reviews"), set the whole-server
+figure at one sync at a time ("One sync at a time", above), and left the caps to be decided at
+S3-4b (C-12, "Benjamin's rulings on the measurement"). Only the account's owner, signed in with a
+session, can add applications, contacts or numbers; a token cannot. The number of database queries
+is fixed, whatever the number of applications, contacts, numbers or links.
 
 **Out of scope here:** generating and filling prep cards (S6-2); the phone's cache tables and its
 replacement of them (S4-1, S4-3); the after-call note (S6-4).

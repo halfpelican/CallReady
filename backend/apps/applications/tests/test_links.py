@@ -398,6 +398,8 @@ def test_the_scan_covers_the_modules_it_should():
             "applications/device_tokens.py", "api/application_devices.py",
             # CR-06 (S2-5): the phone's sync, owner only, its links read through the role's scope.
             "api/application_sync.py",
+            # CR-06 (S3-2b): the sync's slots, one per user and one for the whole server.
+            "api/application_sync_slot.py",
             # CR-13 (S2-6): the demo loader and its command, which create documents and meetings
             # visible to the owner's role, read from the owner's row, and never name one.
             "applications/demo_data.py", "applications/management/commands/load_demo_data.py"} <= names

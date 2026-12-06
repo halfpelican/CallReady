@@ -12,14 +12,16 @@ to a list written in the test, and presents a valid token to every other protect
 
 - ``POST /api/auth/device-token``, the sign-in: no authenticator at all, so a session can never
   stand in for the password; anonymous (``AllowAny``), JSON only, in the ``auth`` rate per client
-  address as login is. It creates no session of its own and sets no cookie itself. What Django's
+  address as login is. It creates no session of its own and sets no cookie itself. What the
   session middleware does with a cookie the request carries is the same here as on the self-revoke,
   and is in three cases: no cookie, nothing comes back, which is the phone's case; a cookie naming a
   live session, that session's cookie comes back refreshed under the same key; a cookie naming no
-  live session (made up, expired, or signed out), a new, empty, signed-out session row is written
-  and its cookie, with a new key, comes back. The third happens because neither route ever loads
-  the session, which every session-authenticated route does and so deletes such a cookie instead.
-  It signs no one in (``apps/api/tests/test_cr06_device_sign_in.py`` pins all three).
+  live session (made up, expired, or signed out), the cookie is deleted and no session row is
+  written, as on every session-authenticated route. Until S3-2b the third wrote a new, empty,
+  signed-out row, because neither route loads the session; the project's session middleware now
+  loads it before it saves (``config/middleware.py``; C-02, the S3-2 row). A value that cannot be a
+  session key is treated as no cookie: deleted, with no query. Nobody is signed in by any of these
+  (``apps/api/tests/test_cr06_device_sign_in.py`` pins the three cases).
 - ``POST /api/auth/device-token/revoke``, the phone's sign-out: a token and nothing else.
 - ``GET /api/devices`` and ``DELETE /api/devices/{id}``: a session and nothing else, the platform's
   default, CSRF-checked on the DELETE as every unsafe request from a session is.
