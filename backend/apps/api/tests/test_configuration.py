@@ -108,10 +108,15 @@ def test_csrf_cookie_is_readable_by_the_front_end():
 def test_the_api_parses_json_only():
     """docs/api-contract.md says JSON bodies. The form parsers are also the login
     CSRF vector (security review, Stage 2 item 7): DRF never checks CSRF on an
-    anonymous request, so an HTML form from another origin could post credentials."""
+    anonymous request, so an HTML form from another origin could post credentials.
+
+    Pinned to the class itself since CallReady S3-2c, not to its name: the project's JSONParser
+    (apps/api/parsers.py) shares its name with DRF's own, which would pass a name-only pin."""
     from rest_framework.settings import api_settings
 
-    assert [cls.__name__ for cls in api_settings.DEFAULT_PARSER_CLASSES] == ["JSONParser"]
+    from apps.api.parsers import JSONParser
+
+    assert api_settings.DEFAULT_PARSER_CLASSES == [JSONParser]
 
 
 # --- The anonymous endpoints are rate limited (D-26) -------------------------------------------

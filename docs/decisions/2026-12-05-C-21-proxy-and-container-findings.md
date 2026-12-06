@@ -188,7 +188,8 @@ ticket's work.
 8. Two deliberate ways to serve without the start-up check remain, and `security-reviewer` ran both in round 2: the flag
    forced off on the command line (`-e CALLREADY_HOSTED=False`), and a WSGI application built without `config/wsgi.py`
    (`waitress-serve --call django.core.wsgi:get_wsgi_application`). Each needs a command written for the purpose.
-   Accepted, or closed by a refusal in the app's start-up.
+   Accepted, or closed by a refusal in the app's start-up. [6 December 2026, S3-2c: the second way now also
+   skips the header check that `config/wsgi.py` wraps round Django ("What S3-2c built", below).]
 9. Waitress keeps each sync's reply in an unlinked file in the server container's `/tmp` until its connection to the
    proxy closes: at least until the client has read it, and in S3-2b's runs about 60 s after the last byte, which is
    the proxy's keepalive. The file is 108.8 MB at the floor case of the limits. The one-sync cap does not bound these
@@ -207,6 +208,39 @@ ticket's work.
     cuts, or accepted.
 12. A NUL byte elsewhere in a request, for example in a query parameter that reaches a database filter, may also
     answer 500 (`requirements-auditor`'s observation in S3-2b; not looked at). Looked at here or in S3-2c.
+    [6 December 2026: looked at in S3-2c. The only 500 found was in the `Content-Type` charset, and it is fixed
+    ("What S3-2c built", below).]
+13. None of S3-2c's refusals was run through the proxy; no hosted stack was started for that ticket. The header
+    refusals of `config/wsgi.py` were run through Waitress in the test suite, all but the two for length, which
+    the suite calls directly; `security-reviewer` ran the one for `Accept` through Waitress in its second round.
+    The others (OPTIONS, the nested JSON body, the choice fields, the multipart part header) were run through
+    Django's test client only. What Caddy does
+    with a NUL in a header or request line, with a header parameter in RFC 2231's form, or with a header longer
+    than the wrapper's cap is not established. Run through the proxy on the hosted instance, or accepted unrun.
+14. The 400 that `config/wsgi.py` answers for a header it refuses is sent before Django runs. It carries the
+    headers the wrapper sets itself (`Content-Type`, `Content-Length`, the never-cache headers and `nosniff`)
+    and none that Django's middleware adds, and it is sent before the host name is checked (read in the code by
+    S3-2c's builder). Reviewed with the hosted instance's headers, or accepted.
+15. A HEAD request is answered with a body through Waitress: the wrapper's 400 arrives with its `Content-Length`
+    and the JSON body, and so does Django's own reply to HEAD on `/api/auth/lockout-policy`
+    (`security-reviewer`'s run in S3-2c; by its reading of the code the second was so before S3-2c). Through
+    Caddy it was not run. Checked
+    through the proxy, or accepted.
+16. On the open routes that carry the `auth` rate limit, every method counts against it, OPTIONS included
+    (run by S3-2c's builder on login and read in DRF's code by `security-reviewer`; S3-2c did not change it).
+    While every client shares one address on Docker Desktop (ruling 3's note), signed-out requests of any method
+    use up the sign-in budget for everyone. It locks no account. Considered with item 7.
+17. Some refusals still repeat the `Content-Type` header as it was sent: DRF's 415 ("Unsupported media type
+    ...") and Django's multipart errors, which DRF copies into its 400 (`security-reviewer`, S3-2c). The reply is
+    JSON with `nosniff`. Accepted, or replaced by fixed sentences.
+18. An upload whose file name is 304 characters long was accepted on this Windows machine (`security-reviewer`,
+    S3-2c). Whether the container's Linux file system, by the reviewer's account limited to 255 bytes for a
+    name, accepts it or answers 500 is not established. Run in the container, or bounded in the upload check.
+19. The depth at which a JSON body is refused as nested too deeply is CPython's, and differs by platform: about
+    3,000 levels on Windows, where S3-2c measured it, and 10,000 by the interpreter's header on Linux, where it
+    was not run. S3-2c's guard test finds the depth at run time and checks that a value that deep reaches the
+    views and gets an ordinary 400. Confirmed from a run of the suite on Linux (CI or the container), or the
+    parser given a fixed depth.
 
 **S4-2**
 
@@ -885,3 +919,128 @@ The proxy was reached with `curl.exe` and `--resolve callready.localhost:8443:12
 - **C-03, "What later tickets carry from this", first item,** said "Behind a proxy the server trusts one forwarded address (`NUM_PROXIES`)". It rests on the premise ruling 3 corrected; the orchestrator has since added a dated note to it.
 - **Finding 7's "Summaries are picked up by the hourly retry"** holds only where `retry_meeting_summaries` runs on a schedule; a dated note there says so.
 - **The second round's fix list said a value written `True # hosted` in `deploy/.env` turned the flag off.** In Compose 5.7.0's `env_file` it arrives as `True` (`r2-envfile-inline-comment.log`). The flag no longer comes from `deploy/.env` either way.
+
+## What S3-2c built (6 December 2026)
+
+The orchestrator's record. S3-2c fixed the three faults in C-13's row for S3-2 and S3-5 that S3-2a left, and two
+things left over from S3-2b. The figures are from the builder's runs on this machine with Python 3.12.13,
+Django 5.2.17, DRF 3.18.1 and Waitress 3.0.2; the logs are kept outside the repository. Nothing was run through the
+proxy, and no hosted stack was started for this ticket. The replies themselves are set out in
+`backend/docs/api-contract.md`, in its note dated 6 December 2026 (S3-2c).
+
+### Benjamin's rulings (6 December 2026)
+
+1. **OPTIONS answers 405**, not 200 with an empty description. The `Allow` header on that 405 is either stripped of
+   OPTIONS or recorded as accepted. The orchestrator chose to strip it.
+2. **S3-2c takes two things left over from S3-2b.** A NUL byte in a query parameter, path segment, JSON string or
+   header answers no 500, and the fix is in one place. The socket warning in S3-2a's Waitress test is fixed in the
+   test, with no server setting changed.
+3. **The choice fields are fixed S2-2's way, field by field.** The refusal repeats nothing, for an ordinary wrong
+   value as well.
+4. **The one place also refuses a charset that is not UTF-8.**
+5. **Two more faults of the same root, with no NUL in them, are fixed here too:** an `Accept` header and a
+   multipart part's header whose parameter names an unknown encoding.
+6. **The one place refuses a `Content-Type` or `Accept` that is too long, before parsing it.** He ruled this
+   after the security review measured what parsing a long one costs ("What was found", below).
+7. **The one place refuses a `Content-Type` or `Accept` with a parameter that cannot be encoded as UTF-8.** The
+   orchestrator had this built after both reviews found the multipart boundary's 500, without asking first;
+   Benjamin accepted it as built after the second review round.
+
+### What was found
+
+- **A deeply nested JSON body.** DRF's JSON parser catches `ValueError` only, and `json.load` raises
+  `RecursionError` once the nesting passes CPython's C recursion limit. On this Windows machine, on
+  `POST /api/auth/login`, 2,932 levels decoded and 2,933 answered 500, a body of a few kilobytes. Every route
+  that reads a JSON body did the same, the five open ones included. On Windows, nothing after the parser
+  recursed on the deepest value the parser accepts. The limit is higher on Linux, where CI and the container
+  run: 10,000 by the interpreter's header against 3,000 on Windows. Nothing was measured on Linux (S3-5
+  item 19, above). `requirements-auditor` found that the first tests would have failed there, and they were
+  rewritten to hold at any limit.
+- **OPTIONS.** Of 189 cases, each route asked signed out, as an Applicant and as an Administrator, 120 answered 200
+  with the view's name and a description, which is the view's class docstring where it has one: 112 of the 120
+  had one, and 8 were empty. The open routes gave it to anyone; login's description was 1,876 characters. The
+  other 69 answered 401 (57, signed out on a protected route), 403 (10, an Applicant on an Administrator's
+  route) or 405 (2, the sync route), with no description.
+- **A lone surrogate.** Eleven choice fields in `apps/api/serializers.py` kept DRF's message, which repeats the
+  value sent, and the reply then could not be encoded: a 500. The value arrives in a JSON body as a `\ud800` escape.
+  It also arrives in a query parameter or a multipart text field when the request's `Content-Type` names the charset
+  `raw_unicode_escape`, because Django decodes those with the charset the request names. By the same way a lone
+  surrogate reached the search route's database query, a 500 from the database driver. `security-reviewer`
+  found one more way in after the first build, and ran it: a multipart `Content-Type` whose boundary is written
+  in RFC 2231's form in an encoding that can produce a surrogate (`boundary*=raw_unicode_escape''%5Cud800`;
+  `unicode_escape` and `utf-7` too). Django's multipart error repeats the boundary, DRF copies it into its 400,
+  and that reply could not be encoded: a 500 for any signed-in user on a multipart route.
+- **A NUL byte.** One kind of request answered 500: a `Content-Type` whose charset holds a NUL, raw or written in
+  RFC 2231's form (`charset*=utf-8''utf-8%00`), on every route and for every caller. Django reads that header while
+  it builds the request, before any middleware, so the error left Django and Waitress answered with its own 500
+  page. No 500 was found for a NUL in a JSON string, a query parameter, a path segment or any other header.
+  Waitress refuses a raw NUL in a header value with its own 400 before the application is called, so the raw form
+  reaches Django only from the test client; the RFC 2231 form is plain ASCII and passes.
+- **The same root without a NUL.** A header parameter in RFC 2231's form that names an encoding Python does not
+  know raised `LookupError`: in `Content-Type` on every route, in `Accept` on every DRF route that negotiates, and
+  in a multipart part's `filename*` on `POST /api/documents`.
+- **The Waitress test.** The test closed the server's sockets from the main thread while the server's thread could
+  be inside `select()`, and Windows then raised `OSError [WinError 10038]` in that thread. Repeated in one process
+  before the fix, 4 of 300 calls of S3-2a's helper and 15 of 900 runs of the platform's body-ceiling test, which
+  has the same pattern, failed with it.
+- **The cost of a long header.** Django's parser for header parameters takes time that grows with the square of
+  the header's length for some shapes. `security-reviewer` measured 11.7 s, by the clock, for one call of the
+  first build's check with an `Accept` of about 260,000 characters; the check runs first on any request, signed
+  out included, and uses one processor throughout. No log of that run was kept. The builder measured 1.82 s for
+  102,400 characters. Django parses `Content-Type` the same way on every request, and did before S3-2c; the
+  first build added the same parse of `Accept` on every path.
+
+### What was built
+
+- **OPTIONS.** `DEFAULT_METADATA_CLASS` is `None`, so every DRF view answers OPTIONS with 405 after the
+  authentication, permission and throttle checks that every method gets. `AllowWithoutOptionsMiddleware`, third in
+  `MIDDLEWARE`, takes OPTIONS out of the `Allow` header of every reply under `/api/`.
+- **Nested JSON.** `apps/api/parsers.py` holds a `JSONParser` that answers 400 for a body nested too deeply.
+  `DEFAULT_PARSER_CLASSES` names it. The configuration test now pins the class itself, where it pinned a name that
+  DRF's own class shares, and a test fails if any view names DRF's own `JSONParser` or `MultiPartParser`. The
+  parser has no depth of its own: the bound is the interpreter's.
+- **Choice fields.** Each of the eleven answers "Not one of the allowed values.", the sentence CallReady's own
+  fields have used since S2-2. A guard test fails on a choice field whose message repeats the input.
+- **Headers.** `RefuseUnreadableHeaders` in `config/wsgi.py` wraps Django's handler. It answers a JSON 400, reading
+  no body, for a `Content-Type` or an `Accept` that is longer than 2,048 characters, that cannot be read, or that
+  holds a parameter which cannot be encoded as UTF-8, and for a `Content-Type` naming a charset that is not
+  UTF-8. It refuses a charset name Python does not know as well, and an empty one; that choice was the
+  builder's, under ruling 4. This is the one place of ruling 2. It closes the search route's 500 and the
+  multipart boundary's too. A header over the length is refused before it is parsed; at the length, the
+  builder measured the parse at about 1.2 ms for the shape the reviewer used. The Django test client does not
+  pass through the wrapper, so its tests call the WSGI application directly and through Waitress, and a
+  test-client request with one of these headers still raises.
+- **Multipart.** A `MultiPartParser` in the same module answers 400 when a part's header names an unknown encoding.
+- **The Waitress test.** Both tests now close the server from inside its own loop, through Waitress's trigger.
+  Repeated in one process afterwards, 0 of 600 and 0 of 1,800 failed. `pytest.ini` now turns an exception
+  left unhandled in a thread into a test failure, so the fault coming back fails the suite.
+
+### Replies that changed for requests that were answered before
+
+- OPTIONS on a route the caller may use: 200 with a description becomes 405. `Allow` under `/api/` no longer lists
+  OPTIONS on any reply.
+- An ordinary wrong value in one of the eleven choice fields: DRF's sentence that quoted the value becomes
+  "Not one of the allowed values.". The status stays 400.
+- A request whose `Content-Type` names a charset other than UTF-8, such as `utf-16` or `latin-1`, was read in that
+  charset, or in UTF-8 when Django did not know the name. It is now refused with 400, on every path.
+- A request whose `Accept` cannot be read was a 500 on DRF routes that negotiate. It is now a 400 on every path,
+  which includes paths that answered it before: the document download, run before the fix, and by their code the
+  picture route and the web app's pages.
+- A request whose `Content-Type` or `Accept` is longer than 2,048 characters was served. It is now refused with
+  400, on every path.
+- A request whose `Accept` has a parameter that cannot be encoded as UTF-8 was served: 200 on a route that
+  negotiates, in `security-reviewer`'s run against the first build. It is now refused with 400. So is a
+  `Content-Type` that is not multipart and has such a parameter, which by the code was read as usual before;
+  that was not run.
+
+### Not established, and not fixed
+
+- What Caddy does with any of these requests (S3-5 item 13, above).
+- How long a browser's own `Accept` on a page load is, and the multipart `Content-Type` it writes for an upload,
+  against the 2,048 characters. Neither was captured from a browser. `security-reviewer` sent values it wrote
+  out as typical of Chrome and Firefox, a 135-character page-load `Accept` among them, and each passed. The
+  web app's own requests send `application/json` for both headers.
+- Anything on Linux: the JSON depth (S3-5 item 19) and the long file name (item 18).
+- DRF's `FileUploadParser` has the same unguarded parse. No view uses it.
+- Two front-end test stubs, in `tags.test.jsx` and `applicationDetail.test.jsx`, restate DRF's old sentence as
+  the server's reply. They still pass, being stubs, and are left to the front end's owner.

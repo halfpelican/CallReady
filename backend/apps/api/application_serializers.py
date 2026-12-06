@@ -32,6 +32,9 @@ import re
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+# NOT_A_CHOICE_MESSAGE is not used below; it is imported so that the name the S2-2 tests import from
+# this module stays here.
+from apps.api.serializers import CHOICE_MESSAGES, NOT_A_CHOICE_MESSAGE
 from apps.applications.models import (
     Application,
     ApplicationDocument,
@@ -262,11 +265,10 @@ class StrictDateField(serializers.DateField):
 
 
 DATE_SHAPE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-# A choice field's refusal. DRF's own repeats the value sent ('"x" is not a valid choice.'), and a
-# value holding a lone surrogate then cannot be encoded into the reply, which was a 500 (the
-# requirements audit of S2-2). This one repeats nothing.
-NOT_A_CHOICE_MESSAGE = "Not one of the allowed values."
-CHOICE_MESSAGES = {"invalid_choice": NOT_A_CHOICE_MESSAGE}
+# A choice field's refusal, which repeats nothing: DRF's own repeats the value sent, and a value
+# holding a lone surrogate then could not be encoded into the reply, which was a 500 (the
+# requirements audit of S2-2). Defined since S3-2c in apps/api/serializers.py, where the platform's
+# own choice fields use it too, and imported at the top of this module.
 APPLICATION_WRITE_KWARGS = {
     "status": {"error_messages": CHOICE_MESSAGES},
     "source": {"error_messages": CHOICE_MESSAGES},
@@ -334,9 +336,11 @@ class StatusChangeSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=APPLICATION_STATUS_VALUES, error_messages=CHOICE_MESSAGES)
 
 
-# An id that is not one. DRF's own UUIDField message repeats the value sent, which the reply cannot
-# encode when it holds a lone surrogate (the choice fields' lesson from the requirements audit of
-# S2-2). This one repeats nothing.
+# An id that is not one. This message repeats nothing, and nor does DRF 3.18.1's own UUIDField
+# message, "Must be a valid UUID." (rest_framework/fields.py): the field passes it the value, but the
+# message has no place for it. Until S3-2c this comment said DRF's message repeated the value sent,
+# which was not so. ``StrictUUIDField`` below gives this one sentence both for text that is not an
+# id and for a value that is not text at all.
 NOT_AN_ID_MESSAGE = "Not a valid id."
 
 

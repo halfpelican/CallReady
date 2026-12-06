@@ -66,12 +66,12 @@ from django.http import Http404
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 from rest_framework import serializers, status
-from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.api.parsers import JSONParser
 from apps.api.serializers import LoginSerializer
 from apps.api.views import LoginView
 from apps.applications.device_tokens import (

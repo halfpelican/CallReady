@@ -23,7 +23,6 @@ from django.utils.http import content_disposition_header
 from django.utils.text import Truncator
 from rest_framework import status
 from rest_framework.exceptions import NotAuthenticated, ValidationError
-from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle, ScopedRateThrottle
@@ -154,6 +153,8 @@ from .ingestion_slot import release_ingestion_slot, take_ingestion_slot
 from .evidence_map import evidence_map
 from .knowledge_map import knowledge_map
 from .negotiation import IgnoreClientContentNegotiation
+# The project's two parsers, DRF's own with one failure each answered 400 (CallReady S3-2c).
+from .parsers import JSONParser, MultiPartParser
 from .transcription_slot import (
     release_server_slot,
     release_transcription_slot,

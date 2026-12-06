@@ -1,8 +1,10 @@
 """Project middleware.
 
 ``NeverCacheApiMiddleware`` marks every ``/api/`` response never-cache (docs/decisions.md D-76).
-``SessionMiddleware`` is Django's, except that a cookie naming no live session writes no row, and a
-cookie that cannot be a session key is never looked up (CallReady S3-2b; C-02, the S3-2 row).
+``AllowWithoutOptionsMiddleware`` takes OPTIONS out of every ``/api/`` response's ``Allow`` header
+(CallReady S3-2c). ``SessionMiddleware`` is Django's, except that a cookie naming no live session
+writes no row, and a cookie that cannot be a session key is never looked up (CallReady S3-2b; C-02,
+the S3-2 row).
 """
 
 from django.conf import settings
@@ -61,6 +63,50 @@ class NeverCacheApiMiddleware:
         if request.path_info.startswith(API_PATH_PREFIX):
             add_never_cache_headers(response)
         return response
+
+
+class AllowWithoutOptionsMiddleware:
+    """Remove OPTIONS from the ``Allow`` header of every response under ``/api/`` (CallReady S3-2c).
+
+    **Why.** Since S3-2c every DRF view answers OPTIONS with 405 once the caller has passed the
+    route's authentication, permission and throttle checks, whose 401, 403 or 429 come first, as for
+    any method (``DEFAULT_METADATA_CLASS`` is ``None`` in ``config/settings.py``). DRF still sets
+    ``Allow`` on every response a view returns, from ``APIView.allowed_methods``, which lists every
+    method the view has a handler for, and ``APIView`` itself defines ``options()``. So without this
+    the 405 for OPTIONS named OPTIONS among the methods allowed, and so did every other reply a view
+    returned.
+
+    **What it changes.** Only a response that has an ``Allow`` header, only under ``/api/`` (matched
+    on ``path_info``, as ``NeverCacheApiMiddleware`` matches it), and only the OPTIONS entry, matched
+    without regard to case. The other methods keep their order: ``POST, OPTIONS`` becomes ``POST``,
+    ``GET, HEAD, OPTIONS`` becomes ``GET, HEAD``. ``/api/sync`` names its methods itself
+    (``http_method_names = ["get"]``) and already answered ``Allow: GET``, which passes unchanged.
+
+    **Nothing outside /api/ is touched.** The single-page app's catch-all answers its own 405 with
+    ``Allow: GET, HEAD`` (``require_safe``), and WhiteNoise answers OPTIONS on a built file the same
+    way (``whitenoise.responders.NOT_ALLOWED_RESPONSE``); neither lists OPTIONS, and both keep their
+    header as it is.
+
+    Third in ``MIDDLEWARE``, below ``NeverCacheApiMiddleware`` and ``ReleaseSyncSlotsMiddleware``,
+    which set no ``Allow`` header and return no response of their own, so it sees every response
+    Django makes for an ``/api/`` request.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.path_info.startswith(API_PATH_PREFIX) and response.has_header("Allow"):
+            response["Allow"] = without_options(response["Allow"])
+        return response
+
+
+def without_options(allow: str) -> str:
+    """``allow``, an ``Allow`` header's value, with any OPTIONS entry removed and the rest kept in
+    order, joined as DRF joins them (``", "``)."""
+    methods = [method.strip() for method in allow.split(",")]
+    return ", ".join(method for method in methods if method and method.upper() != "OPTIONS")
 
 
 class SessionMiddleware(DjangoSessionMiddleware):

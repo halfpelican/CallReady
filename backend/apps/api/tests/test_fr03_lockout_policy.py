@@ -188,10 +188,12 @@ def test_the_policy_route_answers_every_caller_alike(api_client, session_client)
 
 
 def test_the_policy_route_is_read_only(api_client):
-    # POST, PUT, PATCH and DELETE are refused. HEAD and OPTIONS answer 200, as on every DRF view:
-    # HEAD as GET, and OPTIONS with DRF's metadata, which names the view and quotes its docstring
-    # (the final security review, I2).
-    for method in ("post", "put", "patch", "delete"):
-        assert getattr(api_client, method)(POLICY, {}, format="json").status_code == 405, method
+    # POST, PUT, PATCH and DELETE are refused, and so, since CallReady S3-2c, is OPTIONS: until then
+    # it answered 200 with DRF's metadata, which named the view and quoted its docstring (the final
+    # security review, I2). HEAD answers as GET. Allow names GET and HEAD, never OPTIONS.
+    for method in ("post", "put", "patch", "delete", "options"):
+        response = getattr(api_client, method)(POLICY, {}, format="json")
+        assert response.status_code == 405, method
+        assert response["Allow"] == "GET, HEAD", method
+    assert api_client.options(POLICY).json() == {"detail": 'Method "OPTIONS" not allowed.'}
     assert api_client.head(POLICY).status_code == 200
-    assert api_client.options(POLICY).status_code == 200

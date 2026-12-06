@@ -317,8 +317,15 @@ def serve_once_with_the_compose_flags(trusted_proxy=None):
             b"Forwarded: for=192.0.2.44;proto=https\r\n\r\n",
         )
     finally:
-        server.close()
+        # Closed from inside the loop's own thread (S3-2c). Waitress's trigger wakes the loop and runs
+        # the callback in that thread once its select() has returned (waitress/trigger.py); the close
+        # takes the listening socket and the trigger out of the loop's map, and run() returns when
+        # the map is empty. server.close() called from this thread closed the sockets the loop could
+        # be inside select() on, and Windows then raised OSError [WinError 10038] in the server
+        # thread, which pytest reported as PytestUnhandledThreadExceptionWarning.
+        server.trigger.pull_trigger(server.close)
         thread.join(timeout=10)
+    assert not thread.is_alive(), "the server's loop did not end"
     assert reply.startswith(b"HTTP/1.1 200 "), reply
     return seen
 

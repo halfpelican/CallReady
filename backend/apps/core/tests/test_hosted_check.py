@@ -248,7 +248,9 @@ def test_the_wsgi_application_loads_a_clean_hosted_configuration(monkeypatch, ho
     with override_settings(**CLEAN):
         module = load_wsgi_module(monkeypatch)
 
-    assert isinstance(module.application, WSGIHandler)
+    # Since S3-2c Django's handler is served inside the header check (config/wsgi.py).
+    assert isinstance(module.application, module.RefuseUnreadableHeaders)
+    assert isinstance(module.application.application, WSGIHandler)
 
 
 def test_with_the_flag_off_the_wsgi_application_loads_as_before(monkeypatch):
@@ -258,7 +260,8 @@ def test_with_the_flag_off_the_wsgi_application_loads_as_before(monkeypatch):
                            PUBLIC_BASE_URL="http://127.0.0.1:8000"):
         module = load_wsgi_module(monkeypatch)
 
-    assert isinstance(module.application, WSGIHandler)
+    assert isinstance(module.application, module.RefuseUnreadableHeaders)
+    assert isinstance(module.application.application, WSGIHandler)
 
 
 # --- The two development values, held equal to where they are written ----------------------------

@@ -165,8 +165,10 @@ orders its rate and its slots the same way.
 
 **Only GET.** ``http_method_names`` is ``["get"]``, so every other method, ``HEAD`` and ``OPTIONS``
 included, is the 405 once the token and the rate have passed (``Allow: GET``). ``HEAD`` would do a
-whole sync's work for no body, and ``OPTIONS`` would return this view's description, a
-platform-wide behaviour C-13 records for hosting (S3).
+whole sync's work for no body. On the other routes, until S3-2c, a caller past a route's checks got
+``OPTIONS`` answered with the view's name and, where it had one, its docstring; since then every
+route answers it with the 405 once its own 401, 403 or 429 have not come first
+(``DEFAULT_METADATA_CLASS`` is ``None``), as this one always did.
 
 **Nothing here logs**, and every reply is never-cached by ``config.middleware`` (D-76).
 """

@@ -15207,7 +15207,7 @@ the records clean, apart from the findings below.
 | L3 | low; both refuted | A `403` with no `retry_after`, while the policy was unavailable, said "when the timer ends" with no timer shown | **Dropped**: both skeptics refuted it |
 | L4 | low; both upheld | Tightening the policy in a developer's `.env` broke that machine's server tests, which assume the defaults | **Fixed**: `conftest.py`'s autouse `lockout_policy_defaults` pins the defaults for every test. No break covers it, because CI has no `.env` to tighten |
 | I1 | info; both upheld | A value that is not a whole number, or one past a timedelta's range, stopped startup with `ValueError` or `OverflowError` rather than `ImproperlyConfigured` | **Fixed**: both raise `ImproperlyConfigured`, naming the variable. Break B4 |
-| I2 | info; both upheld | The contract's "405 for any method but GET" was wrong. HEAD and OPTIONS answer 200, as on every DRF view, and OPTIONS quotes the view's docstring | **Fixed** in the contract. `test_the_policy_route_is_read_only` now checks POST, PUT, PATCH, DELETE, HEAD and OPTIONS (break B5). OPTIONS quoting docstrings is DRF's default on every route, and is not changed here |
+| I2 | info; both upheld | The contract's "405 for any method but GET" was wrong. HEAD and OPTIONS answer 200, as on every DRF view, and OPTIONS quotes the view's docstring | **Fixed** in the contract. `test_the_policy_route_is_read_only` now checks POST, PUT, PATCH, DELETE, HEAD and OPTIONS (break B5). OPTIONS quoting docstrings is DRF's default on every route, and is not changed here. [6 December 2026, CallReady S3-2c: changed. OPTIONS answers 405 with no description; `docs/api-contract.md`, the note of that date] |
 | I3 | info; both upheld | Several records still described the fixed five and 15, or the page's built-in copy | **Fixed** in the contract, `schema-v1.md`, `constants.js`'s comments and this entry |
 
 **Residue L2, recorded rather than fixed.**
@@ -23391,6 +23391,7 @@ in 546 lines, compared by script with the hand-back in the agent's own transcrip
 > - This is DRF's default metadata (`rest_framework/metadata.py:62`); `DEFAULT_METADATA_CLASS` is not set.
 > - The open routes answer anyone. Protected routes run their permission checks first, and there is no object lookup, so it is no existence oracle.
 > - **Fix:** `"DEFAULT_METADATA_CLASS": None`.
+> - **6 December 2026 (CallReady S3-2c):** done. The setting is `None` and OPTIONS answers 405 with no description (`docs/api-contract.md`, the note of that date).
 >
 > **16. Info · confirmed · recorded (D-49): no-answer paths A and B can be told apart, for in-scope material only.**
 > - They differ by time and by the 503 oracle.

@@ -91,6 +91,11 @@ MIDDLEWARE = [
     # later middleware that raises or answers in its place cannot leave them held (CallReady
     # S3-2b; apps/api/application_sync_slot.py). Second, so every middleware below runs inside it.
     "apps.api.application_sync_slot.ReleaseSyncSlotsMiddleware",
+    # Takes OPTIONS out of the Allow header of every /api/ response (CallReady S3-2c). Third, below
+    # the two above, which add no Allow header and answer nothing themselves, and above every
+    # middleware that can answer in the view's place, so it sees every response Django makes for an
+    # /api/ request.
+    "config.middleware.AllowWithoutOptionsMiddleware",
     # Also sets X-Content-Type-Options: nosniff, which is what binds a download to the
     # Content-Type its signature chose (D-75).
     "django.middleware.security.SecurityMiddleware",
@@ -321,7 +326,18 @@ REST_FRAMEWORK = {
     # checked. Dropping the form parsers means a cross-site HTML form cannot
     # reach the API at all, and a cross-site fetch sending application/json is
     # held by the preflight that this same-origin deployment never answers.
-    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    #
+    # The project's JSONParser, DRF's own with a body nested too deeply answered 400 rather than 500
+    # (CallReady S3-2c; apps/api/parsers.py). apps/api/tests/test_configuration.py pins the class
+    # itself, not its name, which DRF's own class shares.
+    "DEFAULT_PARSER_CLASSES": ["apps.api.parsers.JSONParser"],
+    # No metadata for OPTIONS (CallReady S3-2c; C-13's row for S3-2 and S3-5). DRF's default,
+    # SimpleMetadata, answered OPTIONS with 200, the view's name and its class docstring where it had
+    # one, to any caller past the route's checks, so to anyone on the open routes. With None,
+    # APIView.options() answers 405, after the authentication, permission and throttle checks every
+    # method gets. config.middleware.AllowWithoutOptionsMiddleware takes OPTIONS out of the Allow
+    # header that DRF still lists it in.
+    "DEFAULT_METADATA_CLASS": None,
     # No DEFAULT_THROTTLE_CLASSES: a view is throttled only where it names a scope.
     #
     # - "auth": registration and login, per client address. Anonymous and, with FR-02's

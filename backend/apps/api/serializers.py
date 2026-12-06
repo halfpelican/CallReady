@@ -64,6 +64,18 @@ User = get_user_model()
 
 USER_FIELDS = ("id", "name", "email", "role", "created_at", "picture")
 
+# A choice field's refusal, on every choice field in the API (CallReady S2-2 for the applications
+# routes; S3-2c for the platform's own eleven). DRF's own message, '"{input}" is not a valid choice.',
+# repeats the value sent. A JSON string can carry an unpaired surrogate as the escape \ud800, and,
+# until config/wsgi.py refused every charset but UTF-8 (S3-2c), so could a query string or a form
+# field whose request named a charset that decodes one. The message then held it, DRF's
+# JSONRenderer could not encode the reply as UTF-8, and Django answered 500. This message repeats
+# nothing. apps/api/tests/test_choice_messages_repeat_nothing.py fails on a choice field that keeps
+# DRF's own. Defined here, and imported by application_serializers.py, which this module does not
+# import.
+NOT_A_CHOICE_MESSAGE = "Not one of the allowed values."
+CHOICE_MESSAGES = {"invalid_choice": NOT_A_CHOICE_MESSAGE}
+
 
 def picture_url(user) -> str | None:
     """``picture`` wherever a user is returned (D-137): ``/api/users/<id>/picture?v=<version>``, or
@@ -445,7 +457,7 @@ class DocumentUploadSerializer(serializers.Serializer):
     # nobody" is not something anyone means to ask for, and FR-11 would filter such a
     # document out of every search in silence. A name outside ROLE_NAMES is 400.
     visible_to_roles = serializers.ListField(
-        child=serializers.ChoiceField(choices=ROLE_NAMES),
+        child=serializers.ChoiceField(choices=ROLE_NAMES, error_messages=CHOICE_MESSAGES),
         required=False,
         allow_empty=False,
     )
@@ -556,7 +568,8 @@ class ClassificationConfirmSerializer(serializers.Serializer):
     on it (FR-10: "the type must be selected from a fixed list"); ``department`` may be blank, which
     clears it. Null means omitted, for either."""
 
-    doc_type = serializers.ChoiceField(choices=DOCUMENT_TYPES, required=False, allow_null=True)
+    doc_type = serializers.ChoiceField(choices=DOCUMENT_TYPES, required=False, allow_null=True,
+                                       error_messages=CHOICE_MESSAGES)
     department = serializers.CharField(
         max_length=NAME_MAX_LENGTH, required=False, allow_null=True, allow_blank=True,
         trim_whitespace=True,
@@ -575,7 +588,7 @@ class ProposedTagSerializer(serializers.Serializer):
     refused by ``CharField``'s own validator (D-65). Whether the pair is proposed on the document is
     the route's question, after validation: the 404."""
 
-    dimension = serializers.ChoiceField(choices=REPOSITORY_TAG_DIMENSIONS)
+    dimension = serializers.ChoiceField(choices=REPOSITORY_TAG_DIMENSIONS, error_messages=CHOICE_MESSAGES)
     value = serializers.CharField(max_length=NAME_MAX_LENGTH, allow_blank=False, trim_whitespace=True)
 
 
@@ -613,7 +626,7 @@ class TagCreateSerializer(serializers.Serializer):
     already exists in the dimension is ``create_tag``'s question, after validation: the 409.
     """
 
-    dimension = serializers.ChoiceField(choices=REPOSITORY_TAG_DIMENSIONS)
+    dimension = serializers.ChoiceField(choices=REPOSITORY_TAG_DIMENSIONS, error_messages=CHOICE_MESSAGES)
     tag_name = serializers.CharField(
         max_length=NAME_MAX_LENGTH, allow_blank=False, trim_whitespace=True
     )
@@ -711,7 +724,8 @@ class TagApplySerializer(serializers.Serializer):
     """
 
     tag_id = serializers.UUIDField(required=False)
-    dimension = serializers.ChoiceField(choices=CLASSIFICATION_DIMENSIONS, required=False)
+    dimension = serializers.ChoiceField(choices=CLASSIFICATION_DIMENSIONS, required=False,
+                                        error_messages=CHOICE_MESSAGES)
     tag_name = serializers.CharField(
         max_length=NAME_MAX_LENGTH, required=False, allow_blank=False, trim_whitespace=True
     )
@@ -838,7 +852,7 @@ class MeetingIngestSerializer(serializers.Serializer):
         child=serializers.UUIDField(), required=False, allow_empty=True
     )
     visible_to_roles = serializers.ListField(
-        child=serializers.ChoiceField(choices=ROLE_NAMES),
+        child=serializers.ChoiceField(choices=ROLE_NAMES, error_messages=CHOICE_MESSAGES),
         required=False,
         allow_empty=False,
     )
@@ -1827,7 +1841,8 @@ class DocumentBrowseQuerySerializer(serializers.Serializer):
 
     q = _optional_text()
     status = _TrimmedChoiceField(
-        choices=DOCUMENT_STATUS_VALUES, required=False, default=None, allow_blank=True
+        choices=DOCUMENT_STATUS_VALUES, required=False, default=None, allow_blank=True,
+        error_messages=CHOICE_MESSAGES,
     )
     department = _optional_text()
     project = _optional_text()
@@ -1835,7 +1850,7 @@ class DocumentBrowseQuerySerializer(serializers.Serializer):
     topic = _optional_text()
     sort = _TrimmedChoiceField(
         choices=DOCUMENT_SORT_VALUES, required=False, default=DEFAULT_DOCUMENT_SORT,
-        allow_blank=True,
+        allow_blank=True, error_messages=CHOICE_MESSAGES,
     )
 
     def validate_q(self, value):
@@ -1893,7 +1908,7 @@ class KnowledgeMapQuerySerializer(serializers.Serializer):
     """
 
     focus_type = serializers.ChoiceField(
-        choices=KNOWLEDGE_MAP_NODE_TYPES, required=False, default=None
+        choices=KNOWLEDGE_MAP_NODE_TYPES, required=False, default=None, error_messages=CHOICE_MESSAGES
     )
     focus_id = serializers.UUIDField(required=False, default=None)
 
@@ -1940,7 +1955,7 @@ class EvidenceMapQuerySerializer(serializers.Serializer):
     """
 
     focus_type = serializers.ChoiceField(
-        choices=EVIDENCE_MAP_NODE_TYPES, required=False, default=None
+        choices=EVIDENCE_MAP_NODE_TYPES, required=False, default=None, error_messages=CHOICE_MESSAGES
     )
     focus_id = serializers.CharField(required=False, default=None)
 
@@ -2001,7 +2016,7 @@ class KnowledgeGapStatusSerializer(serializers.Serializer):
     DRF's 400 keyed on ``status``.
     """
 
-    status = serializers.ChoiceField(choices=KNOWLEDGE_GAP_STATUS_VALUES)
+    status = serializers.ChoiceField(choices=KNOWLEDGE_GAP_STATUS_VALUES, error_messages=CHOICE_MESSAGES)
 
 
 class KnowledgeGapCycleSerializer(serializers.ModelSerializer):

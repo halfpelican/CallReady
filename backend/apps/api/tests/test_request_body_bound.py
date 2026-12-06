@@ -675,8 +675,11 @@ def test_waitress_refuses_a_body_at_the_ceiling_before_reading_it():
         assert small.startswith(b"HTTP/1.1 200 ")
         assert calls == ["5"]
     finally:
-        server.close()
+        # Closed from inside the loop's own thread, never while it may be inside select() on the
+        # sockets being closed (S3-2c; apps/core/tests/test_hosted_deployment_files.py says why).
+        server.trigger.pull_trigger(server.close)
         thread.join(timeout=10)
+    assert not thread.is_alive(), "the server's loop did not end"
 
 
 FLAG = f"--max-request-body-size={MAX_REQUEST_BODY_BYTES}"
