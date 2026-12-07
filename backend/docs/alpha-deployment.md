@@ -11,6 +11,11 @@ provider (D-131). These are the exact steps to deploy it from `main`, in native 
 > listen on `0.0.0.0` or a LAN address, open a firewall port, or put a tunnel in front of it. Each
 > of those would let anyone who can reach the laptop register an Employee account, and each is a
 > new decision with that question attached (D-64), not a change to this runbook.
+>
+> [CallReady, 7 December 2026, S3-3: registration is now closed unless `REGISTRATION_OPEN` is on
+> in the server's process environment or `.env` (`.env.example` shows the line), so the steps below
+> that register an account through FR-01 get a `403` until it is. Opening it brings back the point
+> above.]
 
 > **CallReady: this is the capstone alpha's runbook, kept as it was written apart from its folders
 > and its database port.** The folders are placeholders to set (`<this checkout>`), and `<port>` is

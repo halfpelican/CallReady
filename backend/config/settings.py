@@ -9,6 +9,7 @@ A ``.env`` file at the repository root is read if present (copy ``.env.example``
 Variables already set in the process environment take precedence over the file.
 """
 
+import os
 from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -206,6 +207,38 @@ CALLREADY_HOSTED = env.bool("CALLREADY_HOSTED", default=False)
 # A VM with a public name may start at 3600 (C-21 finding 5).
 SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)
 
+# --- Registration (CallReady S3-3, CR-07, C-06) ------------------------------------------------
+# REGISTRATION_OPEN says whether POST /api/auth/register creates accounts (FR-01). Closed, the route
+# answers 403 with REGISTRATION_CLOSED_CODE before it reads the body, and GET
+# /api/auth/lockout-policy says registration_open: false (apps/core/registration.py is the one
+# reader). Benjamin's ruling 1 of 7 December 2026: unset means closed, and only a recognised true
+# value opens it.
+# - **How the value is read.** From the process environment, which backend/.env adds to when it
+#   exists. A value holding any character outside ASCII is closed, whatever else it holds. Otherwise
+#   the padding _REGISTRATION_OPEN_PADDING is removed from both ends: space, tab, carriage return,
+#   line feed, vertical tab and form feed, and nothing else (not the separators 0x1C to 0x1F, which
+#   str.strip() would also remove). What is left opens registration when, in any letter case, it is
+#   one of _REGISTRATION_OPEN_SPELLINGS: the six words django-environ 0.14.0 lists as true
+#   (Env.BOOLEAN_TRUE_STRINGS), which env.bool uses for every other flag here, such as DEBUG. Unset,
+#   empty and every other value leave it closed. No value of it stops the server starting by itself
+#   (hosted.E007 aside, below), so a value nobody can read closes registration.
+# - **Why not env.bool.** It reads any whole number but 0 as true, "2", "-1" and digits of other
+#   scripts included, and it follows a value starting "$" to another variable ("$DEBUG" reads DEBUG).
+#   Neither is a value someone writes to open registration, so neither does here.
+# - **Hosted, the start-up check refuses it.** With CALLREADY_HOSTED on, hosted.E007
+#   (apps/core/checks.py) refuses to start the server, wherever the check runs: the container
+#   entrypoint's manage.py check and config/wsgi.py each run it. C-21's S3-5 item 8 records two
+#   deliberate ways to serve without it. deploy/compose.yml never passes REGISTRATION_OPEN, but it
+#   passes the whole of deploy/.env to the server, so that check is what stops a line there.
+# - The test suite opens it with an autouse fixture (conftest.py, registration_open).
+_REGISTRATION_OPEN_SPELLINGS = ("true", "on", "ok", "y", "yes", "1")
+_REGISTRATION_OPEN_PADDING = " \t\r\n\x0b\x0c"
+_registration_open_value = os.environ.get("REGISTRATION_OPEN", "")
+REGISTRATION_OPEN = (
+    _registration_open_value.isascii()
+    and _registration_open_value.strip(_REGISTRATION_OPEN_PADDING).lower() in _REGISTRATION_OPEN_SPELLINGS
+)
+
 # --- Account lockout (FR-02 enforces, FR-03's configuration clause, D-130 decision 7) --------
 # FR-03: "threshold and lockout duration are configuration values rather than literals, so the
 # policy can be tightened without code changes." So they are .env variables, defaulting to
@@ -311,6 +344,8 @@ PASSWORD_RESET_EMAIL_RUNNER = "thread"
 # (D-21), the lockout policy (D-130), the two password-reset routes (D-137) and, since CallReady's
 # S2-4, the phone's device sign-in, POST /api/auth/device-token (C-02), which takes the password
 # every time and no session.
+# [CallReady, 7 December 2026, S3-3: registration stays one of the six. While REGISTRATION_OPEN is
+# off, its default (above), the route answers every caller with its 403 and creates no account.]
 # apps.api.authentication.SessionAuthentication names its scheme so DRF answers an
 # unauthenticated request with 401 rather than its 403 fallback. It stays the only default
 # authenticator: CallReady's device token (apps.applications.device_tokens) is accepted only by
@@ -346,6 +381,9 @@ REST_FRAMEWORK = {
     #   it (D-26). Since D-137 also the password reset's two routes, on the same budget: each
     #   asking for a link starts a thread, and each setting a password runs the hasher. Since
     #   CallReady's S2-4 also the device sign-in, which shares login's lockout (C-02, ruling 1).
+    #   [CallReady, 7 December 2026, S3-3: the 409 exists only while REGISTRATION_OPEN is on. Closed,
+    #   registration answers every address with the same 403, and each of those requests still
+    #   counts against this budget, so the 429 still comes first.]
     # - "ask", "ingestion" and "conversation_create": per signed-in user (D-79, D-80).
     #   "ingestion" is one budget shared by the three routes that ingest.
     # - "search" and "tagging": per signed-in user too, keyword search and a person applying a

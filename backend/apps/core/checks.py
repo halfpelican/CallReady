@@ -18,6 +18,13 @@ configuration. When it is on, each of these is an Error, and Django refuses to r
   ``.env.example`` give the development database.
 - **hosted.E006: ``PUBLIC_BASE_URL`` not https.** Reset links are built from it alone (D-137), so
   each would point at plain HTTP.
+- **hosted.E007: ``REGISTRATION_OPEN`` on** (CallReady S3-3; C-06; Benjamin's ruling 3 of
+  7 December 2026). C-06 decides that registration is closed in every deployment reachable from
+  the internet. The setting is off unless the environment opens it (``config/settings.py``), and
+  ``deploy/compose.yml`` never passes it, but the server's ``env_file`` passes it the whole of
+  ``deploy/.env``, so a line there that opens it would reach the server. This refuses that. It reads the setting through
+  ``apps/core/registration.py``, as the register route does, so it refuses exactly when the route
+  would be open.
 
 Off, the default for development, the test suite and the loopback alpha, it reports nothing.
 ``deploy/compose.yml`` writes ``CALLREADY_HOSTED: "True"`` and ``DEBUG: "False"`` into the server's
@@ -48,6 +55,8 @@ from django.core.checks.security.base import (
 )
 from django.core.exceptions import ImproperlyConfigured
 
+from apps.core.registration import registration_is_open
+
 # The SECRET_KEY backend/.env.example gives. apps/core/tests/test_hosted_check.py holds the two equal.
 EXAMPLE_SECRET_KEY = "change-me-dev-only"
 # The development database's password: POSTGRES_PASSWORD in docker-compose.yml, and the password
@@ -75,7 +84,7 @@ def _weak_secret_key() -> bool:
 
 @checks.register("hosted")
 def check_hosted_configuration(app_configs, **kwargs):
-    """The six refusals above, each its own Error, when CALLREADY_HOSTED is on."""
+    """The seven refusals above, each its own Error, when CALLREADY_HOSTED is on."""
     if not getattr(settings, "CALLREADY_HOSTED", False):
         return []
     errors = []
@@ -130,6 +139,16 @@ def check_hosted_configuration(app_configs, **kwargs):
                 "password-reset link would point at plain HTTP.",
                 hint=HOSTED_HINT,
                 id="hosted.E006",
+            )
+        )
+    if registration_is_open():
+        errors.append(
+            checks.Error(
+                "REGISTRATION_OPEN is on in the hosted configuration, so anyone who reaches the server "
+                "could create an account. Registration stays closed here (C-06): leave "
+                "REGISTRATION_OPEN out of deploy/.env.",
+                hint=HOSTED_HINT,
+                id="hosted.E007",
             )
         )
     return errors

@@ -37,6 +37,8 @@ from apps.core.constants import (
     MANAGE_MEETINGS_PERMISSION,
     MANAGE_ROLES_PERMISSION,
     MANAGE_TAGS_PERMISSION,
+    REGISTRATION_CLOSED_CODE,
+    REGISTRATION_CLOSED_MESSAGE,
     RELEASE_ACCOUNT_LOCKS_PERMISSION,
     REVIEW_KNOWLEDGE_GAPS_PERMISSION,
     VIEW_KNOWLEDGE_MAP_PERMISSION,
@@ -57,10 +59,14 @@ OPEN_ROUTES = {"auth-register", "auth-login", "auth-lockout-policy",
                "auth-password-reset", "auth-password-reset-confirm", "auth-device-token"}
 # What each opt-out answers an anonymous empty request with. Registration, login, the two reset
 # routes and the device sign-in validate the empty body (400). The policy reads no body and answers
-# every caller alike (200).
+# every caller alike (200). Registration's 400 is with registration open, as conftest.py's
+# registration_open fixture leaves it for every test.
 OPEN_ROUTE_STATUS = {"auth-register": 400, "auth-login": 400, "auth-lockout-policy": 200,
                      "auth-password-reset": 400, "auth-password-reset-confirm": 400,
                      "auth-device-token": 400}
+# The same with registration closed (CallReady S3-3, C-06): the route stays open to anyone, and
+# refuses with its 403 before it reads the body. Every other opt-out answers as it does open.
+OPEN_ROUTE_STATUS_REGISTRATION_CLOSED = {**OPEN_ROUTE_STATUS, "auth-register": 403}
 PROTECTED_ROUTES = {"api-root", "auth-logout", "auth-me", "role-list", "user-list", "user-role",
                     "user-directory",  # FR-09 attendee selection (D-34)
                     "document-list", "document-reprocess",  # Stage 3: FR-08 (D-32)
@@ -259,6 +265,42 @@ def test_every_route_but_the_opt_outs_is_401_anonymously(api_client):
 def test_every_route_but_the_opt_outs_is_401_with_a_forged_session(api_client):
     api_client.cookies[settings.SESSION_COOKIE_NAME] = "forged-session-key"
     _walk(api_client, lambda name: OPEN_ROUTE_STATUS.get(name, 401))
+
+
+def test_with_registration_open_the_register_route_is_open_and_validates_the_body(api_client, settings):
+    """The anonymous reply in each state of REGISTRATION_OPEN (S3-3), this one open, set here
+    explicitly rather than left to the fixture."""
+    settings.REGISTRATION_OPEN = True
+
+    response = api_client.post(reverse("auth-register"), {}, format="json")
+
+    assert response.status_code == 400
+    assert set(response.json()) == {"name", "email", "password"}
+
+
+def test_with_registration_closed_the_register_route_is_still_open_and_refuses_with_its_403(api_client, settings):
+    """Closed, the route keeps AllowAny, so it is still in OPEN_ROUTES, and an anonymous caller gets
+    the closed refusal, not the 401 a protected route gives."""
+    settings.REGISTRATION_OPEN = False
+
+    response = api_client.post(reverse("auth-register"), {}, format="json")
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": REGISTRATION_CLOSED_MESSAGE, "code": REGISTRATION_CLOSED_CODE}
+    assert "auth-register" in OPEN_ROUTES
+    assert "WWW-Authenticate" not in response
+
+
+def test_with_registration_closed_every_route_but_the_opt_outs_is_still_401_anonymously(api_client, settings):
+    settings.REGISTRATION_OPEN = False
+    _walk(api_client, lambda name: OPEN_ROUTE_STATUS_REGISTRATION_CLOSED.get(name, 401))
+
+
+def test_with_registration_closed_every_route_but_the_opt_outs_is_still_401_with_a_forged_session(api_client,
+                                                                                                    settings):
+    settings.REGISTRATION_OPEN = False
+    api_client.cookies[settings.SESSION_COOKIE_NAME] = "forged-session-key"
+    _walk(api_client, lambda name: OPEN_ROUTE_STATUS_REGISTRATION_CLOSED.get(name, 401))
 
 
 def test_every_protected_route_names_401_as_the_scheme(api_client):

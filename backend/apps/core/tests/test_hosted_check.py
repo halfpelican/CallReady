@@ -46,6 +46,9 @@ CLEAN = {
     "SECRET_KEY": STRONG_TEST_KEY,
     "ALLOWED_HOSTS": ["callready.localhost"],
     "PUBLIC_BASE_URL": "https://callready.localhost:8443",
+    # Closed, as config/settings.py leaves it unless the environment opens it (S3-3). Named here
+    # because conftest.py's registration_open fixture opens it for every test.
+    "REGISTRATION_OPEN": False,
 }
 
 
@@ -84,6 +87,7 @@ def test_off_it_reports_nothing_whatever_the_values(monkeypatch):
         SECRET_KEY=EXAMPLE_SECRET_KEY,
         ALLOWED_HOSTS=["*"],
         PUBLIC_BASE_URL="http://127.0.0.1:8000",
+        REGISTRATION_OPEN=True,
     )
 
     assert messages == []
@@ -169,7 +173,30 @@ def test_a_public_base_url_that_is_not_https_is_refused(hosted_password, address
     assert messages[0].level == checks.ERROR
 
 
-def test_every_unsafe_value_at_once_is_six_refusals(monkeypatch):
+def test_registration_open_is_refused(hosted_password):
+    """CallReady S3-3 (C-06, Benjamin's ruling 3 of 7 December 2026): with the hosted flag on, the
+    check refuses registration open. deploy/compose.yml passes the server the whole of deploy/.env,
+    so a REGISTRATION_OPEN set there would reach it; this is what refuses it, wherever the check runs
+    (C-21's S3-5 item 8 records two deliberate ways to serve without it)."""
+    messages = run_check(REGISTRATION_OPEN=True)
+
+    assert ids(messages) == ["hosted.E007"]
+    assert messages[0].level == checks.ERROR
+    assert "REGISTRATION_OPEN" in messages[0].msg
+
+
+def test_registration_closed_raises_no_error(hosted_password):
+    assert run_check(REGISTRATION_OPEN=False) == []
+
+
+@pytest.mark.parametrize("value", ["True", 1, None])
+def test_a_setting_that_is_not_a_real_true_raises_no_error_because_the_route_stays_closed(hosted_password, value):
+    """The check refuses exactly what opens the route: the route opens for a real True alone
+    (apps/core/registration.py), so any other value leaves it closed and passes."""
+    assert run_check(REGISTRATION_OPEN=value) == []
+
+
+def test_every_unsafe_value_at_once_is_seven_refusals(monkeypatch):
     monkeypatch.setitem(django_settings.DATABASES["default"], "PASSWORD", DEVELOPMENT_DATABASE_PASSWORD)
 
     messages = run_check(
@@ -178,9 +205,10 @@ def test_every_unsafe_value_at_once_is_six_refusals(monkeypatch):
         SECRET_KEY=EXAMPLE_SECRET_KEY,
         ALLOWED_HOSTS=["*"],
         PUBLIC_BASE_URL="http://callready.localhost:8443",
+        REGISTRATION_OPEN=True,
     )
 
-    assert ids(messages) == [f"hosted.E00{number}" for number in range(1, 7)]
+    assert ids(messages) == [f"hosted.E00{number}" for number in range(1, 8)]
 
 
 # --- What the container runs: manage.py check -----------------------------------------------------
@@ -193,6 +221,13 @@ def test_manage_py_check_refuses_an_unsafe_hosted_configuration(hosted_password)
         call_command("check", tags=["hosted"], stdout=io.StringIO(), stderr=io.StringIO())
 
     assert "hosted.E001" in str(raised.value)
+
+
+def test_manage_py_check_refuses_registration_open_in_the_hosted_configuration(hosted_password):
+    with override_settings(**{**CLEAN, "REGISTRATION_OPEN": True}), pytest.raises(SystemCheckError) as raised:
+        call_command("check", tags=["hosted"], stdout=io.StringIO(), stderr=io.StringIO())
+
+    assert "hosted.E007" in str(raised.value)
 
 
 def test_manage_py_check_passes_a_clean_hosted_configuration(hosted_password):
@@ -227,8 +262,19 @@ def test_the_wsgi_application_refuses_to_load_an_unsafe_hosted_configuration(mon
     assert "will not serve" in str(raised.value)
 
 
+def test_the_wsgi_application_refuses_to_load_with_registration_open(monkeypatch, hosted_password):
+    """CallReady S3-3: with the flag on and REGISTRATION_OPEN on, and nothing else unsafe, importing
+    config.wsgi raises, so no WSGI server is handed an application that would register accounts."""
+    with override_settings(**{**CLEAN, "REGISTRATION_OPEN": True}), pytest.raises(ImproperlyConfigured) as raised:
+        load_wsgi_module(monkeypatch)
+
+    assert "hosted.E007" in str(raised.value)
+    assert "hosted.E001" not in str(raised.value)
+    assert "will not serve" in str(raised.value)
+
+
 def test_the_wsgi_application_names_every_refusal(monkeypatch):
-    """All six unsafe values at once: the exception names each of the six refusals."""
+    """All seven unsafe values at once: the exception names each of the seven refusals."""
     monkeypatch.setitem(django_settings.DATABASES["default"], "PASSWORD", DEVELOPMENT_DATABASE_PASSWORD)
     every_unsafe_value = {
         "DEBUG": True,
@@ -236,11 +282,12 @@ def test_the_wsgi_application_names_every_refusal(monkeypatch):
         "SECRET_KEY": EXAMPLE_SECRET_KEY,
         "ALLOWED_HOSTS": ["*"],
         "PUBLIC_BASE_URL": "http://callready.localhost:8443",
+        "REGISTRATION_OPEN": True,
     }
     with override_settings(**{**CLEAN, **every_unsafe_value}), pytest.raises(ImproperlyConfigured) as raised:
         load_wsgi_module(monkeypatch)
 
-    for number in range(1, 7):
+    for number in range(1, 8):
         assert f"hosted.E00{number}" in str(raised.value)
 
 

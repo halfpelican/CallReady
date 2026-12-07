@@ -88,6 +88,11 @@ ticket's work.
 
 1. With `CALLREADY_HOSTED` on, the start-up check refuses a configuration that leaves registration open, and a test shows
    the refusal.
+   [7 December 2026: done in S3-3. The check is `hosted.E007` in `backend/apps/core/checks.py`. The tests of the refusal
+   are `test_registration_open_is_refused`, `test_manage_py_check_refuses_registration_open_in_the_hosted_configuration`
+   and `test_the_wsgi_application_refuses_to_load_with_registration_open` in
+   `backend/apps/core/tests/test_hosted_check.py`. They run in the test process; no container was started. C-06,
+   "Addition, S3-3", has the rest.]
 
 **S3-4a**
 
@@ -119,6 +124,19 @@ ticket's work.
 8. Until item 4 is settled, the root certificate is not imported into the Windows certificate store.
 9. Before the stack is started, the runbook prints the published ports from Compose's own `config` output. A bind
    variable left set in the shell outranks `deploy/.env`.
+10. The runbook's statement in item 2 says that a refused registration counts too. With registration closed,
+    `security-reviewer` sent 20 registrations from one address through an in-process Waitress in S3-3, each answered
+    with the closed 403, and the 21st, a sign-in and a device sign-in from that address then answered 429. By
+    reading, the open route counted against the same bucket before S3-3: S3-3 left `RegisterView`'s `throttle_scope`
+    as it was.
+11. The runbook says that nothing but the Compose stack is ever reachable beyond this machine. The start-up refusals,
+    `hosted.E007` among them, guard only a process with `CALLREADY_HOSTED` on; a server started from `backend/.env`,
+    as the alpha's Waitress is, has none of them unless that file turns the flag on, which `backend/.env.example`
+    does not (`security-reviewer`'s proposal in S3-3).
+12. With `REGISTRATION_OPEN=True` in `deploy/.env`, the stack is shown to refuse to start, then the line is removed.
+    S3-3 established that refusal in the test process and in processes started by `security-reviewer`, and not in a
+    container: how Compose's `env_file` reads quotes, `export`, a `$` in a value or a bare name was not run (the
+    orchestrator's item, from the review's list of what it did not check).
 
 **S3-4d**
 
@@ -130,6 +148,9 @@ ticket's work.
 5. The server container can reach ports that the Windows host publishes on loopback only, through `host.docker.internal`.
    `security-reviewer` showed it for this stack's own port and inferred it for the development database. S3-4d records
    whether that is accepted.
+6. Through the proxy on the running local instance, `GET /api/auth/lockout-policy` says `"registration_open": false`
+   and `POST /api/auth/register` answers the 403 with `registration_closed` (`security-reviewer`'s proposal in S3-3,
+   which ran neither in a container nor through the proxy).
 
 **S3-4b**
 
@@ -170,11 +191,20 @@ ticket's work.
    reviewer inferred the risk and did not test it.
 5. The provider's own firewall limits the open ports. The reviewer says ports published by Docker bypass the host's UFW
    rules; that is to be confirmed from Docker's documentation.
+6. Through the proxy on the VM, `GET /api/auth/lockout-policy` says `"registration_open": false` and
+   `POST /api/auth/register` answers the 403 with `registration_closed` (the same check as S3-4d's item 6, on the
+   server).
 
 **S3-5**
 
 1. Request bodies sent slowly or at full size by signed-out clients are measured and limited. The reviewer proposes a
    smaller body cap outside the upload routes and a time limit on reading a body. It read the limits and did not load-test.
+   [7 December 2026, S3-3: the closed register route answers without reading the body, and Waitress still takes the
+   body in. Through an in-process Waitress on loopback, `security-reviewer` sent a body of 10,000,000 bytes and one of
+   54,525,951 bytes, and each got the closed 403, in 51.9 ms and 373.1 ms (`probe_waitress_closed.log`; an earlier
+   run whose log was overwritten gave 28.3 and 250.6 ms). At 54,525,952 bytes the client's connection was aborted
+   with no reply. It proposes a
+   cap of a few kilobytes at the proxy for the open routes that take small bodies.]
 2. The access log on the VM is decided, on or off. If it is on, `Authorization` shows as redacted, the reset token is
    removed from the logged query string, and the `Referer` header is removed, because the reset page's own requests carry
    the token there.
@@ -190,6 +220,11 @@ ticket's work.
    (`waitress-serve --call django.core.wsgi:get_wsgi_application`). Each needs a command written for the purpose.
    Accepted, or closed by a refusal in the app's start-up. [6 December 2026, S3-2c: the second way now also
    skips the header check that `config/wsgi.py` wraps round Django ("What S3-2c built", below).]
+   [7 December 2026, S3-3: both ways also skip `hosted.E007`, the refusal to start with registration open (C-06,
+   "Addition, S3-3"). `security-reviewer` started the second way with the flag on and `REGISTRATION_OPEN=True`, and
+   its log records only that the server listened. It also read, and did not run, that a start that skips
+   `compose.yml`, such as `docker run --env-file deploy/.env`, has the flag off and so none of the refusals, and it
+   proposes `ENV CALLREADY_HOSTED=True` in the image's final stage.]
 9. Waitress keeps each sync's reply in an unlinked file in the server container's `/tmp` until its connection to the
    proxy closes: at least until the client has read it, and in S3-2b's runs about 60 s after the last byte, which is
    the proxy's keepalive. The file is 108.8 MB at the floor case of the limits. The one-sync cap does not bound these
@@ -217,6 +252,8 @@ ticket's work.
     Django's test client only. What Caddy does
     with a NUL in a header or request line, with a header parameter in RFC 2231's form, or with a header longer
     than the wrapper's cap is not established. Run through the proxy on the hosted instance, or accepted unrun.
+    [7 December 2026, S3-3: the closed register route's replies and the new `registration_open` field were not run
+    through the proxy either; S3-4d's item 6 and S3-4c's item 6 run the two plain cases.]
 14. The 400 that `config/wsgi.py` answers for a header it refuses is sent before Django runs. It carries the
     headers the wrapper sets itself (`Content-Type`, `Content-Length`, the never-cache headers and `nosniff`)
     and none that Django's middleware adds, and it is sent before the host name is checked (read in the code by

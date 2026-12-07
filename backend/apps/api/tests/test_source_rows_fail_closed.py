@@ -760,9 +760,11 @@ ROUTES_RETURNING_SOURCE_ROWS = {
 
 ROUTES_RETURNING_NO_SOURCE_ROWS = {
     ("api/", "GET"): "DRF's API root: a map of router routes, of which there are none.",
+    # Closed (CallReady S3-3), a fixed refusal and no row at all.
     ("api/auth/register", "POST"): "Users only.",
     ("api/auth/login", "POST"): "Users only.",
-    ("api/auth/lockout-policy", "GET"): "Two numbers, the same for every caller (D-130).",
+    # Since CallReady's S3-3, also whether registration is open: a setting, not a row.
+    ("api/auth/lockout-policy", "GET"): "Two numbers and a flag, the same for every caller (D-130, S3-3).",
     ("api/auth/logout", "POST"): "A confirmation message.",
     ("api/auth/me", "GET"): "The caller's own user row.",
     # D-137: reads and writes the caller's own users row and sessions, and returns a confirmation.

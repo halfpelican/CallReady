@@ -72,6 +72,8 @@ from apps.core.constants import (
     PASSWORD_RESET_LINK_MINUTES,
     PICTURE_BUSY_RETRY_SECONDS,
     PICTURE_UPLOAD_ALLOWANCE_BYTES,
+    REGISTRATION_CLOSED_CODE,
+    REGISTRATION_CLOSED_MESSAGE,
     RELEASE_ACCOUNT_LOCKS_PERMISSION,
     REMEMBERED_SESSION_DAYS,
     REVIEW_KNOWLEDGE_GAPS_PERMISSION,
@@ -81,6 +83,7 @@ from apps.core.constants import (
     VIEW_KNOWLEDGE_MAP_PERMISSION,
 )
 from apps.core.models import NAME_MAX_LENGTH
+from apps.core.registration import registration_is_open
 from apps.documents.classification import (
     InsufficientText,
     InvalidClassification,
@@ -586,10 +589,32 @@ class RegisterView(APIView):
     permission_classes = [AllowAny]  # an opt-out (D-21); config/settings.py lists all six
     # Anonymous and unthrottled, this endpoint is an unlimited "is this address
     # registered?" oracle, and the answer feeds the lockout below (D-26).
+    # [CallReady, 7 December 2026, S3-3: only while REGISTRATION_OPEN is on. Closed, its default, the
+    # route answers every address with the same 403, and the throttle still applies.]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth"
 
     def post(self, request):
+        """FR-01 registration, while ``REGISTRATION_OPEN`` is on (CallReady S3-3, C-06).
+
+        **Closed** (the default; config/settings.py), the first statement refuses: ``403`` with
+        ``REGISTRATION_CLOSED_MESSAGE`` in ``detail`` and ``REGISTRATION_CLOSED_CODE`` in ``code``.
+        It comes before ``request.data`` is touched, so the body is never read or parsed: the reply
+        is the same for a valid body, an empty or malformed one and an address already registered,
+        it says nothing about any address, and it creates no user, login record, session, device
+        token or email. A signed-in caller's existing session is saved again, as on every request
+        (``SESSION_SAVE_EVERY_REQUEST``). DRF has already run this view's authentication, its
+        ``AllowAny`` and its ``auth`` throttle, so a spent budget is still the 429, and a signed-in
+        caller's missing CSRF header is still DRF's 403 (D-21, D-124). The setting is read here, per
+        request (apps/core/registration.py).
+
+        **Open,** FR-01 as before.
+        """
+        if not registration_is_open():
+            return Response(
+                {"detail": REGISTRATION_CLOSED_MESSAGE, "code": REGISTRATION_CLOSED_CODE},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)  # 400 in DRF's shape
         data = serializer.validated_data
@@ -859,8 +884,16 @@ class LockoutPolicyView(APIView):
     from a copy built into the bundle, so the policy can change without a front-end rebuild.
 
     Anonymous, because the page asks before anyone is signed in. **It discloses nothing about any
-    account:** it is the same two numbers for every caller, and the warning on the page already
-    shows them. It reads nothing from the request, writes nothing, and is not throttled.
+    account:** it is the same reply for every caller, and the warning on the page already shows the
+    two numbers. It reads nothing from the request, writes nothing, and is not throttled.
+
+    **Since CallReady's S3-3 (7 December 2026), a third field, ``registration_open``:** a JSON
+    boolean, the same setting ``RegisterView`` reads, read per request (apps/core/registration.py),
+    so a page can learn before any attempt that registration is closed. It tells any caller whether
+    registration is open, which the closed register route's 403 tells them too. A hosted instance
+    says ``false`` wherever the start-up check runs: the container entrypoint's ``manage.py check``
+    and ``config/wsgi.py`` each refuse to start one with registration open (hosted.E007). C-21's
+    S3-5 item 8 records two deliberate ways to serve without that check.
     """
 
     permission_classes = [AllowAny]  # the third opt-out (D-21, D-130 decision 7)
@@ -870,6 +903,7 @@ class LockoutPolicyView(APIView):
             {
                 "lockout_threshold": settings.LOCKOUT_THRESHOLD,
                 "lockout_duration_seconds": int(settings.LOCKOUT_DURATION.total_seconds()),
+                "registration_open": registration_is_open(),
             }
         )
 

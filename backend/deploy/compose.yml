@@ -66,7 +66,9 @@ services:
       db:
         condition: service_healthy
     # The whole of deploy/.env: SECRET_KEY, ALLOWED_HOSTS, the cookie flags, the provider's keys
-    # and the rest. The values below take precedence over it.
+    # and the rest. The values below take precedence over it. REGISTRATION_OPEN is neither passed
+    # below nor set in deploy/.env.example, so registration stays closed (CallReady S3-3, C-06); if
+    # deploy/.env opened it, the hosted check would refuse to start the server (hosted.E007).
     env_file:
       - .env
     environment:

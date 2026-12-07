@@ -590,7 +590,7 @@ Until he goes live, Benjamin runs the Compose setup on his own Windows 11 machin
 ### Exposure
 
 - **A published port reaches the whole home network.** A port published on all interfaces, with a firewall rule that lets it in, can be reached by every device on the home network, not only the phone: other people's devices, guests on the Wi-Fi, or a compromised device there. A rule also enabled on the Public profile would open it on any network Windows treats as Public.
-- **Registration is still open in code.** Until S3-3 builds the switch (C-06), anyone who reaches the server can register an account that can own applications and sign a phone in (C-06, "Stage 2 audit"). That is why the alpha runbook keeps the server on loopback (`backend/docs/alpha-deployment.md`, D-64).
+- **Registration is still open in code.** Until S3-3 builds the switch (C-06), anyone who reaches the server can register an account that can own applications and sign a phone in (C-06, "Stage 2 audit"). That is why the alpha runbook keeps the server on loopback (`backend/docs/alpha-deployment.md`, D-64). [7 December 2026: the switch is built in S3-3. Registration is closed unless `REGISTRATION_OPEN` is on, and the hosted start-up check refuses to start with it on (`hosted.E007`); C-06, "Addition, S3-3".]
 - **So registration must be closed before the port is opened beyond the machine.** The emulator and USB ways need no such opening; the Wi-Fi way does.
 
 ### What S4-2 and S3-2 need from this

@@ -8,7 +8,9 @@ configuration values rather than literals, so the policy can be tightened withou
   ceiling, which is a multiple of the threshold.
 - **``GET /api/auth/lockout-policy`` gives them to the sign-in page,** so a change needs no
   front-end rebuild. It is anonymous and the same for every caller, so it discloses nothing about
-  any account. It is asked here anonymously, as an Applicant and as an Administrator.
+  any account. It is asked here anonymously, as an Applicant and as an Administrator. Since
+  CallReady's S3-3 it also carries ``registration_open``, tested in
+  ``test_cr07_registration_switch.py``.
 
 Each test changes the running values through pytest-django's ``settings`` fixture, which is what
 a different .env gives a restarted server.
@@ -158,6 +160,11 @@ def test_the_notice_ceiling_follows_the_running_threshold(api_client, employee, 
 # --- GET /api/auth/lockout-policy --------------------------------------------------------------
 
 
+# Since CallReady's S3-3 (7 December 2026) the reply also says whether registration is open, from
+# REGISTRATION_OPEN, which conftest.py's registration_open fixture turns on for every test.
+# apps/api/tests/test_cr07_registration_switch.py tests that field in both states.
+
+
 def test_the_policy_route_gives_the_running_values_to_an_anonymous_caller(api_client, settings):
     settings.LOCKOUT_THRESHOLD = 4
     settings.LOCKOUT_DURATION = timedelta(minutes=20)
@@ -165,7 +172,8 @@ def test_the_policy_route_gives_the_running_values_to_an_anonymous_caller(api_cl
     response = api_client.get(POLICY)
 
     assert response.status_code == 200
-    assert response.json() == {"lockout_threshold": 4, "lockout_duration_seconds": 1200}
+    assert response.json() == {"lockout_threshold": 4, "lockout_duration_seconds": 1200,
+                               "registration_open": True}
 
 
 def test_the_policy_route_defaults_to_the_constants(api_client):
@@ -174,12 +182,13 @@ def test_the_policy_route_defaults_to_the_constants(api_client):
     assert response.json() == {
         "lockout_threshold": LOCKOUT_THRESHOLD,
         "lockout_duration_seconds": int(LOCKOUT_DURATION.total_seconds()),
+        "registration_open": True,
     }
 
 
 def test_the_policy_route_answers_every_caller_alike(api_client, session_client):
-    """Anonymous, Applicant and Administrator get the same two numbers: nothing in it depends on
-    who asks, so it says nothing about any account."""
+    """Anonymous, Applicant and Administrator get the same reply: nothing in it depends on who asks,
+    so it says nothing about any account."""
     anonymous = api_client.get(POLICY)
     signed_in = session_client.client.get(POLICY)
 

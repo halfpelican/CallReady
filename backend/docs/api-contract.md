@@ -18,11 +18,57 @@ authorisation errors are `401 {"detail": "..."}` for no valid session and
 `403 {"detail": "..."}` for a session whose role lacks the permission (`CLAUDE.md` §6
 invariant 4). Validation errors are `400 {"field": ["message"], ...}` in DRF's shape.
 Error messages never disclose whether an email address is registered, except the
-409 on registration, which FR-01 specifies. Every response under `/api/`, whatever its status,
+409 on registration, which FR-01 specifies (since CallReady's S3-3, only while registration is
+open). Every response under `/api/`, whatever its status,
 carries `Cache-Control: max-age=0, no-cache, no-store, must-revalidate, private` and an
 `Expires` header (D-76). Two routes answer with something other than JSON: FR-15's download,
 which returns the stored original (D-75), and since D-137 `GET /api/users/{id}/picture`, which
 returns a profile picture as PNG bytes.
+
+> **7 December 2026 (S3-3).** Registration is closed unless the server's environment opens it
+> (CallReady's C-06; Benjamin's rulings of 7 December 2026). Two replies change; each says what it
+> replaced.
+>
+> - **`POST /api/auth/register` with registration closed:** `403 {"detail": "Registration is closed
+>   on this server. No account was created.", "code": "registration_closed"}`, for every caller,
+>   signed out, Applicant or Administrator, and for every body: a valid one, an empty, malformed or
+>   deeply nested one, one that is not JSON, one naming an address already registered or locked. It
+>   is given before the body is read, so it is byte for byte the same in each case and says nothing
+>   about any address. It creates no user, login record, session, device token or email; a
+>   signed-in caller's existing session is saved again, as on every request.
+>   Before, the route always answered as FR-01 does: `201` with the new account, `400` for field
+>   errors or a body DRF cannot parse, `415` for a body that is not JSON, and `409` for an address
+>   already registered. It still answers so while `REGISTRATION_OPEN` is on.
+> - **Unchanged in both states:** the route stays open to anyone (`AllowAny`) and counts against the
+>   `auth` rate, refused requests included, so a spent budget is the `429` first. A signed-in
+>   browser session that holds the CSRF cookie and sends no `X-CSRFToken` meets DRF's CSRF `403`,
+>   `{"detail": "CSRF Failed: CSRF token missing."}`, which carries no `code`, before the setting is
+>   read; with the matching `X-CSRFToken` it gets the closed `403` above. Both are tested with
+>   registration closed, from an Applicant and an Administrator session; open, the CSRF check runs
+>   first by DRF's order, which S3-3 did not test. `GET`, `PUT`, `PATCH`, `DELETE` and `OPTIONS`
+>   still answer `405` with `Allow: POST`. The closed reply carries the headers the route's other
+>   replies carry, the never-cache headers and `nosniff` among them. A `Content-Type` that cannot be
+>   read is still `config/wsgi.py`'s `400`, before Django.
+> - **`GET /api/auth/lockout-policy` gains `registration_open`,** a JSON boolean:
+>   `{"lockout_threshold": 5, "lockout_duration_seconds": 900, "registration_open": false}` at the
+>   defaults. Before, the reply was the two numbers alone. The value is the setting the register
+>   route reads, read at each request. A hosted instance says `false` wherever the start-up check
+>   runs: the container entrypoint's `manage.py check` and `config/wsgi.py` each refuse to start
+>   one with registration open (`hosted.E007`). C-21's S3-5 item 8 records two deliberate ways to
+>   serve without that check. Nothing else about the route changed: `GET` only, with `HEAD`
+>   answering as `GET`; open to anyone; not throttled; nothing read from the request and nothing
+>   created; and the same reply for every caller.
+> - **The web app is to read `registration_open` and the `403`'s `code`, never `detail`.** It
+>   restates neither yet; its half is a later ticket.
+> - **What the two disclose:** whether registration is open, to any caller who asks either route.
+>   Neither says anything about any account.
+> - **The setting:** `REGISTRATION_OPEN` in the server's environment, which `backend/.env` adds to in
+>   development. Hosted, it must stay unset: `deploy/.env` reaches the server whole, and a value
+>   there that opens registration makes the start-up check refuse to start the server
+>   (`hosted.E007`). Off when unset or empty. A value holding any character outside ASCII is off.
+>   Otherwise, with spaces, tabs, carriage returns, line feeds, vertical tabs and form feeds removed
+>   from its ends and nothing else, it is on only for `true`, `on`, `ok`, `y`, `yes` or `1`, in any
+>   letter case; any other value leaves it off (`config/settings.py`).
 
 > **6 December 2026 (S3-2c).** Five changes, from C-13's row for S3-2 and S3-5 and C-21's item 12
 > for S3-5. Each says what it replaced; the routes each one reaches differ.
@@ -140,7 +186,7 @@ November 2026, not an FR.
 
 | Method | Path | Auth | Success | Failures |
 |---|---|---|---|---|
-| POST | `/api/auth/register` | none | `201` user object; role is Applicant | `400` a field is missing, the address is not a valid format, or the password fails the complexity rules; `409` the address is already registered; `429` past the `auth` rate (D-26) |
+| POST | `/api/auth/register` | none | `201` user object; role is Applicant. Since CallReady's S3-3, only while `REGISTRATION_OPEN` is on, which it is not unless the server's environment opens it | `403 {"detail": "Registration is closed on this server. No account was created.", "code": "registration_closed"}` while registration is closed, the same for every caller and body, given before the body is read (S3-3); while it is open, `400` a field is missing, the address is not a valid format, or the password fails the complexity rules, and `409` the address is already registered; in both states `429` past the `auth` rate (D-26), which comes first |
 | POST | `/api/auth/login` | none | `200` user object; sets the session cookie and the `csrftoken` cookie. The body is `{"email", "password"}` and, since D-137, an optional `"remember"` boolean, `false` when absent: `true` gives the session 7 days without use instead of 60 minutes (see "FR-04 — account self-service" at the end of this file) | `400` a field is missing, the address is not a valid format (checked before the database lookup), or `remember` is not a boolean; `401 {"detail": "Invalid email or password."}` for an unknown address, a wrong password, or a locked account whose password was also wrong, byte-identical in every case; `403 {"detail": "...", "code": "account_locked", "retry_after": 812}` only when the account is locked **and** the password matched, `retry_after` being, since D-130, the whole seconds until the lock ends, rounded up and at least 1; `429` past the `auth` rate (D-26) |
 | POST | `/api/auth/logout` | session | `200 {"detail": "You have been logged out."}`; the session record is destroyed server-side | `401` no valid session |
 | GET | `/api/auth/me` | session | `200` user object; refreshes the `csrftoken` cookie | `401` |
@@ -237,6 +283,9 @@ Response bodies the front end relies on (Stage 2 implementation):
 - `409` on registration: `{"detail": "This email address is already registered."}`.
   The client shows it under the email field, as FR-01 requires, rather than as a
   form-level banner.
+- `403` on registration while it is closed (S3-3): `{"detail": "Registration is closed on this
+  server. No account was created.", "code": "registration_closed"}`. A client tells it from any
+  other `403` by `code` alone.
 - `403`: `{"detail": "Your role does not hold the 'manage_roles' permission."}`.
 - Unmatched path under `/api/`: JSON `404 {"detail": "Not found."}`. Since Stage 5 item 9 a path
   outside `/api/` is the SPA's (see "Stage 5 item 9" below).
@@ -2023,7 +2072,7 @@ Responses clause unless marked *convention*.
 
 | Method | Path | Auth | Success | Failures |
 |---|---|---|---|---|
-| GET | `/api/auth/lockout-policy` | none | `200 {"lockout_threshold": 5, "lockout_duration_seconds": 900}`: the running policy, from `.env` (decision 7), the same for every caller. Read-only and not throttled | `405` for POST, PUT, PATCH and DELETE (*convention*), and since 6 December 2026 (S3-2c) for OPTIONS too, with `Allow: GET, HEAD`; until then OPTIONS answered `200` with DRF's metadata, which named the view and quoted its docstring. HEAD answers as GET |
+| GET | `/api/auth/lockout-policy` | none | `200 {"lockout_threshold": 5, "lockout_duration_seconds": 900, "registration_open": false}`: the running policy, from `.env` (decision 7), and since CallReady's S3-3 (7 December 2026) whether `POST /api/auth/register` is open, a JSON boolean, `false` on a hosted instance wherever the start-up check runs (`hosted.E007`; C-21's S3-5 item 8 records two deliberate ways around it); until then the two numbers alone. The same for every caller. Read-only and not throttled | `405` for POST, PUT, PATCH and DELETE (*convention*), and since 6 December 2026 (S3-2c) for OPTIONS too, with `Allow: GET, HEAD`; until then OPTIONS answered `200` with DRF's metadata, which named the view and quoted its docstring. HEAD answers as GET |
 | POST | `/api/users/{id}/unlock` | Administrator (`release_account_locks`) | `200` the user as `GET /api/users` lists it, now with `"lock": null`. `locked_until` is cleared and `failed_attempts` is reset to 0, the state natural expiry reaches, and a release row is written to `LoginAttempts`. No body is read | `401` no session; `403 {"detail": "Your role does not hold the 'release_account_locks' permission."}`, given before any lookup, so an Applicant cannot probe user ids; `404 {"detail": "No User matches the given query."}` for an unknown id; `403 {"detail": "You cannot release a lock on your own account."}` where the target is the requester, locked or not; `409 {"detail": "This account is not locked."}` where `locked_until` is empty or already past |
 
 **The release touches nothing else.**
@@ -2084,7 +2133,8 @@ Administrators hold it. A requester without it gets the plain user object.
 - **On a `403`** it counts down `retry_after` instead, or the policy's duration where the `403` gave
   none.
 - **Nothing in any response tells a stranger whether an address is registered or locked** (UC-02
-  E1). The policy route is the same two numbers for everyone. The cost is in D-130.
+  E1). The policy route is the same reply for everyone: the two numbers and, since CallReady's S3-3,
+  `registration_open`, which is a setting and not an account's state. The cost is in D-130.
 
 **`LoginAttempts`** (`login_attempts`, `docs/schema-v1.md` §1) gets one row for each lockout and one
 for each release, and nothing for an ordinary attempt (D-130 decision 5). No route lists it. Its Read

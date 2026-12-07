@@ -315,7 +315,9 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/auth/register `
 ```
 
 FR-01's own path: it creates an Employee. The same two accounts are used again in step 12b, so
-keep this window, or set the four variables again there.
+keep this window, or set the four variables again there. [CallReady, 7 December 2026, S3-3: only
+while `REGISTRATION_OPEN` is on in the server's process environment or `.env`; with it off, the
+default, this request is refused with a `403` and creates nothing.]
 
 **Writes:** one user row in `$db`, and one audit entry.
 

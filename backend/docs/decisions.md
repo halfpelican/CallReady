@@ -3616,6 +3616,10 @@ build over HTTPS later is a `.env` change and not a code change:
   alpha is reachable beyond the laptop. Under this decision it is not reachable beyond the
   laptop, so the point does not arise. It returns with any later decision that exposes the
   service, including a tunnel or a LAN address.
+  [CallReady, 7 December 2026, S3-3: registration is closed unless `REGISTRATION_OPEN` is on in
+  the server's environment, and with the hosted flag on the start-up check refuses it wherever
+  that check runs (`hosted.E007`; CallReady's C-06; C-21's S3-5 item 8 records two deliberate ways
+  to serve without the check).]
 
 **Consequences.**
 
@@ -9728,6 +9732,8 @@ On the `anthropic` provider, generation and embedding run as API calls (D-113), 
 - **Which database M8 serves.** On `anthropic` it must be a Voyage-indexed copy, re-indexed fresh
   (D-113).
 - **Whether M8 stays on loopback.** A host reached over a network exposes open registration (FR-01),
+  [CallReady, 7 December 2026, S3-3: not while `REGISTRATION_OPEN` is off, its default; with the
+  hosted flag on the start-up check refuses it wherever that check runs (`hosted.E007`)]
   and needs:
   - `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` and the `*_COOKIE_SECURE` flags set;
   - TLS in front;
@@ -11980,6 +11986,8 @@ departure from FR-16's words.**
   - Registration is open (FR-01). Deciding ambiguity across every user would let anyone who
     registers with a first name make every lone use of it unassigned. That is the weakness the
     security review found, and `08ddd31` closed, for full names.
+    [CallReady, 7 December 2026, S3-3: open only where `REGISTRATION_OPEN` is on, which it is not
+    by default. The reasoning holds for any server that opens it.]
   - **Its cost.** A task given by first name to a colleague not recorded as attending, who shares
     that first name with exactly one attendee, goes to that attendee: the wrong person. So does a
     task given by a surname alone that is exactly one attendee's first name, since every one-word
@@ -14955,6 +14963,9 @@ He chose `.env`.
   - `.env.example` documents both variables.
 - **The route.** `GET /api/auth/lockout-policy` answers
   `{"lockout_threshold": 5, "lockout_duration_seconds": 900}` at the defaults.
+  [CallReady, 7 December 2026, S3-3: it also carries `registration_open`, a JSON boolean, whether
+  `POST /api/auth/register` is open, the same for every caller (`docs/api-contract.md`, the note of
+  that date).]
   - It is the third route left open to an anonymous caller (D-21).
   - It reads nothing from the request and writes nothing. It is not throttled, and it answers every
     caller alike.
@@ -19630,6 +19641,8 @@ way.
     it. On the alpha it has no effect, since the email is a file. Before SMTP is turned on,
     Benjamin decides whether to cap reset emails per hour or to verify addresses at
     registration.
+    [CallReady, 7 December 2026, S3-3: anyone can register only while `REGISTRATION_OPEN` is on,
+    which it is not by default.]
   - THR-1. On the loopback alpha one `auth` budget of 20 a minute covers every browser, now
     including the two reset routes. Worth knowing before a demonstration.
   - DEP-1. The page the reset email links to is the front end's job, below.

@@ -10,12 +10,19 @@ volumes and backups live, how the phone reaches the server, and which commands r
 - **Only the proxy publishes a port** (C-03): HTTPS on 8443, and plain HTTP on 8080, which only
   redirects. Each has its own bind address in `deploy\.env`, and both are 127.0.0.1. Neither the
   server's own port nor the database's is published.
-- **Registration is still open in code until S3-3** (C-06). So neither port may be published
-  beyond 127.0.0.1 yet: keep `CALLREADY_HTTPS_BIND_ADDRESS` and `CALLREADY_HTTP_BIND_ADDRESS` at
-  127.0.0.1.
+- **Registration is closed** (C-06; since S3-3, 7 December 2026). The stack does not set
+  `REGISTRATION_OPEN`: `compose.yml` does not pass it and `deploy\.env.example` does not set it,
+  and unset it leaves `POST /api/auth/register` refusing every caller with a 403. `deploy\.env`
+  reaches the server whole, so a line there that opened registration would reach it too, and the
+  hosted check would then refuse to start the server (`hosted.E007` in `apps/core/checks.py`). The
+  two accounts are made with `createsuperuser` (C-19). Until S3-3 registration was open in code,
+  which is why both ports were kept on 127.0.0.1. Keep them there until S3-4a's runbook step that
+  opens the port to the home network (C-21, "For later tickets", S3-4a item 3).
 - **The hosted check is always on in this stack.** `compose.yml` writes the hosted flag on and
   `DEBUG` off into the server's environment itself; they are not `deploy\.env` choices. The server
-  then refuses to start on an unsafe value in `deploy\.env` (`apps/core/checks.py`).
+  then refuses to start on an unsafe value in `deploy\.env` (`apps/core/checks.py`). [CallReady,
+  7 December 2026, S3-3: C-21's S3-5 item 8 records two deliberate ways to serve without the
+  check, each needing a command written for the purpose.]
 - **No scheduled commands run.** Nothing in the stack runs `retry_meeting_summaries`,
   `aggregate_knowledge_gaps` or the clearing of expired sessions; S3-4a sets them up. Until then a
   meeting summary run that fails stays queued for a retry that never comes, and one cut off by a

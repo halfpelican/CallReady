@@ -532,6 +532,8 @@ LOGIN_ATTEMPT_EVENTS = (LOGIN_ATTEMPT_LOCKOUT, LOGIN_ATTEMPT_RELEASE)
 # registration's mandatory 409 identifies a registered address and five requests
 # then lock it, so every account in the organisation can be held locked by anyone
 # (D-26). Generous enough that a person typing a password never meets it.
+# [CallReady, 7 December 2026, S3-3: the 409 exists only while REGISTRATION_OPEN is on; it is off
+# by default. Closed, registration still counts against this rate.]
 AUTHENTICATION_THROTTLE_RATE = "20/min"
 
 # --- Per-user rate limits and the in-flight ask (docs/decisions.md D-79) -------------------
@@ -1068,7 +1070,9 @@ MAX_PICTURE_JPEG_SCANS = 100
 # hour, not how many run at once, and registration is open, so the bound is the server's, as
 # MAXIMUM_TRANSCRIPTIONS_IN_FLIGHT is (D-123). An upload that finds every place taken is answered at
 # once with a 429, `picture_busy`, and a Retry-After of PICTURE_BUSY_RETRY_SECONDS. Set by the build,
-# not by D-137.
+# not by D-137. [CallReady, 7 December 2026, S3-3: registration is open only where REGISTRATION_OPEN
+# is on; it is off by default, and with the hosted flag on the start-up check refuses it wherever
+# that check runs (hosted.E007). The bound stays the server's.]
 MAXIMUM_PICTURE_DECODES_IN_FLIGHT = 2
 PICTURE_BUSY_RETRY_SECONDS = 5
 
@@ -1238,7 +1242,8 @@ MAXIMUM_SUMMARIES_IN_FLIGHT = 2
 # can register) held a thread each for as long as the backlog took. Past it a run is not started:
 # it is closed Unavailable and queued as "busy", and the hourly retry carries it. Twenty runs at
 # about 30 seconds each clear in five minutes on two places. The security review of 12 November
-# 2026, finding 4 (D-125's third note).
+# 2026, finding 4 (D-125's third note). [CallReady, 7 December 2026, S3-3: anyone can register only
+# where REGISTRATION_OPEN is on, which it is not by default. The bound stays.]
 MAXIMUM_SUMMARIES_WAITING = 20
 # Where an action item came from: extracted by the model, or added by a person (FR-16's "manually
 # add items the extraction missed"). The same two words as TAG_APPLIED_BY_VALUES, FR-10's.
@@ -1412,3 +1417,14 @@ SYNC_REFUSED_RETRY_SECONDS = 60
 #   longest sync, as ASK_SLOT_TIMEOUT_SECONDS is, not to free a slot early: about ten times the
 #   longest hold measured, the 26.3 to 31.7 s of the run on battery.
 SYNC_SLOT_TIMEOUT_SECONDS = 300
+
+# --- CallReady: the registration switch (CR-07, S3-3; C-06) ---------------------------------------
+# POST /api/auth/register creates an account only while config/settings.py's REGISTRATION_OPEN is on,
+# which it is not unless the environment opens it (settings.py says how the value is read). Closed,
+# the route answers 403 with this sentence in ``detail`` and this code in ``code``, before the body
+# is read, whatever the body and whoever asks (Benjamin's rulings 1 and 2 of 7 December 2026). The
+# web app is to read ``code``, never ``detail``, and GET /api/auth/lockout-policy's
+# ``registration_open`` tells it beforehand. The sentence is fixed and repeats nothing the client
+# sent.
+REGISTRATION_CLOSED_CODE = "registration_closed"
+REGISTRATION_CLOSED_MESSAGE = "Registration is closed on this server. No account was created."

@@ -15,6 +15,8 @@ and the one attendee matched is the owner only if their role can read the meetin
 **Why attendees, and why readers** (the security review of 12 November 2026, D-125's third note).
 Rule 1 used to search every user. Registration is open (FR-01), so a name in a transcript could be
 claimed by registering it, and a registered namesake turned a real colleague's items unassigned.
+[CallReady, 7 December 2026, S3-3: open only where ``REGISTRATION_OPEN`` is on, which it is not by
+default. These tests make their users directly and do not depend on it.]
 And an owner could be given work from a meeting they cannot see. The sections "A name cannot be
 claimed by registering it" and "The owner can read the meeting" hold the fix.
 
@@ -169,7 +171,8 @@ def test_attendance_at_another_meeting_does_not_count(roster):
 
 def test_registering_the_name_of_someone_the_transcript_names_claims_nothing(roster):
     """Registration is open (FR-01) and a user's name is whatever they typed. Matched against every
-    user, an item given to a contractor who is not a user went to whoever registered that name."""
+    user, an item given to a contractor who is not a user went to whoever registered that name.
+    [CallReady, 7 December 2026, S3-3: open only where ``REGISTRATION_OPEN`` is on.]"""
     claimant = person("Brendan Cole", email="not.brendan@kmp.example")
     meeting = meeting_with(roster["Priya Raman"], roster["Wei Zhang"])
 

@@ -27,6 +27,8 @@ D-125's third note). Until then rule 1 searched every user, and two things follo
   registered that name first; and registering a real colleague's name turned that colleague's
   items unassigned, since two users with one name is no confident match. Attendees are recorded by
   the person who ingests the transcript (FR-09), so nobody can add themselves to this list.
+  [CallReady, 7 December 2026, S3-3: registration is open only where ``REGISTRATION_OPEN`` is on,
+  which it is not by default. The narrower candidates stay, for any server that opens it.]
 - **An owner could be given work from a meeting they cannot see.** The item, its passages and the
   meeting's title would be attributed to someone outside the meeting's scope. So the owner must be
   able to read the meeting, decided by role through ``scoped_meetings``: the same predicate every

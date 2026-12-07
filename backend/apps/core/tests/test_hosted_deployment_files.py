@@ -188,6 +188,25 @@ def test_compose_writes_the_hosted_flag_on_and_debug_off_into_the_servers_enviro
     assert environment["DEBUG"][0] == '"False"'
 
 
+def test_compose_never_passes_registration_open():
+    """CallReady S3-3 (Benjamin's ruling 6 of 7 December 2026): compose.yml never passes
+    REGISTRATION_OPEN, so the server's registration stays closed, its default, unless deploy/.env
+    sets it. deploy/.env reaches the server through ``env_file``, and a value there that opens
+    registration is refused at start-up by hosted.E007 (apps/core/tests/test_hosted_check.py)."""
+    for name, keys in services().items():
+        environment = mapping(keys["environment"][1], 6) if "environment" in keys else {}
+        assert "REGISTRATION_OPEN" not in environment, name
+    assert not any("REGISTRATION_OPEN" in line for line in meaningful(read(COMPOSE).splitlines()))
+
+
+def test_neither_the_example_nor_the_readme_sets_registration_open():
+    """Not as a value, and not as a line left commented out for someone to uncomment."""
+    assert "REGISTRATION_OPEN" not in env_example()
+    for path in (ENV_EXAMPLE, README):
+        assert not re.search(r"^[#\s]*REGISTRATION_OPEN\s*=", read(path), re.MULTILINE), path.name
+        assert "REGISTRATION_OPEN=" not in read(path), path.name
+
+
 def test_compose_limits_the_servers_malloc_arenas_to_two():
     """CallReady S3-2b (C-12, "What S3-2b built"): with glibc's default, six syncs at the account
     limits in a row raised the next peak by 171 to 183 MB each; with two arenas the peak stopped

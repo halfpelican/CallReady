@@ -117,6 +117,22 @@ def no_live_provider(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def registration_open(settings):
+    """FR-01's registration is open in every test, whatever the environment says (CallReady S3-3).
+
+    ``config/settings.py`` leaves ``REGISTRATION_OPEN`` off unless the environment opens it (C-06),
+    and the suite sets nothing in the environment for it: CI does not, and a developer's ``.env``
+    need not. FR-01's tests were written against an open route and stay as they are, so the suite
+    opens it here, on the live settings, for every test. ``POST /api/auth/register`` and
+    ``GET /api/auth/lockout-policy`` read the setting at request time, so a test that needs the route
+    closed sets ``settings.REGISTRATION_OPEN = False`` itself. That registration is closed by
+    default is proved without this fixture's help, from ``config/settings.py`` executed afresh and in
+    a new process (``apps/api/tests/test_cr07_registration_switch.py``).
+    """
+    settings.REGISTRATION_OPEN = True
+
+
+@pytest.fixture(autouse=True)
 def summaries_run_inline(settings):
     """FR-16's summary runs in the caller's thread, never in a background one (D-125).
 

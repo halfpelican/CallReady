@@ -94,6 +94,15 @@ its settings:
   (below), so for a link to open there, put `PUBLIC_BASE_URL=http://localhost:5173` in `.env`. A
   malformed value stops Django starting.
 
+**Registration (FR-01) is closed unless the process environment or `.env` opens it** (CallReady
+S3-3, C-06). `REGISTRATION_OPEN` unset, empty or holding any other value leaves
+`POST /api/auth/register` refusing every caller with a 403; `true`, `on`, `ok`, `y`, `yes` or `1`,
+in any letter case, opens it, with spaces, tabs, carriage returns, line feeds, vertical tabs and
+form feeds around it ignored, and a value holding any character outside ASCII is closed.
+`.env.example` says how the variable's name is matched on Windows. The test suite opens it by
+itself (`conftest.py`) and needs nothing in `.env`. "First-run accounts", below, says how to make an
+account while it is closed.
+
 ## The AI provider
 
 `AI_PROVIDER` in `.env` selects it. Application code never names a provider; it calls
@@ -286,8 +295,16 @@ It prompts for an email address, a name and a password.
 - **So `create_superuser()` assigns the Administrator role,** and that is the whole of its effect.
   Sign in with it at `/login`.
 
-Registering at `/register` will not produce one. FR-01 gives every registration the base role, called
-"Applicant" since CallReady's C-18 (the capstone's "Employee"):
+**Registration is closed unless the process environment or `.env` opens it** (CallReady S3-3,
+C-06). With `REGISTRATION_OPEN` unset, `POST /api/auth/register` answers every caller with a 403,
+`registration_closed`, and creates no account; the command above is how accounts are made then.
+`.env.example` shows the line that opens it, for development. In the hosted configuration in
+`deploy/`, the start-up check refuses it wherever that check runs (`hosted.E007`; C-21's S3-5 item 8
+records two deliberate ways to serve without the check), and there both accounts are made with
+`createsuperuser` (C-19).
+
+Where it is open, registering at `/register` will not produce an Administrator. FR-01 gives every
+registration the base role, called "Applicant" since CallReady's C-18 (the capstone's "Employee"):
 
 - **The role is set in the manager,** not the view, and no field on the request could ask for
   another. That is what the requirement specifies.

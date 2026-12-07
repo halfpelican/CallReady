@@ -57,7 +57,7 @@ An application is its owner's alone (C-13). A document or meeting is scoped by r
 
 **An Employee session can create and own an application today.** S2-2's routes need a session and nothing more, from either role (C-13, "Addition, S2-2", ruling 1), and S2-3's routes are the same. Ruling 5 rests on the applicant being the deployment's one Administrator. If hiring-panel accounts are ever added, the design pass decides which permission owning an application requires, so that a panel account cannot own one.
 
-**Ruling 5's premise is not yet enforced by code.** "A deployment has exactly one" account rests on registration being closed (C-06). The registration switch is S3-3's and is not built: `POST /api/auth/register` is open in the code today, and anyone who registers becomes an Employee who can own applications. Until S3-3 ships, the premise holds only because no deployment is reachable from the internet.
+**Ruling 5's premise is not yet enforced by code.** "A deployment has exactly one" account rests on registration being closed (C-06). The registration switch is S3-3's and is not built: `POST /api/auth/register` is open in the code today, and anyone who registers becomes an Employee who can own applications. Until S3-3 ships, the premise holds only because no deployment is reachable from the internet. [7 December 2026: the switch is built in S3-3. Registration is closed unless `REGISTRATION_OPEN` is on, and the hosted start-up check refuses to start with it on (`hosted.E007`); C-06, "Addition, S3-3".]
 
 ## What later tickets pick up
 
