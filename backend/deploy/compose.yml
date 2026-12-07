@@ -14,7 +14,9 @@
 #
 # Interpolated by Compose from deploy/.env: CALLREADY_HTTPS_BIND_ADDRESS,
 # CALLREADY_HTTP_BIND_ADDRESS, CALLREADY_HTTPS_PORT, CALLREADY_HTTP_PORT, CALLREADY_SITE_ADDRESS,
-# CALLREADY_CADDY_LOCAL_CERTS and the three CALLREADY_DB_ values.
+# CALLREADY_CADDY_LOCAL_CERTS, CALLREADY_CADDY_DEFAULT_SNI and the three CALLREADY_DB_ values.
+# compose.lan.yml, a second -f used only by the runbook's home-network step, adds
+# CALLREADY_LAN_ADDRESS (CallReady S3-4a; docs/deployment.md).
 
 name: callready-hosted
 
@@ -159,6 +161,8 @@ services:
       CALLREADY_SITE_ADDRESS: ${CALLREADY_SITE_ADDRESS:?set CALLREADY_SITE_ADDRESS in deploy/.env}
       CALLREADY_HTTP_PORT: ${CALLREADY_HTTP_PORT:-8080}
       CALLREADY_CADDY_LOCAL_CERTS: ${CALLREADY_CADDY_LOCAL_CERTS:-}
+      # Empty unless the phone reaches the server at an IP address (Caddyfile; CallReady S3-4a).
+      CALLREADY_CADDY_DEFAULT_SNI: ${CALLREADY_CADDY_DEFAULT_SNI:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # The certificates, and on this machine the local authority's key, live here only.

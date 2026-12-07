@@ -27,6 +27,8 @@ on:
       - "android/app/src/main/java/au/com/callready/data/phone/LibPhoneNumberNormaliser.kt"
       - "android/gradle/libs.versions.toml"
       - "android/app/src/test/java/au/com/callready/testing/AcmaFictionNumbers.kt"
+      # The hosted stack's runbook, which apps/core/tests/test_deployment_runbook.py reads (S3-4a).
+      - "docs/deployment.md"
       - ".github/workflows/backend.yml"
   pull_request:
     paths:
@@ -41,6 +43,7 @@ on:
       - "android/app/src/main/java/au/com/callready/data/phone/LibPhoneNumberNormaliser.kt"
       - "android/gradle/libs.versions.toml"
       - "android/app/src/test/java/au/com/callready/testing/AcmaFictionNumbers.kt"
+      - "docs/deployment.md"
       - ".github/workflows/backend.yml"
   workflow_dispatch:
 

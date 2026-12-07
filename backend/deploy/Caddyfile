@@ -7,6 +7,11 @@
 # - CALLREADY_HTTP_PORT: the plain-HTTP port, which only redirects to HTTPS. 8080 here, 80 on a VM.
 # - CALLREADY_CADDY_LOCAL_CERTS: "local_certs" here, so every certificate comes from Caddy's own
 #   local authority; empty on a VM, which then gets a public certificate for its domain.
+# - CALLREADY_CADDY_DEFAULT_SNI: empty, or the whole line "default_sni <address>" while the phone
+#   reaches the server at an IP address (the home network, docs/deployment.md). A client that
+#   opens an IP address sends no server name, and Caddy then tries the connection's own address
+#   inside the container, then default_sni (C-22, C1). So one IP-addressed way works at a time:
+#   the one this names. A name such as callready.localhost or localhost is sent and needs nothing.
 #
 # What is deliberately absent:
 #
@@ -24,6 +29,7 @@
 	# Harmless on a VM, where no local authority is used.
 	skip_install_trust
 	{$CALLREADY_CADDY_LOCAL_CERTS}
+	{$CALLREADY_CADDY_DEFAULT_SNI}
 }
 
 {$CALLREADY_SITE_ADDRESS} {

@@ -2,8 +2,10 @@
 
 The server, its database and an HTTPS proxy as one Docker Compose stack (CallReady S3-2a, CR-07;
 C-03, C-21 in the root `docs/decisions/`). It runs on this machine now and on a VM later (C-20).
-This is not the runbook: the runbook is S3-4a's `docs/deployment.md`, which decides where the
-volumes and backups live, how the phone reaches the server, and which commands run on a schedule.
+This is the stack's command reference. The runbook, in order, with Benjamin's own steps marked, is
+`docs/deployment.md` at the repository's root (S3-4a): where the volumes and backups live, the two
+accounts, the backup and the restore, the scheduled commands, and how the phone reaches the server.
+`ops.py` in this folder is what its steps call.
 
 - **Three services.** `db` (PostgreSQL 16 with pgvector), `server` (the image `backend/Dockerfile`
   builds: Waitress, one process with 24 threads, as a user that is not root), and `proxy` (Caddy).
@@ -16,17 +18,24 @@ volumes and backups live, how the phone reaches the server, and which commands r
   reaches the server whole, so a line there that opened registration would reach it too, and the
   hosted check would then refuse to start the server (`hosted.E007` in `apps/core/checks.py`). The
   two accounts are made with `createsuperuser` (C-19). Until S3-3 registration was open in code,
-  which is why both ports were kept on 127.0.0.1. Keep them there until S3-4a's runbook step that
-  opens the port to the home network (C-21, "For later tickets", S3-4a item 3).
+  which is why both ports were kept on 127.0.0.1. They stay there: the runbook's home-network step
+  adds HTTPS on the LAN address beside them through `compose.lan.yml`, and is not run before S4-2
+  can test it (Benjamin's rulings 2 and 3 of 7 December 2026, C-22; C-21's S3-4a item 3).
 - **The hosted check is always on in this stack.** `compose.yml` writes the hosted flag on and
   `DEBUG` off into the server's environment itself; they are not `deploy\.env` choices. The server
   then refuses to start on an unsafe value in `deploy\.env` (`apps/core/checks.py`). [CallReady,
   7 December 2026, S3-3: C-21's S3-5 item 8 records two deliberate ways to serve without the
   check, each needing a command written for the purpose.]
-- **No scheduled commands run.** Nothing in the stack runs `retry_meeting_summaries`,
-  `aggregate_knowledge_gaps` or the clearing of expired sessions; S3-4a sets them up. Until then a
-  meeting summary run that fails stays queued for a retry that never comes, and one cut off by a
-  restart is never reclaimed: `retry_meeting_summaries` does both, and nothing runs it.
+- **The scheduled commands run from the host, not from the stack.** Nothing in the stack runs
+  `retry_meeting_summaries`, `aggregate_knowledge_gaps` or the clearing of expired sessions.
+  `register_schedules.ps1` registers Windows tasks that run each through `ops.py run`, in the
+  running server container, and the daily backup through `ops.py backup` (S3-4a; registering is
+  Benjamin's own step, `docs/deployment.md`). Until they are registered, a meeting summary run that
+  fails stays queued for a retry that never comes, and one cut off by a restart is never reclaimed.
+- **A backup holds the database, the uploaded files and the logs.** It leaves out the reset-email
+  outbox, the proxy's two volumes, `deploy\.env`, and the rows of `django_session` and
+  `device_tokens`, which are live credentials; a restore finds both tables empty, and signs every
+  phone and browser out (`ops.py`; `docs/deployment.md`, sections 18 and 19).
 - **The address is `https://callready.localhost:8443`** (Benjamin's ruling 4). The certificate
   comes from Caddy's own local authority, whose key and certificates live only in the proxy's data
   volume. A browser trusts it only once its root certificate is imported, which is Benjamin's step.
@@ -56,26 +65,33 @@ server takes from `deploy\.env` through `env_file` are passed as written: a sess
 $dc = @('compose', '-p', 'callready-hosted', '--project-directory', 'backend\deploy', '-f', 'backend\deploy\compose.yml')
 ```
 
-**Once: the environment file.** Copy the example, then put a generated value into each empty
-secret: the first command's output into `CALLREADY_DB_PASSWORD`, the second's into `SECRET_KEY`.
-Leave the provider's keys empty to run without the AI features. `deploy\.env` is never committed.
-Put each comment on its own line.
+**Once: the environment file.** `make-env` copies the example to `deploy\.env` with
+`CALLREADY_DB_PASSWORD` and `SECRET_KEY` generated, shows neither, and refuses if the file already
+exists. Paste the provider's keys in yourself, or leave them empty to run without the AI features.
+`deploy\.env` is never committed. Put each comment on its own line.
 
 ```powershell
-Copy-Item backend\deploy\.env.example backend\deploy\.env
-python -c "import secrets; print(secrets.token_hex(32))"
-python -c "import secrets; print(secrets.token_urlsafe(64))"
+backend\.venv\Scripts\python.exe backend\deploy\ops.py make-env
 ```
 
 **Before the first start: the file and the ports.** The first command prints nothing, or names a
 missing value among the four that `compose.yml` requires: `CALLREADY_DB_NAME`, `CALLREADY_DB_USER`,
 `CALLREADY_DB_PASSWORD` and `CALLREADY_SITE_ADDRESS`. It does not look inside the values the
 server reads: an empty `SECRET_KEY` passes it, and the server's start-up check refuses it instead.
-The second command must print nothing: if something already listens on 8443 or 8080, choose other
-ports in `deploy\.env` and leave that program alone.
+The second is the pre-start check, which `ops.py up` also runs before it starts anything: it
+prints the ports Compose would publish, from its own `config` output, and refuses anything but the
+proxy's two loopback ports, a session variable that outranks `deploy\.env`, a line of
+`deploy\.env` not written as `NAME=value` or setting a name the stack never takes from it, and an
+unsafe value for the Caddyfile (C-21's S3-4a item 9; `ops.py`'s docstring has the list). Every
+`ops.py` subcommand that calls Docker refuses the session variable before any Docker call, and
+`backup` and `restore` also refuse the `deploy\.env` lines the pre-start check refuses. Never run
+`config` without `--quiet`: its output carries the database password, and `--environment` every
+value of `deploy\.env` (C-22, A2). The third command must print nothing: if something already
+listens on 8443 or 8080, choose other ports in `deploy\.env` and leave that program alone.
 
 ```powershell
 docker @dc config --quiet
+backend\.venv\Scripts\python.exe backend\deploy\ops.py ports
 Get-NetTCPConnection -State Listen -LocalPort 8443, 8080 -ErrorAction SilentlyContinue
 ```
 
@@ -90,8 +106,8 @@ docker @dc run --rm --no-deps proxy caddy validate --config /etc/caddy/Caddyfile
 brings a migration, with the server stopped.
 
 ```powershell
-docker @dc up -d db
-docker @dc run --rm server python manage.py migrate
+backend\.venv\Scripts\python.exe backend\deploy\ops.py up db
+docker @dc run --rm -T server python manage.py migrate
 ```
 
 **Start**, and see what runs. The server runs `manage.py check` before Waitress starts, and refuses
@@ -99,10 +115,12 @@ to start on an unsafe value in `deploy\.env`. A refused server does not stay dow
 `restart: unless-stopped`, Docker starts it again and again (at S3-2a, six times in 18 seconds),
 and `docker @dc ps` shows it as `Restarting`, or as up for a second at a time. Its log says why.
 With the provider's keys set, each of those starts also sends the start-up check's probe to the
-provider. Correct `deploy\.env`, then run `docker @dc up -d` again.
+provider. Correct `deploy\.env`, then run `ops.py up` again. Every start goes through `ops.py up`
+(CallReady S3-4a, the security review's item S-M1): it starts nothing unless the pre-start check
+passes.
 
 ```powershell
-docker @dc up -d
+backend\.venv\Scripts\python.exe backend\deploy\ops.py up
 docker @dc ps
 docker @dc logs server
 ```
@@ -125,15 +143,18 @@ docker @dc exec server tail -n 50 /srv/callready/logs/waitress.log
 ```
 
 **The local authority's root certificate**, copied out to a folder outside the repository, for
-curl's `--cacert` and, later, for Benjamin to import into a trust store. It is not to be imported
-into the Windows certificate store until S3-4a decides how the root is limited (C-21, "For later
-tickets", S3-4a items 4 and 8). Its key never leaves the volume. Keep the `caddy_data` volume: a
-new one makes a new authority, and every trust store would have to import it again. Files ending
-in `.crt`, `.cer`, `.der`, `.pem`, `.key`, `.p12`, `.pfx` or `.csr` are ignored by git anywhere in
-the repository.
+curl's `--cacert` and for Benjamin to import into a dedicated Firefox profile used for CallReady
+alone, and into the phone's debug build. It is never imported into the Windows certificate store
+(Benjamin's ruling 1 of 7 December 2026, S3-4a, C-22; C-21's S3-4a items 4 and 8; `docs/deployment.md`).
+Its key never leaves the volume. Keep the `caddy_data` volume: a
+new one makes a new authority, and every trust store would have to import it again. The copy is
+named `.pem`: opening a `.crt` file in Windows shows the certificate viewer with its Install button,
+which leads to the Windows store. Files ending in `.crt`, `.cer`, `.der`, `.pem`, `.key`, `.p12`,
+`.pfx` or `.csr` are ignored by git anywhere in the repository.
 
 ```powershell
-docker @dc cp proxy:/data/caddy/pki/authorities/local/root.crt "$env:USERPROFILE\callready-local-root.crt"
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\CallReady" | Out-Null
+docker @dc cp proxy:/data/caddy/pki/authorities/local/root.crt "$env:LOCALAPPDATA\CallReady\callready-local-root.pem"
 ```
 
 The names this stack creates: the image `callready-hosted-server:latest`; the containers

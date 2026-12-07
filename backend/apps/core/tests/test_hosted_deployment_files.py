@@ -36,6 +36,9 @@ CADDYFILE = DEPLOY / "Caddyfile"
 ENV_EXAMPLE = DEPLOY / ".env.example"
 ENTRYPOINT = DEPLOY / "server-entrypoint.sh"
 README = DEPLOY / "README.md"
+LAN_FILE = DEPLOY / "compose.lan.yml"
+OPS = DEPLOY / "ops.py"
+SCHEDULES = DEPLOY / "register_schedules.ps1"
 DOCKERFILE = BACKEND / "Dockerfile"
 DOCKERIGNORE = BACKEND / ".dockerignore"
 
@@ -167,7 +170,8 @@ def test_the_example_binds_both_ports_to_loopback_only():
     assert "CALLREADY_BIND_ADDRESS" not in values
 
 
-@pytest.mark.parametrize("path", [COMPOSE, CADDYFILE, ENV_EXAMPLE, ENTRYPOINT, README, DOCKERFILE, DOCKERIGNORE],
+@pytest.mark.parametrize("path", [COMPOSE, CADDYFILE, ENV_EXAMPLE, ENTRYPOINT, README, DOCKERFILE, DOCKERIGNORE,
+                                  LAN_FILE, OPS, SCHEDULES],
                          ids=lambda path: path.name)
 def test_nothing_names_the_database_port(path):
     """The other checkout's database holds that port on this machine (C-10); nothing here names it."""
@@ -558,6 +562,53 @@ def test_the_env_example_is_a_safe_hosted_configuration():
     assert values["ALLOWED_HOSTS"] == name
     assert values["PUBLIC_BASE_URL"] == f"https://{site}"
     assert values["CALLREADY_CADDY_LOCAL_CERTS"] == "local_certs"
+    # The home-network way is off until S4-2 can test it (Benjamin's ruling 2 of 7 December 2026, C-22).
+    assert values["CALLREADY_LAN_ADDRESS"] == ""
+    assert values["CALLREADY_CADDY_DEFAULT_SNI"] == ""
+
+
+# --- The home-network files (CallReady S3-4a) ------------------------------------------------------------
+
+
+def lan_services():
+    top = mapping(read(LAN_FILE).splitlines(), 0)
+    assert set(top) == {"services"}
+    return {name: mapping(lines, 4) for name, (_, lines) in mapping(top["services"][1], 2).items()}
+
+
+def test_the_lan_file_adds_https_on_the_lan_address_and_nothing_else():
+    """Compose concatenates the ports of several -f files (C-22, A1), so this file adds one mapping
+    beside the base file's two loopback ones. It names the HTTPS port only: the plain-HTTP port
+    stays on 127.0.0.1 always, and nothing is published on every interface (Benjamin's ruling 3 of
+    7 December 2026, C-22). It refuses to load while the address is empty."""
+    services_of_the_lan_file = lan_services()
+
+    assert set(services_of_the_lan_file) == {"proxy"}
+    assert set(services_of_the_lan_file["proxy"]) == {"ports"}
+    assert sequence(services_of_the_lan_file["proxy"]["ports"][1], 6) == [
+        "${CALLREADY_LAN_ADDRESS:?set CALLREADY_LAN_ADDRESS in deploy/.env}:${CALLREADY_HTTPS_PORT:-8443}"
+        ":${CALLREADY_HTTPS_PORT:-8443}",
+    ]
+    assert "CALLREADY_HTTP_PORT" not in read(LAN_FILE).replace("CALLREADY_HTTPS_PORT", "")
+
+
+def test_the_caddyfile_takes_default_sni_from_the_environment_in_its_global_block():
+    """One IP-addressed way at a time, the one default_sni names (C-22, C1). Empty by default."""
+    text = caddyfile_without_comments()
+    # The global block ends at the first line that is a lone closing brace.
+    global_block = re.split(r"^\}$", text, maxsplit=1, flags=re.MULTILINE)[0]
+    environment = mapping(services()["proxy"]["environment"][1], 6)
+
+    assert re.search(r"^\s+\{\$CALLREADY_CADDY_DEFAULT_SNI\}$", global_block, re.MULTILINE)
+    assert environment["CALLREADY_CADDY_DEFAULT_SNI"][0] == "${CALLREADY_CADDY_DEFAULT_SNI:-}"
+
+
+def test_the_operations_files_are_not_in_the_image():
+    """ops.py, the schedule script and the LAN file run on the host. The build context lets in only
+    the paths test_the_build_context_lets_in_exactly_the_listed_paths lists, none of them these."""
+    let_in = {line[1:] for line in meaningful(read(DOCKERIGNORE).splitlines()) if line.startswith("!")}
+    for path in (OPS, SCHEDULES, LAN_FILE):
+        assert f"deploy/{path.name}" not in let_in and "deploy" not in let_in
 
 
 # --- What git ignores ------------------------------------------------------------------------------------
@@ -581,7 +632,8 @@ def test_the_env_file_and_any_certificate_or_key_under_deploy_are_ignored():
     """The authority's key and certificates are never committed (Benjamin's ruling 2), nor deploy/.env."""
     for name in (".env", "root.crt", "intermediate.crt", "root.pem", "root.key", "server.cer", "bundle.p12"):
         assert git_ignores(f"backend/deploy/{name}"), name
-    for name in (".env.example", "compose.yml", "Caddyfile", "README.md", "server-entrypoint.sh"):
+    for name in (".env.example", "compose.yml", "Caddyfile", "README.md", "server-entrypoint.sh",
+                 "compose.lan.yml", "ops.py", "register_schedules.ps1"):
         assert not git_ignores(f"backend/deploy/{name}"), name
 
 

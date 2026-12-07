@@ -16,7 +16,8 @@ Read `CLAUDE.md` before changing anything. The other documents you will reach fo
 - **`docs/ai-provider.md`** defines the contract every AI provider must meet.
 - **`docs/alpha-deployment.md`** is the runbook for the deployed alpha.
 - **`deploy/README.md`** (CallReady S3-2a) runs the server, its database and an HTTPS proxy as
-  one Docker Compose stack, the hosted configuration, with its PowerShell commands.
+  one Docker Compose stack, the hosted configuration, with its PowerShell commands. Its runbook,
+  CallReady's own, is `docs/deployment.md` at the repository's root (S3-4a).
 - **`docs/measurement-runbook.md`** is the record of the exact steps of one capstone measured run
   (Objectives 02 and 03). Most of it can no longer be run: the corpus, the load tests and the
   scripts it uses left the working tree with CallReady's C-16, and git history keeps them.
@@ -275,7 +276,8 @@ CI also runs `npm run lint` and `npm run build`.
   from one origin, `http://127.0.0.1:8000`, with `DEBUG=False` and no Vite server.
 - **It ran on FLM** at M6, on `kmp_demo_20261101`, which is kept. Since 13 November 2026 it runs
   on Anthropic, on `kmp_alpha_20261113`, a database built for it (D-131).
-- **The runbook** is `docs/alpha-deployment.md`.
+- **The runbook** is `docs/alpha-deployment.md`. CallReady's hosted stack has its own:
+  `docs/deployment.md` at the repository's root (S3-4a).
 - **`frontend/dist` also affects development.** Once it has been built, `runserver` on port 8000
   serves that build too, so delete `frontend/dist` to get development's API-only port 8000 back.
 

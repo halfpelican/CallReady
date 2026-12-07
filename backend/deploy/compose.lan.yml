@@ -1,0 +1,18 @@
+# The home-network way to the hosted stack (CallReady S3-4a, CR-07; C-20, C-21's S3-4a item 3).
+#
+# Used only together with compose.yml, as a second -f, by the runbook's step that opens the port
+# to the home network (docs/deployment.md). Compose concatenates the ports of the two files
+# (C-22, A1), so this adds one mapping and takes nothing away: HTTPS on the machine's LAN address,
+# beside the base file's HTTPS and plain-HTTP ports on 127.0.0.1. The plain-HTTP port is never
+# published here, and nothing is ever published on every interface (Benjamin's ruling 3 of
+# 7 December 2026, C-22). Without this file, `up -d` gives the proxy the base file's two loopback ports
+# again (shown in S3-4a's run).
+#
+# Not used until S4-2 can test it: no port is opened and no firewall rule is made before then
+# (Benjamin's ruling 2 of 7 December 2026, C-22). CALLREADY_LAN_ADDRESS is empty in deploy/.env.example,
+# and this file refuses to load while it is empty.
+
+services:
+  proxy:
+    ports:
+      - "${CALLREADY_LAN_ADDRESS:?set CALLREADY_LAN_ADDRESS in deploy/.env}:${CALLREADY_HTTPS_PORT:-8443}:${CALLREADY_HTTPS_PORT:-8443}"

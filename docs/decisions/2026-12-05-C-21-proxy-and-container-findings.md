@@ -109,6 +109,9 @@ ticket's work.
    inbound rules, or narrows them so that they do not admit the HTTPS port. On 6 December 2026 those two rules allowed
    any port from any address on the Public profile. A stack left running restarts when Docker starts, on whatever network the
    machine has joined, and another network can hand the machine the same address. S3-4d confirms the rules.
+   [7 December 2026, Benjamin's rulings in S3-4a (C-22): the LAN address is added beside 127.0.0.1 for the HTTPS
+   port, not put in its place, so the browser on this machine and the USB way keep working; and the step is written
+   and its files built in S3-4a, but the port is not opened and no firewall rule is made until S4-2 can test it.]
 4. The local authority's root certificate is handled in one of two ways, and the runbook says which. Either it is replaced
    by a root limited to the instance's own names, or it is trusted only where the trust reaches this instance alone (a
    browser's own certificate store; the phone's debug build). The root S3-2a's run created is valid until October 2036 and
@@ -138,6 +141,42 @@ ticket's work.
     container: how Compose's `env_file` reads quotes, `export`, a `$` in a value or a bare name was not run (the
     orchestrator's item, from the review's list of what it did not check).
 
+[7 December 2026, where each S3-4a item stands after S3-4a's build and proving run. C-22 has the rulings, what was
+built and the run; section numbers are `docs/deployment.md`'s. "His step" means a step only Benjamin can take, not
+yet taken when this was written.
+1. Open until his real run. The runbook's section 3 checks for a fresh start and `make-env` refuses an existing
+   `deploy/.env`. The orchestrator removed the proving run's stack, its six volumes, its `deploy/.env` and its
+   scratch secrets by Benjamin's label-check procedure before S3-4a was committed (C-22, "The proving run");
+   section 3 stops him if anything of the kind is there.
+2. Done: section 13 states it.
+3. Open, deferred to S4-2 by Benjamin's ruling 2 (C-22). Written and built, not run: section 16 and
+   `compose.lan.yml`. By Benjamin's rulings the LAN address is added
+   beside 127.0.0.1 and the port stays shut until S4-2. The mechanism was shown with 127.0.0.2.
+   Three things changed later the same day (C-22, rulings 2, 6 and 8). Docker Desktop's two broad inbound
+   rules are disabled by a step of Benjamin's own before the real run's first start (section 3), not only in
+   the home-network step. His phone's USB port is broken, so the first way used is wireless debugging with
+   `adb reverse`, once he has tried it, and the home Wi-Fi way is the fallback. And the profile of the rule,
+   which this item words as Private, is not decided: this machine's network is classed Public, and he rules
+   only if the Wi-Fi way is needed.
+4. Ruled: Caddy's own root, trusted narrowly (C-22, ruling 1; section 9). Importing it into the Firefox profile is
+   his step.
+5. Done: a backup copies the database, the uploaded files and the logs, and no proxy volume
+   (`test_hosted_operations.py`; the proving run's backup).
+6. Open until his step. Written and built: section 17, `register_schedules.ps1` and `ops.py run`. Each command ran once in the proving
+   run. Registering the tasks is his step.
+7. His step: section 11. Not run.
+8. Stands: by ruling 1 the root is never imported into the Windows certificate store (section 9).
+9. Done: `ops.py ports` prints the published ports from Compose's `config` output and nothing else (section 5),
+   and `ops.py up`, the only way the runbook starts the stack, runs the same check first.
+   The runbook shows no bare `config` command, because that prints the database password (C-22, A2).
+10. Done: section 13 states it.
+11. Done: section 14 states it and gives the listing. The proving run ran it filtered to CallReady's processes
+    and none appeared (run 12c); run 12b's listing printed no row and is not evidence; run 24 ran the command
+    as written and listed 19 rows, none of them a python, node or Docker backend process. `requirements-auditor`
+    ran the section's command as written while the throwaway stack ran: it listed Windows' own listeners and
+    no python, node or Docker backend process.
+12. Done on the throwaway stack: C-22, "The proving run". Not repeated on the real instance.]
+
 **S3-4d**
 
 1. The users table of the local instance holds exactly the two accounts.
@@ -151,6 +190,24 @@ ticket's work.
 6. Through the proxy on the running local instance, `GET /api/auth/lockout-policy` says `"registration_open": false`
    and `POST /api/auth/register` answers the 403 with `registration_closed` (`security-reviewer`'s proposal in S3-3,
    which ran neither in a container nor through the proxy).
+
+Items 7 to 12 are `security-reviewer`'s, from its two rounds on S3-4a (7 December 2026).
+
+7. Docker Desktop's two broad inbound Allow rules are off: Benjamin's step in the runbook's section 3 (C-22,
+   ruling 6). The same reading of this machine's rules found inbound Allow rules on the Public profile, for any
+   port from any address, for `adb.exe`, `node.exe`, `code.exe` and `studio64.exe`. They are reviewed against the
+   runbook's section 14, which says that nothing but the Compose stack is reachable beyond this machine.
+8. `deploy/.env` holds only the names `.env.example` has and the two provider keys, each value on one line.
+9. No root certificate of Caddy's is in any Windows certificate store, and the copy kept for Firefox is the
+   `.pem` file under `%LOCALAPPDATA%\CallReady` (C-22, ruling 1).
+10. Recorded before real data: whether the system drive is encrypted (the reviewer read BitLocker as on for C:),
+    who can read `%LOCALAPPDATA%\CallReady` (it read the user, SYSTEM and Administrators), that no backup
+    destination is under a OneDrive folder, and whether the unencrypted local backups are accepted (C-22,
+    ruling 4).
+11. After the first nights, each scheduled task's last result is read, and one real backup set is verified in
+    full.
+12. `backend/deploy/.env` joins the files that agents never read: it will hold the real `SECRET_KEY`, database
+    password and provider keys. The rule is Benjamin's to word.
 
 **S3-4b**
 
@@ -194,6 +251,20 @@ ticket's work.
 6. Through the proxy on the VM, `GET /api/auth/lockout-policy` says `"registration_open": false` and
    `POST /api/auth/register` answers the 403 with `registration_closed` (the same check as S3-4d's item 6, on the
    server).
+
+Items 7 to 10 are `security-reviewer`'s, from its two rounds on S3-4a (7 December 2026).
+
+7. Every backup set that leaves the machine has authenticated encryption, with the key not stored beside it,
+   and its authenticity is checked before the set is read (C-22, ruling 4). A set's hashes are not a signature:
+   whoever can write to a set can rewrite its manifest to match, and a restore runs the SQL in the dump as a
+   database superuser (C-22, F3; the reviewer's reading, not a run).
+8. On Linux, `deploy/.env`, the backup sets, the logs and a restore's temporary copies are readable by their
+   owner only. The reviewer read `make-env`'s file and the sets as mode 0644 there.
+9. The scheduled commands as cron jobs, log rotation, and the place of the backup's pause marker under the cron
+   user's own folder.
+10. For S3-6's restore onto the server: only an authenticated set is restored, after `restore --check-only`; the
+    target has a new `SECRET_KEY` and database password; a target whose restore failed is never started; and
+    `ops.py up` cannot run while a restore runs.
 
 **S3-5**
 
@@ -279,10 +350,44 @@ ticket's work.
     views and gets an ordinary 400. Confirmed from a run of the suite on Linux (CI or the container), or the
     parser given a fixed depth.
 
+Items 20 to 22 are `security-reviewer`'s, from its two rounds on S3-4a (7 December 2026).
+
+20. The database role the server uses, and the role a restore uses, are not superusers: the extension is made
+    first by a superuser. Today both are `POSTGRES_USER`, which is one (C-22, F3). Considered with item 3.
+21. The server's start-up check also refuses settings that send data elsewhere or weaken a check and that no
+    hosted check covers today, by the reviewer's reading of `config/settings.py`: a `VOYAGE_BASE_URL` that is
+    not https, mail sent without TLS, and `CSRF_TRUSTED_ORIGINS` (with item 5). S3-4a's pre-start check looks
+    at `deploy/.env` only, and the server's own check does not look at these.
+22. Items 1 and 9 of this list, a signed-out client's large or slow requests, are settled before any way in
+    from the home network or the phone is used. While a reverse stands, the phone passes other devices'
+    requests to this machine's HTTPS port (C-22, E5, by adb's source).
+
 **S4-2**
 
 1. The local authority's certificate reaches the debug build from outside the repository. No certificate or key file is
    committed (ruling 2).
+
+Items 2 to 8 are `security-reviewer`'s, from its two rounds on S3-4a (7 December 2026), after Benjamin said his
+phone's USB port is broken (C-22, rulings 2, 8 and 9).
+
+2. Benjamin's phone test of wireless debugging with `adb reverse` (the runbook's section 15) is run and recorded
+   in C-22 before S4-2 relies on that way. If it shows `tcp:localhost:8443` listening on the phone's loopback
+   only, that form is the one used; `tcp:8443`, which by adb's source listens on every interface of the phone,
+   is used only with his acceptance.
+3. Wireless debugging is off between sessions, "Always allow on this network" is not ticked, old pairings are
+   forgotten, and adb is never started with `-a`.
+4. The debug build trusts the local root in a `<domain-config>` for the exact hosts, in the debug source set
+   only. Not in `<debug-overrides>`, whose anchors are added to every configuration (C-22, E3), and never from
+   the user store.
+5. The token is sent only to the exact https origin that is configured, no redirect is followed for a request
+   that carries it, and the app never falls back to `http://localhost`.
+6. Decided: whether the phone that holds real data runs a debuggable build. By the reviewer's reading, whoever
+   holds a paired adb key can then read the app's private files, the cached applications and the token among
+   them.
+7. A new proxy data volume makes a new root certificate (S3-4a's proving run), so the debug build is built
+   again with it.
+8. The home Wi-Fi way, if it is ever used, is opened for a test session and undone the same day. The profile of
+   its firewall rule is Benjamin's to rule then (C-22, ruling 8).
 
 ## How this was read
 
@@ -600,7 +705,7 @@ Server side, the global `servers` > `timeouts` option:
   - With SIGTERM, Waitress then ends at once: Python installs no SIGTERM handler, so the system's default applies. That is an inference; Python's page does not say it.
 - **The two can be combined.**
 - **Use exec form.** Shell form "starts your `ENTRYPOINT` as a subcommand of `/bin/sh -c`, which does not pass signals", and "your executable doesn't receive a `SIGTERM` from `docker stop <container>`". In a start-up script, end with `exec`.
-- **Long requests are cut either way.** A request longer than about 5 s is cut on stop. Summaries are picked up by the hourly retry (D-125). [6 December 2026, S3-2a: only where `retry_meeting_summaries` runs on a schedule. The Compose stack runs no scheduled command, so inside it a summary cut off by a stop is not picked up until S3-4a sets the schedule up ("For later tickets", S3-4a, item 6).]
+- **Long requests are cut either way.** A request longer than about 5 s is cut on stop. Summaries are picked up by the hourly retry (D-125). [6 December 2026, S3-2a: only where `retry_meeting_summaries` runs on a schedule. The Compose stack runs no scheduled command, so inside it a summary cut off by a stop is not picked up until S3-4a sets the schedule up ("For later tickets", S3-4a, item 6).] [7 December 2026: S3-4a built the schedule; it runs once Benjamin registers the tasks (`docs/deployment.md`, section 17).]
 
 ### 8. The images, and a non-root user
 
@@ -630,7 +735,7 @@ Server side, the global `servers` > `timeouts` option:
 - **So:** create the media, log and outbox folders in the image, give them to the application's user, mount named volumes there, and check ownership on the first start.
   - `settings.py` creates each log file's folder when it is imported (`mkdir(parents=True, exist_ok=True)`), so those paths must be writable by that user.
   - The paths come from the environment: `MEDIA_ROOT`, `EMAIL_FILE_PATH`, `AUDIT_LOG_PATH`, `ERROR_LOG_PATH`, `WAITRESS_LOG_PATH`, `ATTEMPTS_LOG_PATH` and `SPA_DIST_DIR`.
-  - Where the volumes live is S3-4a's decision (C-03).
+  - Where the volumes live is S3-4a's decision (C-03). [7 December 2026: C-03, "Addition, S3-4a".]
 
 ## Where this differs from C-02, C-20 and settings.py
 
@@ -670,7 +775,7 @@ Each item is a proposal for Benjamin's ruling, not a decision.
   - Locally: `127.0.0.1:<port>:<port>`, plus `[::1]:<port>:<port>` if the test shows the browser needs it.
   - On the VM: `80:80` and `443:443`.
   - The server and the database: no `ports:` at all.
-- [ ] **Volumes:** a named volume on Caddy's `/data` and one on `/config`, kept locally too. The database at `/var/lib/postgresql/data`. Media, logs and the outbox wherever S3-4a decides.
+- [ ] **Volumes:** a named volume on Caddy's `/data` and one on `/config`, kept locally too. The database at `/var/lib/postgresql/data`. Media, logs and the outbox wherever S3-4a decides. [7 December 2026: named volumes, as built; C-03, "Addition, S3-4a".]
 - [ ] **Log rotation** for every service. The json-file default size is unlimited.
 - [ ] **Stopping:** the server in exec form, with `stop_signal: SIGINT`; `init: true` if wanted.
 - [ ] **Networks:** if Waitress trusts one address, give Caddy a fixed `ipv4_address` on a network with an `ipam` subnet. Otherwise put only Caddy and the server on Waitress's network and use `*`.
@@ -941,7 +1046,7 @@ The proxy was reached with `curl.exe` and `--resolve callready.localhost:8443:12
 
 - **Browser trust of the local authority.** No root was imported into Windows, which is Benjamin's step, and no browser opened the site.
 - **IPv6 loopback.** Windows resolves `callready.localhost` to `::1` as well, and the proxy binds `127.0.0.1` only. curl was given `--resolve`. Whether a browser falls back from `::1` to `127.0.0.1` was not tried.
-- **The phone's routes.** How the phone reaches the server, a server name for an IP address, and `default_sni` are S3-4a's.
+- **The phone's routes.** How the phone reaches the server, a server name for an IP address, and `default_sni` are S3-4a's. [7 December 2026: written in `docs/deployment.md`, sections 15 and 16; nothing was tried on a phone (C-22).]
 - **The keepalive race** ("What could not be verified", 10). It was not observed either way.
 - **The sync reply through Caddy.** That is S3-2b's measurement.
 - **A demo load**, with or without the keys.
