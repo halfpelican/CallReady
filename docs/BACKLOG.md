@@ -73,7 +73,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 - [x] S5-1 CR-03: `docs-researcher` answers the verification items in SPEC section 6
 - [ ] S5-2 CR-03: role request flow, explanation screen, notification permission
 - [ ] S5-3 CR-03: `CallScreeningService`: allow first, local lookup with the existing matcher, notification for the four cases
-- [ ] S5-4 CR-03: emulator tests with simulated calls, then the real phone in flight mode with a saved, an unknown and a withheld number
+- [ ] S5-4 CR-03: emulator tests with simulated calls, then the real phone with mobile data and Wi-Fi off, with a saved, an unknown and a withheld number
 - [ ] S5-5 CR-03: "Not a job call" action. `security-reviewer` confirms no network on the call path
 
 ## Stage 6 — Prep cards and call capture

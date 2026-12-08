@@ -543,7 +543,7 @@ S4-1 built this note's schema as version 2. This addition closes "Still open" an
 ### An unknown status or source from a newer server
 
 - **Benjamin's ruling of 8 December 2026: an application whose status the phone does not know counts as not live.** He answered "Not live" to the question "If a newer server sends a status the phone does not know, should that application count as live?"
-- **A source the phone does not know reads as `other`.** This was built in S4-1 and stated to Benjamin with the question above. He did not rule on it.
+- **A source the phone does not know reads as `other`.** This was built in S4-1 and stated to Benjamin with the question above. He did not rule on it then. [Later on 8 December 2026 he ruled, by dialog: keep `other`.]
 - **The phone now holds the server's five sources,** `other` included. Before S4-1 it held four.
 - **A null or empty status reads as an unknown one. A null or empty source reads as not recorded.**
 
@@ -560,7 +560,7 @@ The constraint in "Still open" holds: a saved contact on an application with an 
 
 ### What the build chose where this note was silent
 
-None of these was ruled on. Each is recorded so that Benjamin, or the ticket named, can change it.
+None of these was ruled on when S4-1 was committed. Each is recorded so that Benjamin, or the ticket named, can change it. [Later on 8 December 2026 he ruled on item 1, by dialog: it stays as built. Items 2 to 5 are not ruled.]
 
 1. **If the read transaction around the caller lookup cannot begin, the two queries run once without it.** A rare mixed read was judged better than certain silence. If the transaction fails only when it ends, after the lookup ran, its answer stands. The matcher still never throws and still runs at most two queries.
 2. **Whether a caller lookup waits behind a sync depends on the phone.** This is `security-reviewer`'s reading of the sources of Room 3.0.3 and of the Android framework, which the builder then read for itself. None of it was run on a phone.

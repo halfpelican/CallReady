@@ -1,9 +1,9 @@
 # C-23: call screening, the alert notification and the end of a call: what Android documents (S5-1)
 
 Date: 2026-12-08
-Decided by: nobody yet. Rulings are Benjamin's; the orchestrator adds them
+Decided by: Benjamin, for the three rulings of 8 December 2026 recorded below. Two points are still his to rule. The findings themselves choose nothing
 Researched by: `docs-researcher` for S5-1
-Status: Findings; no ruling yet
+Status: Findings, with three rulings by Benjamin on 8 December 2026. Two points wait for a test on the phone
 Affects: CR-03, and through the alert CR-04 (its tap) and CR-05 (its follow-up); SPEC sections 6, 8 and 9; the backlog's S5-4 line; the demo calls table in `demo-data/README.md`; S5-2, S5-3, S5-4, S5-5, S6-3, S6-4. The research wrote no file but this note, and ran no build, emulator, device or git command
 
 ## What was asked
@@ -356,7 +356,7 @@ The app is not being published now. On the pages read (none dated):
 3. The request returns `RESULT_OK` or `RESULT_CANCELED` (documented). `RESULT_CANCELED` cannot tell apart a refusal in the dialog, a dismissal, a request that ended with no dialog because the user had ticked "Don’t ask again" earlier, and a request that ended with no dialog because the app does not qualify; that the last two return `RESULT_CANCELED` is inferred (finding 3). So after `RESULT_CANCELED`, check `isRoleHeld` and offer the way to Settings, rather than counting on another request showing the dialog.
 4. After the role: check `areNotificationsEnabled()` before prompting for `POST_NOTIFICATIONS` (API 33 and later only). Prompt in context. Two denials end the prompts for good.
 5. Check `isRoleHeld` and `areNotificationsEnabled()` on every app open. Show plainly when either is missing.
-6. Whether to offer `READ_CONTACTS`, optional and explained (SPEC section 8), is Benjamin's to rule. It matters only for recruiters also saved in the phone's address book, and only on Android 11 and later.
+6. Whether to offer `READ_CONTACTS`, optional and explained (SPEC section 8), is Benjamin's to rule. [8 December 2026: ruled. The app does not ask for it (ruling 1).] It matters only for recruiters also saved in the phone's address book, and only on Android 11 and later.
 
 **S5-3 (the service)**
 
@@ -409,7 +409,22 @@ Emulator first, then the phone over wireless debugging. On the emulator, and in 
 1. If the follow-up opens the after-call form, it fires "at least 10 minutes" after the alert (finding 6), unless Benjamin rules for one of the two exact-alarm routes: `SCHEDULE_EXACT_ALARM`, with its Settings prompt, or `USE_EXACT_ALARM`, outside Play policy. It can check `AudioManager.getMode()` and wait if a call is still on, once S5-4 shows that works.
 2. Hibernation stops jobs and alarms, and a force stop on Android 15 and later cancels pending intents (both quoted in finding 6).
 
+## Benjamin's rulings (8 December 2026)
+
+Benjamin ruled on three of this note's points by dialog on 8 December 2026. Each question gave the options with their costs and a recommendation, and he chose the recommended option each time. The findings and the points below are kept as they were written before he ruled.
+
+1. **The app does not ask for `READ_CONTACTS`** (point 3 below; S5-2 item 6). What was put to him: without the permission, a call from someone saved in the phone's own address book never reaches the app, so a recruiter saved there gets no alert; with it, every call from a personal contact would reach the app and, not being in CallReady, would show "Possible recruiter" while applications are live. He chose to keep recruiters in CallReady only. The app reads no contact list, as SPEC section 8 says.
+2. **The follow-up notification comes at least 10 minutes after the alert** (point 4 below; finding 6). Neither exact-alarm permission is used. SPEC section 6 now says "at least 10 minutes after the alert".
+3. **S5-4's test on the real phone is run with mobile data and Wi-Fi off, not in flight mode** (point 5 below). That is SPEC section 9's wording, and the backlog's S5-4 line now says the same. Wi-Fi is off during the run, so it cannot be watched over wireless debugging; the logs are read afterwards.
+
+Still his to rule, each after a test on the phone:
+
+- **Withheld calls** (point 1 below): what to do if S5-4 shows that a withheld call never reaches the service.
+- **How the service stays active after it answers "allow"** (finding 2), and whether any candidate may start before the answer, which touches the hard rule "It always responds "allow" first, then notifies."
+
 ## Points for the SPEC and the backlog (for Benjamin; this note changes nothing)
+
+[8 December 2026: points 3, 4 and 5 were ruled the same day. See "Benjamin's rulings" above. Point 1 is still open.]
 
 1. **SPEC section 6, row 3 of the table (withheld number).** If S5-4 item 8 shows the service is never bound for a withheld call, the row cannot be met by the screening service. Options, none chosen:
    - Mark the row as not possible on Android. That also changes SPEC section 9 item 2 ("A call from an unknown or withheld number shows the live-applications alert."), the backlog's S5-4 line ("with a saved, an unknown and a withheld number"), and the demo calls table in `demo-data/README.md` ("Withheld number", "Same as unknown"). It bears on section 9's "CR-03 is never cut."

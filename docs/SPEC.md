@@ -102,7 +102,7 @@ Rules:
 - "Not a job call" dismisses the alert and records nothing.
 - The prep card opened from a call uses a compact layout: role, employer, date applied, three key requirements, pitch, questions to ask.
 
-To verify against current Android documentation and on the real phone before building: whether screening fires for numbers in the phone's contacts and what permission changes that; how long the service has to respond; whether the notification shows over the incoming-call screen on this phone; the notification permission flow on Android 13 and later; whether call end can be detected without extra sensitive permissions (fallback: a follow-up notification 10 minutes after the alert).
+To verify against current Android documentation and on the real phone before building: whether screening fires for numbers in the phone's contacts and what permission changes that; how long the service has to respond; whether the notification shows over the incoming-call screen on this phone; the notification permission flow on Android 13 and later; whether call end can be detected without extra sensitive permissions (fallback: a follow-up notification at least 10 minutes after the alert).
 
 ## 7. Architecture
 
