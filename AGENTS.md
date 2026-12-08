@@ -50,7 +50,7 @@ Windows 11 with PowerShell. Use Windows-style commands. Memory is short: 24 GB.
 
 Three things you never do, whatever a ticket says:
 
-1. **Never touch the Docker project `callready-hosted`.** It is Benjamin's real local instance, with real secrets and, after S3-4d, his real data. No `down`, `down -v`, `rm`, `volume rm`, rebuild or restart. Never read or print `backend/deploy/.env`. If a ticket needs something done to the instance, write the command for Benjamin and he runs it.
+1. **Never touch the Docker project `callready-hosted`.** It is Benjamin's real local instance, with real secrets and, after S3-4d, his real data. No `down`, `down -v`, `rm`, `volume rm`, rebuild or restart. Never read or print `backend/deploy/.env`. Never read its data or its environment either (Benjamin's ruling of 8 December 2026, C-25): on that project, no `docker exec`, `docker cp` or `docker logs`; no `docker inspect` without a `--format` that names the fields you want, and never the container's environment; no `docker compose config` other than `--quiet`; and open nothing under `%LOCALAPPDATA%\CallReady\backups` except a set's `manifest.json`. "Read-only commands are always allowed", above, does not cover these. If a ticket needs something done to the instance, write the command for Benjamin and he runs it.
 2. **Never touch the container on port 5432** (`kmp_prototype-db-1`) or its databases. It belongs to another project. CallReady's development database is `callready-db-1` on 127.0.0.1:5433.
 3. **Never run a migration against the development database `callready`.** Benjamin migrates it himself. Builders and tests use a throwaway or test database.
 

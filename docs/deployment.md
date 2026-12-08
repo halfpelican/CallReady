@@ -41,6 +41,11 @@ written here.
   Docker Desktop must be running and you logged on at that time." And: "Your real data still waits.
   S3-4d, the security check of this local setup, comes before you load your resume, job ads or
   contacts."
+- **Since then, the same day (S3-4d, C-25).** He started the backup task by hand, and
+  `ops.py verify` called its set whole; the first scheduled nightly run was still to come (03:30 on
+  9 December 2026). `security-reviewer` checked the running instance with
+  read-only commands; with the output of the three commands he ran and his rulings 1 to 3 in C-25,
+  he may load real data into it.
 - **The phone test of section 15: done, 8 December 2026, and not part of that tick.** The tick did
   not wait for it; he runs it before S4-2 relies on that way (Benjamin's ruling 9 of 7 December
   2026, C-22). It passed, with the phone's browser, and he accepted `adb reverse tcp:8443 tcp:8443`
@@ -606,16 +611,23 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   adb's connection; wireless debugging is TLS over TCP (E5, adb's developer notes).
 - **Never open `https://localhost:8443` in a browser on this machine.** Its cookies would collide
   with the development server's at `localhost` (C-21, finding 6).
-- **(B) After each session** (the security review of S3-4a, round 2; ruling 11): remove the reverse
-  and disconnect,
+- **(B) While a reverse stands** (Benjamin's ruling 4 of 8 December 2026, C-25): the phone is on the
+  home Wi-Fi only, and its mobile data is switched off, until the test from outside the home network
+  (check 3) has been run once. On 8 December 2026 the phone had two global IPv6 addresses on
+  mobile-network interfaces, and whether port 8443 answers there from the internet was not tested.
+- **(B) After each session** (the security review of S3-4a, round 2; ruling 11; Benjamin's rulings 3
+  and 4 of 8 December 2026, C-25): remove the reverse, disconnect and stop adb's server,
 
   ```powershell
   $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   & $adb reverse --remove-all
   & $adb disconnect
+  & $adb kill-server
   ```
 
-  and Wireless debugging switched off on the phone. Do not tick "Always allow on this network";
+  and Wireless debugging switched off on the phone. adb's server is stopped because it listens on
+  this machine's loopback, which by the S3-4d review's inference the server container can reach
+  (C-25, ruling 3). Do not tick "Always allow on this network";
   forget pairings no longer used; and never start adb with `-a`, which makes the adb server on this
   machine listen on every interface (E5, source).
 
@@ -789,8 +801,9 @@ address is `192.0.2.10` and the phone's `192.0.2.20`.
    backend\.venv\Scripts\python.exe backend\deploy\ops.py up --lan
    ```
 
-7. **S3-4d** confirms the rules, and shows a second device on the home network refused (S3-4d,
-   item 3). Check the rules again after every Docker Desktop update (section 21): whether an update
+7. **Before the way is used,** `security-reviewer` confirms the rules and shows a second device on
+   the home network refused (C-21, S3-4d item 3, which did not apply while the port was shut, C-25;
+   S4-2 item 8). Check the rules again after every Docker Desktop update (section 21): whether an update
    turns its own rules back on is not established (C-22, B1).
 
 **Undo, in this order.**

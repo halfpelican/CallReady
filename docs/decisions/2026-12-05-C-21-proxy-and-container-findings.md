@@ -226,6 +226,15 @@ Items 7 to 12 are `security-reviewer`'s, from its two rounds on S3-4a (7 Decembe
 12. `backend/deploy/.env` joins the files that agents never read: it will hold the real `SECRET_KEY`, database
     password and provider keys. The rule is Benjamin's to word.
 
+[8 December 2026, S3-4d: each of the twelve items is closed in C-25, which has the review, the output of the
+three commands Benjamin ran, and his five rulings. Done with evidence: 1, 4, 6, 8, 9, 10 and 12. Partly done: 11. Accepted
+by his ruling: 2 and 5. Does not apply, because the port is not open to the home network: 3. Item 7: Docker
+Desktop's rules and `adb.exe`'s are off; `studio64.exe` keeps its rules; and Benjamin ruled that he
+disables `node.exe`'s and `code.exe`'s, which was not yet done when C-25 was written (S4-2, item 11). Item 11: the set made when
+Benjamin started the backup task by hand is verified in full, and that task and the hourly one ran with
+result 0; no scheduled night had passed and the two other daily tasks had not run. The rest is carried to
+S4-2, item 12. Item 3: if the port is ever opened, its check is made then (S4-2, item 8).]
+
 **S3-4b**
 
 1. With the machine size chosen, decide whether the account limits come down (C-13: 2,000 applications, 50 contacts each,
@@ -282,6 +291,16 @@ Items 7 to 10 are `security-reviewer`'s, from its two rounds on S3-4a (7 Decembe
 10. For S3-6's restore onto the server: only an authenticated set is restored, after `restore --check-only`; the
     target has a new `SECRET_KEY` and database password; a target whose restore failed is never started; and
     `ops.py up` cannot run while a restore runs.
+
+Items 11 to 13 are `security-reviewer`'s, from S3-4d (8 December 2026; C-25).
+
+11. The server is deployed from a fixed tag or a clean checkout, and its scheduled commands run with the
+    system's Python. On Benjamin's machine the tasks run `ops.py` from the working tree and the proxy mounts
+    the working tree's `Caddyfile`, so whatever is in the tree runs against real data at the next task or the
+    next start.
+12. Backups run from a scheduler that does not depend on a desktop session. On his machine no backup is made
+    on a night when Docker Desktop is not running or he is not logged on; the task's last run time shows it.
+13. `host.docker.internal` does not exist by default on Linux; nothing adds it.
 
 **S3-5**
 
@@ -378,6 +397,10 @@ Items 20 to 22 are `security-reviewer`'s, from its two rounds on S3-4a (7 Decemb
 22. Items 1 and 9 of this list, a signed-out client's large or slow requests, are settled before any way in
     from the home network or the phone is used. While a reverse stands, the phone passes other devices'
     requests to this machine's HTTPS port (C-22, E5, by adb's source).
+    [8 December 2026, S3-4d: not settled, while C-22's ruling 11 makes the phone's reverse the way in.
+    `security-reviewer` asks for Benjamin's word on this before S4-2 relies on that way (S4-2, item 9).]
+23. The proxy advertises HTTP/3 (`Alt-Svc`) while only TCP is published. Whether UDP 443 is published on the
+    VM is decided (`security-reviewer`, S3-4d).
 
 **S4-2**
 
@@ -407,7 +430,21 @@ phone's USB port is broken (C-22, rulings 2, 8 and 9).
 7. A new proxy data volume makes a new root certificate (S3-4a's proving run), so the debug build is built
    again with it.
 8. The home Wi-Fi way, if it is ever used, is opened for a test session and undone the same day. The profile of
-   its firewall rule is Benjamin's to rule then (C-22, ruling 8).
+   its firewall rule is Benjamin's to rule then (C-22, ruling 8). Before it is used, `security-reviewer` shows a
+   second device on the home network refused (S3-4d, item 3, which did not apply while the port was shut).
+
+Items 9 and 10 are `security-reviewer`'s, from S3-4d (8 December 2026; C-25).
+
+9. Benjamin says whether S3-5's item 22, a signed-out client's large or slow requests, must be settled before
+   the phone's reverse is relied on with real data in the instance.
+10. The test from outside the home network is run once: with a reverse standing and the phone's mobile data
+    on, port 8443 at a global IPv6 address of the phone is tried from a device elsewhere. Until then his
+    ruling 4 in C-25 keeps mobile data off while a reverse stands.
+11. `node.exe`'s and `code.exe`'s inbound Allow rules on the Public profile are read again. Benjamin ruled on
+    8 December 2026 that he disables them (C-25, ruling 5); the four rules still read as enabled when C-25
+    was written.
+12. On Benjamin's machine, after their first scheduled runs, each of the four tasks' last result and last run
+    time is read (S3-4d, item 11's remainder; C-25). Benjamin placed it here on 8 December 2026.
 
 ## How this was read
 

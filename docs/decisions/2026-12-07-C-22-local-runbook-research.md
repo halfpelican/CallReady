@@ -624,7 +624,7 @@ Added by the orchestrator. Benjamin followed `docs/deployment.md` on his real in
 - **He reported all of them done:** the fresh-start check and Docker Desktop's rules step, `make-env` and the two provider keys, the real run, the Firefox profile and the browser checks, the two accounts, and registering the tasks.
 - **What the orchestrator saw on 8 December 2026,** reading and changing nothing: the three `callready-hosted` containers up, with only the proxy publishing, on 127.0.0.1 ports 8443 and 8080; the six volumes; four scheduled tasks registered, the hourly one having run once with result 0 and a repetition of one hour; and his root `.pem` copy and the saved firewall-rule file under `%LOCALAPPDATA%\CallReady`. It did not read `deploy/.env`, the accounts, or the firewall rules themselves.
 - **So S3-4a's backlog line is ticked in the ticket's second commit.**
-- **Still open, in his words:** "The first nightly backup has not run yet. It is due at 03:30, and Docker Desktop must be running and you logged on at that time." And: "Your real data still waits. S3-4d, the security check of this local setup, comes before you load your resume, job ads or contacts."
+- **Still open, in his words:** "The first nightly backup has not run yet. It is due at 03:30, and Docker Desktop must be running and you logged on at that time." And: "Your real data still waits. S3-4d, the security check of this local setup, comes before you load your resume, job ads or contacts." [8 December 2026, S3-4d: the second is closed by C-25. Benjamin started the backup task by hand and `ops.py verify` called its set whole; the first scheduled nightly run was still to come.]
 
 ### The phone test (the runbook's section 15), with the phone's browser
 

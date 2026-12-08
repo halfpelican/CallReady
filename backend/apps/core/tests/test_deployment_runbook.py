@@ -222,9 +222,23 @@ def test_the_phone_test_is_recorded_check_by_check_and_the_hygiene_after_each_se
     ):
         assert fact in record, fact
     text15 = flat(fifteen)
-    for step in ("& $adb reverse --remove-all", "& $adb disconnect", "Wireless debugging switched off",
+    for step in ("& $adb reverse --remove-all", "& $adb disconnect", "& $adb kill-server",
+                 "Wireless debugging switched off",
+                 "the phone is on the home Wi-Fi only, and its mobile data is switched off, until the test "
+                 "from outside the home network (check 3) has been run once",
                  "Do not tick \"Always allow on this network\"", "never start adb with `-a`"):
         assert step in text15, step
+    # The after-session block itself ends by stopping adb's server (C-25, ruling 3): "kill-server"
+    # appears elsewhere in section 15 too, so the block's own lines are pinned.
+    after = fifteen[fifteen.index("**(B) After each session**"):]
+    start = after.index("```powershell")
+    block = after[start: after.index("```", start + 3)]
+    assert [line.strip() for line in block.splitlines()[1:] if line.strip()] == [
+        '$adb = "$env:LOCALAPPDATA\\Android\\Sdk\\platform-tools\\adb.exe"',
+        "& $adb reverse --remove-all",
+        "& $adb disconnect",
+        "& $adb kill-server",
+    ]
     # A Wi-Fi drop: wait for the offline entry, never "disconnect it" as the fix.
     assert ("If the reverse answers \"more than one device/emulator\", the old entry is still listed as offline. "
             "Wait, and run `& $adb devices` again until it is gone") in text15

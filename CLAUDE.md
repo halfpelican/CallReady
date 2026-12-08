@@ -104,7 +104,7 @@ Gemini holds the orchestrator's seat (Benjamin's rulings of 8 December 2026; C-0
 - Registration is closed in any deployment reachable from the internet (C-06). Anything that could reopen it goes to `security-reviewer`.
 - The server stays multi-role in code. Do not remove or bypass RBAC, permission-scoped retrieval or the dual-role tests to save time.
 - Do not add features outside `docs/SPEC.md`.
-- The Docker project `callready-hosted` on this machine is Benjamin's real local instance. No agent stops, removes, rebuilds or restarts it, or reads `backend/deploy/.env`. A step the instance needs is written out for Benjamin to run.
+- The Docker project `callready-hosted` on this machine is Benjamin's real local instance. No agent stops, removes, rebuilds or restarts it, or reads `backend/deploy/.env`. No agent reads its data or its environment either (Benjamin's ruling of 8 December 2026, C-25): on that project no agent runs `docker exec`, `docker cp` or `docker logs`, `docker inspect` without a `--format` that names the fields it wants and never the container's environment, or `docker compose config` other than `--quiet`; and no agent opens anything under `%LOCALAPPDATA%\CallReady\backups` except a set's `manifest.json`. A step the instance needs is written out for Benjamin to run.
 
 ## Android conventions
 
