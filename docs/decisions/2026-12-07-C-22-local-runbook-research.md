@@ -2,7 +2,7 @@
 
 Date: 2026-12-07
 Researched by: `docs-researcher` for S3-4a
-Status: Research for S3-4a by `docs-researcher`, sections A to G. "Benjamin's rulings", "What S3-4a built" and "The proving run", at the end, were added by the orchestrator on 7 December 2026
+Status: Research for S3-4a by `docs-researcher`, sections A to G. "Benjamin's rulings", "What S3-4a built" and "The proving run", at the end, were added by the orchestrator on 7 December 2026, and "Benjamin's own steps and his phone test" on 8 December 2026
 Affects: CR-07; C-20, C-21; S3-4a, S3-4d, S4-2. The research (A to G) installed, started and changed nothing, ran no command on this machine and wrote no file but this note. The proving run, at the end, ran on a throwaway stack on this machine
 
 ## What was asked
@@ -562,6 +562,7 @@ Added by the orchestrator. `django-backend` designed the runbook, the backup job
 8. **The firewall rule for the home Wi-Fi way.** He ruled in two parts, after the research on `adb reverse` over wireless debugging (E5 above). First, the first way used for his phone is wireless debugging with `adb reverse`, once he has tried it on the phone: E5 lists five checks, which are his own steps. Until then the way rests on adb's source code and not on documentation, and has not been tried on his phone. It needs no inbound firewall rule on this machine. By E5, while the reverse is up the phone listens on the port on every interface, so the reason ruling 2 gave for the cable way, that it opens nothing to the network, does not hold for `adb reverse` by cable or without one; and the reverse must be issued again whenever the connection drops. The home Wi-Fi way stays built and shut as the fallback. Second, the profile of the firewall rule for the home Wi-Fi way is decided only if that way is needed. C-21's item 3 words the rule on the Private profile. `security-reviewer` and `requirements-auditor` each read this machine's network as Public in S3-4a, on which a Private-profile rule does nothing. The reviewer counted 48 other inbound Allow rules that switching the network to Private would turn on, and recommends keeping the network Public with the rule limited to the HTTPS port, the phone's address, this machine's LAN address and Docker's program. Before the research Benjamin had said that if `adb reverse` did not work, the Wi-Fi rule would be the phone's only local way in and he would choose Private. The runbook's step names both options and is not decided.
 9. **The phone test is not one of the steps that S3-4a's backlog tick waits for.** He runs it before S4-2 relies on that way. The backlog line asks that the runbook record how the phone reaches the server, and the app cannot reach any server before S4-2. He ruled this after the audit's second round found the runbook attributing it to him before he had said it. Reading Docker Desktop's disk-image location, a step of his in the runbook's section 1, is not one of ruling 7's steps either: by the orchestrator's reading, not his ruling, it belongs to S3-4d's review.
 10. **After both reviews failed a second round: fix, `security-reviewer` confirms the fix of the backup defect alone, then commit.** The audit's second round failed on three sentences, and the security review's on a defect the first round's fixes had introduced ("What S3-4a built", below) and on additions to the phone checks. There was no third audit round: the orchestrator applied the auditor's replacement sentences.
+11. **`adb reverse tcp:8443 tcp:8443` is his phone's way in (8 December 2026, after his phone test).** In his words: "I accept adb reverse tcp:8443 tcp:8443, which listens on every interface of the phone, as my phone's way in. The reverse is removed and Wireless debugging switched off after each session. The home Wi-Fi way stays built and shut, and no firewall rule is made. localhost stays in both .env lines." So the profile of the home Wi-Fi rule (ruling 8) needs no ruling: if that way is ever opened, it is his to rule then.
 
 **Taken by the orchestrator as defaults under his go-ahead for S3-4a, from the builder's recommendations and the two reviews, and reported to him:**
 
@@ -613,3 +614,34 @@ Run by `django-backend` on a throwaway `callready-hosted` stack on this machine:
 - **Removals.** The orchestrator removed the throwaway stack by the label check of ruling 5: four times: between the first backup and the first restore; after the reviews' first round, before the second restore; after their second round, before the last restore; and at the end, before S3-4a was committed. Each time the check listed three containers, six volumes and two networks under `callready-hosted`, as the builder's inventory did, and nothing of the `callready` project or of the other checkouts was touched. After the last removal the orchestrator deleted the throwaway `deploy/.env`, the scratch copies of the synthetic passwords, tokens, certificates and backup sets, the reviewer's scratch folder, and the empty `%LOCALAPPDATA%\CallReady` folder that the proving backups had made for their pause marker. The builder's logs, which the runbook cites by run number, were kept outside the repository.
 
 **Not run, and marked "not established" in the runbook:** Benjamin's own steps (ruling 7); anything on a phone; binding an address the machine does not hold (A5); a paused container across a restart of Docker Desktop; what the Docker command returns with Docker Desktop stopped; whether a Docker Desktop update turns its firewall rules back on (B1).
+
+## Benjamin's own steps and his phone test (8 December 2026)
+
+Added by the orchestrator. Benjamin followed `docs/deployment.md` on his real instance, guided by another session, and reported to this one. What follows is his report unless it says the orchestrator saw it.
+
+### His steps (ruling 7)
+
+- **He reported all of them done:** the fresh-start check and Docker Desktop's rules step, `make-env` and the two provider keys, the real run, the Firefox profile and the browser checks, the two accounts, and registering the tasks.
+- **What the orchestrator saw on 8 December 2026,** reading and changing nothing: the three `callready-hosted` containers up, with only the proxy publishing, on 127.0.0.1 ports 8443 and 8080; the six volumes; four scheduled tasks registered, the hourly one having run once with result 0 and a repetition of one hour; and his root `.pem` copy and the saved firewall-rule file under `%LOCALAPPDATA%\CallReady`. It did not read `deploy/.env`, the accounts, or the firewall rules themselves.
+- **So S3-4a's backlog line is ticked in the ticket's second commit.**
+- **Still open, in his words:** "The first nightly backup has not run yet. It is due at 03:30, and Docker Desktop must be running and you logged on at that time." And: "Your real data still waits. S3-4d, the security check of this local setup, comes before you load your resume, job ads or contacts."
+
+### The phone test (the runbook's section 15), with the phone's browser
+
+- **Check 0.** Android 16; platform-tools 37.0.1.
+- **Check 1: pass.** `adb reverse tcp:8443 tcp:8443` over wireless debugging was accepted and listed, and `https://localhost:8443/api/auth/lockout-policy` in the phone's browser showed `"registration_open":false` past the certificate warning. Without `https://` typed out, the phone got "Client sent an HTTP request to an HTTPS server". Before `localhost` was added to `CALLREADY_SITE_ADDRESS` and `ALLOWED_HOSTS`, it got "This site can't provide a secure connection".
+- **Check 2.** Screen locked: the connection and the reverse both survived. Wi-Fi off and on: both were lost; Wireless debugging switched itself off and had to be turned on again; the connect port changed; reconnecting needed no new pairing. After the reconnect, the dead entry stayed listed as offline for a short while; while it was listed, `adb reverse` and `adb reverse --list` failed with "more than one device/emulator"; it then cleared by itself, and `adb disconnect` on it answered "no such device". How long it stayed was not measured, and this was seen once. `adb kill-server`: both were lost, and adb did not reconnect by itself.
+- **Check 3.** With `tcp:8443`, `ss -ltn` on the phone showed `*:8443`, and the port answered at the phone's Wi-Fi address from this PC. The loopback form was refused: `adb reverse tcp:localhost:8443 tcp:8443` gave "Invalid source port: 'localhost:8443'". So that form does not exist on this adb, although E5 read adb's source as allowing it. The phone has no global IPv6 address on Wi-Fi and has two on mobile-network interfaces. The test from a device outside the home network was not run.
+- **Check 4.** It does not apply today: the phone runs Android 16, not 17. The app's own request still waits for S4-2's debug build.
+- **Check 5: pass.** With both `adb.exe` inbound rules disabled, connect, reverse, the phone's page and pairing all worked, and Windows showed no prompt. He is leaving those two rules off.
+- **Check 6: pass.** After `adb reverse --remove-all` and `adb disconnect`, port 8443 at the phone's address refused. The phone's paired-devices list shows only this PC.
+- **His decision** is ruling 11.
+
+So E5's two source readings were tested on one phone: `adb reverse` works over wireless debugging, and while the reverse stands the phone listens on every interface. Its third, that `tcp:localhost:PORT` binds the phone's loopback only, could not be tried, because adb refused the form. `security-reviewer` asked in S3-4a to see check 3's result before S4-2 relies on this way; that is C-21's item for S4-2.
+
+### Gaps he found in the runbook, corrected in the second commit
+
+- **Section 3:** the block lost `$backend` when it was moved to an elevated window, and its read-back table was cut off in a window of normal width.
+- **Section 9:** it assumed Firefox was installed; he had to install it.
+- **Section 11, the browser checks:** it never said how to start the development servers, or that the development database is separate and needs its own account; and it signed in before section 12 had made the accounts. The accounts are now section 11 and the browser checks section 12.
+- **Section 15:** adb is not on PATH on this machine, but under the Android SDK's platform-tools folder; and the connect port is not the pairing port, and changes after a reconnect.

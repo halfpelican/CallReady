@@ -177,6 +177,21 @@ yet taken when this was written.
     no python, node or Docker backend process.
 12. Done on the throwaway stack: C-22, "The proving run". Not repeated on the real instance.]
 
+[8 December 2026, after Benjamin's real run; C-22, "Benjamin's own steps and his phone test", has his report
+and what the orchestrator saw. The runbook was renumbered in the same commit: the two accounts are now its
+section 11 and the browser checks its section 12; the numbers in the block above are those of 7 December.
+1. Closed, by his report: section 3's fresh-start check is among the steps he reported done, and the
+   orchestrator had removed the throwaway stack and its `deploy/.env` before S3-4a's first commit (C-22,
+   "The proving run").
+3. The home Wi-Fi way is not in use. His phone test passed, and he accepted `adb reverse tcp:8443 tcp:8443` as
+   the phone's way in (C-22, ruling 11). The step stays written and built, the port shut and no firewall rule
+   made; the rule's profile is not decided because it is not needed. He reported Docker Desktop's rules step
+   done; the orchestrator saw the file that step saves and did not read the rules themselves.
+4. Done, by his report: the root is in a dedicated Firefox profile.
+6. Done: the four tasks are registered, and the hourly one has run once with result 0. The first nightly
+   backup had not run when this was written.
+7. Done, by his report, with the accounts made first.]
+
 **S3-4d**
 
 1. The users table of the local instance holds exactly the two accounts.
@@ -197,6 +212,8 @@ Items 7 to 12 are `security-reviewer`'s, from its two rounds on S3-4a (7 Decembe
    ruling 6). The same reading of this machine's rules found inbound Allow rules on the Public profile, for any
    port from any address, for `adb.exe`, `node.exe`, `code.exe` and `studio64.exe`. They are reviewed against the
    runbook's section 14, which says that nothing but the Compose stack is reachable beyond this machine.
+   [8 December 2026: by Benjamin's report, pairing, connecting and the reverse all worked with `adb.exe`'s two
+   rules disabled, and he left them off (C-22).]
 8. `deploy/.env` holds only the names `.env.example` has and the two provider keys, each value on one line.
 9. No root certificate of Caddy's is in any Windows certificate store, and the copy kept for Firefox is the
    `.pem` file under `%LOCALAPPDATA%\CallReady` (C-22, ruling 1).
@@ -374,6 +391,9 @@ phone's USB port is broken (C-22, rulings 2, 8 and 9).
    in C-22 before S4-2 relies on that way. If it shows `tcp:localhost:8443` listening on the phone's loopback
    only, that form is the one used; `tcp:8443`, which by adb's source listens on every interface of the phone,
    is used only with his acceptance.
+   [8 December 2026: run and recorded (C-22, "Benjamin's own steps and his phone test"). adb 37.0.1 refused
+   the loopback form, and he accepted `tcp:8443` (ruling 11). The test from outside the home network was not
+   run. `security-reviewer` sees the result before S4-2 relies on the way.]
 3. Wireless debugging is off between sessions, "Always allow on this network" is not ticked, old pairings are
    forgotten, and adb is never started with `-a`.
 4. The debug build trusts the local root in a `<domain-config>` for the exact hosts, in the debug source set

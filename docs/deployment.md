@@ -23,24 +23,35 @@ written here.
   with no firewall change; and to show the D-131 refusal, `AI_PROVIDER` in `deploy\.env` was
   changed for one step and put back, its hash checked (runs 16 and 35b). Runs 01 to 23 started the
   stack with Compose's own `up -d` through `$dc`, before `ops.py up` existed; the runs from 25 on
-  use `ops.py up`. Every other command
-  of sections 2 to 19 that the run executed is the command as written here, at times with a pipe or
-  a `--format` added that only shortened what it printed. Benjamin's own steps were not run.
-- **Benjamin's own steps, still to do** (S3-4a is committed with its backlog line left unticked, and
-  the line is ticked in a second commit once these are done; Benjamin's word of 7 December 2026,
-  C-22): the real `deploy\.env` and its two keys (section 4); Docker Desktop's rules step (section 3);
-  the real run (sections 5 to 10); the Firefox profile (section 9) and the browser checks
-  (section 11); the two accounts (section 12); and registering the tasks (section 17).
-- **Also his, and not part of that tick: the phone test of section 15.** The tick does not wait for
-  it; he runs it before S4-2 relies on that way
-  (Benjamin's ruling 9 of 7 December 2026, C-22). The first way used, which that test tries, is his
-  ruling 8 of the same day (C-22).
+  use `ops.py up`. Every other command of sections 2 to 19 that the run executed is the command as
+  written here, at times with a pipe or a `--format` added that only shortened what it printed.
+  Benjamin's own steps were not part of that run.
+- **Benjamin's own steps: done, 8 December 2026.** S3-4a was committed with its backlog line left
+  unticked, to be ticked in a second commit once these were done (Benjamin's word of 7 December
+  2026, C-22). On 8 December 2026 he reported all of them done: Docker Desktop's rules step
+  (section 3) and the real run of sections 3 to 10, the real `deploy\.env` and its two keys
+  (section 4) among them; the Firefox profile (section 9); the two accounts (section 11); the
+  browser checks (section 12); and registering the tasks (section 17). The orchestrator saw the
+  stack running; the four tasks registered, the hourly one having run once with result 0 and a
+  repetition of one hour; and the root's `.pem` file and the saved firewall-rule file under
+  `%LOCALAPPDATA%\CallReady`. So S3-4a's backlog line is ticked in that second commit. The faults he
+  found in this runbook on the way are corrected in it, each where it occurs (sections 3, 9, 11, 12
+  and 15).
+- **Still open, in his words:** "The first nightly backup has not run yet. It is due at 03:30, and
+  Docker Desktop must be running and you logged on at that time." And: "Your real data still waits.
+  S3-4d, the security check of this local setup, comes before you load your resume, job ads or
+  contacts."
+- **The phone test of section 15: done, 8 December 2026, and not part of that tick.** The tick did
+  not wait for it; he runs it before S4-2 relies on that way (Benjamin's ruling 9 of 7 December
+  2026, C-22). It passed, with the phone's browser, and he accepted `adb reverse tcp:8443 tcp:8443`
+  as his phone's way in (his ruling 11 of 8 December 2026, C-22). The first way used, which that
+  test tried, is his ruling 8 (of 7 December 2026, C-22).
 - **Not part of that tick either: section 1's reading of Docker Desktop's disk-image location.** It
   is for S3-4d's review of where the data lives, and does not hold up the tick.
 
 Contents: 1 What runs where · 2 Before you start · 3 A fresh start · 4 Secrets and the provider ·
 5 Check before anything starts · 6 Build · 7 The first migrate · 8 Start and look ·
-9 The certificate · 10 Smoke checks · 11 Browser checks · 12 The two accounts ·
+9 The certificate · 10 Smoke checks · 11 The two accounts · 12 Browser checks ·
 13 What Docker Desktop does to client addresses · 14 Nothing but the stack beyond this machine ·
 15 How the phone reaches the server · 16 Opening the port to the home network ·
 17 Scheduled commands · 18 Backups · 19 Restore · 20 The demo set · 21 Stop, update, and the VM ·
@@ -121,21 +132,30 @@ procedure with its label check, never a step of this runbook.
 of 7 December 2026, C-22). The security review of S3-4a found Docker Desktop's two inbound Allow rules
 enabled on the Public profile, for any port from any address; only the 127.0.0.1 binding and the
 pre-start check stand in front of them. Docker documents nothing about which rules it creates or
-when (C-22, B1). In an elevated PowerShell, this saves the rules' state, turns off the inbound Allow
-rules for Docker Desktop's backend program (never a Block rule), and reads them back:
+when (C-22, B1). Open an elevated PowerShell (Run as administrator) and paste the whole block. It
+saves the rules' state, turns off the inbound Allow rules for Docker Desktop's backend program
+(never a Block rule), and reads them back:
 
 ```powershell
 $backend = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\com.docker.backend.exe"
 New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\CallReady" | Out-Null
 Get-NetFirewallApplicationFilter -Program $backend | Get-NetFirewallRule | Select-Object Name, DisplayName, Enabled, Direction, Action, Profile | Export-Csv "$env:LOCALAPPDATA\CallReady\docker-firewall-before.csv" -NoTypeInformation
 Get-NetFirewallApplicationFilter -Program $backend | Get-NetFirewallRule | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' } | Disable-NetFirewallRule
-Get-NetFirewallApplicationFilter -Program $backend | Get-NetFirewallRule | Format-Table Name, DisplayName, Enabled, Direction, Action, Profile
+Get-NetFirewallApplicationFilter -Program $backend | Get-NetFirewallRule | Format-List DisplayName, Enabled, Direction, Action, Profile
 ```
 
+- **The block is whole, and its read-back is a list.** Benjamin's finding of 8 December 2026, in his
+  words: "the block loses $backend when moved to an elevated window, and its read-back table
+  truncates on a normal-width window". An elevated window is a new session, with none of the
+  variables of the window used so far (`$dc` included), and it starts in another folder. So the block
+  defines `$backend` on its first line and names every path in full, and every other block in this
+  runbook that uses `$backend` defines it on its own first line too.
 - `$backend` is this machine's per-user install path, checked on this machine in S3-4a: the file is
   there, and there is none under `%ProgramFiles%` (run 24).
-- The last command must show every inbound Allow rule with `Enabled` `False`. Block rules, if any,
-  are left as they were.
+- **What the last command must show:** one group of lines for each of the program's rules, one field
+  to a line, so nothing is cut off. Every rule whose `Direction` is `Inbound` and `Action` is `Allow`
+  shows `Enabled : False`. The security review of S3-4a found two such rules on this machine on
+  7 December 2026, both on the Public profile. Block rules, if any, are left as they were.
 - **S3-4d confirms the rules are off before real data is loaded.** Section 10, once the stack is up,
   shows the loopback port still answering; whether it needs any of those rules is not established.
 - **To put them back as they were** (elevated):
@@ -303,15 +323,24 @@ The file is PEM text either way. It is named `.pem`, not `.crt`, because opening
 Windows shows the certificate viewer with its Install button, which leads to the Windows store
 (the security review of S3-4a). Firefox imports a `.pem` file.
 
-1. **(B) A Firefox profile for CallReady alone.** In Firefox's profile manager (`about:profiles`),
-   create a profile named `CallReady`, and in it: Settings → Privacy & Security → Certificates →
-   View Certificates → Authorities → Import, the file above, trusted to identify websites. Firefox
-   keeps a profile's imported trust anchors in that profile's `cert9.db` (C-22, D1); that the import
-   reaches nothing else follows from that and is not stated in Mozilla's words (D1). Use this profile
-   for CallReady alone: the instance, and the development front end for section 11's check.
-2. **(B) The phone's debug build** trusts the root from outside the repository (S4-2; C-21's S4-2
+1. **(B) Firefox installed first.** This step assumes Firefox is on this machine; if it is not,
+   installing it, from Mozilla, is Benjamin's own step (his finding of 8 December 2026: "assumes
+   Firefox is installed; I had to install it").
+2. **(B) A Firefox profile for CallReady alone.** **The result must be** a Firefox profile named
+   `CallReady`, used for CallReady alone (the instance, and the development front end for section
+   12's check), with the file above imported into that profile's own certificate store as an
+   authority trusted to identify websites. Firefox keeps a profile's imported trust anchors in that
+   profile's `cert9.db` (C-22, D1); that the import reaches nothing else follows from that and is not
+   stated in Mozilla's words (D1). **The clicks are not established:** C-22 names only Settings →
+   Privacy & Security → Certificates as the place of Firefox's certificate settings (D1, from
+   Firefox 120's release notes), and Mozilla's support pages on profiles and on certificate
+   authorities did not render when C-22 read them. The usual route, unconfirmed here: create the
+   profile in Firefox's profile manager (`about:profiles`), open Firefox in it, then Settings →
+   Privacy & Security → Certificates → View Certificates → Authorities → Import. Benjamin made the
+   profile on 8 December 2026; the route he took was not recorded.
+3. **(B) The phone's debug build** trusts the root from outside the repository (S4-2; C-21's S4-2
    item 1). Release builds trust no local authority (ruling 2 of 5 December 2026).
-3. **curl** takes the file each time with `--cacert`, and on Windows also needs
+4. **curl** takes the file each time with `--cacert`, and on Windows also needs
    `--ssl-revoke-best-effort`, because the local authority publishes no revocation information
    (C-21, smoke check 3).
 
@@ -338,23 +367,12 @@ Expected (runs 08 and 24):
 
 The same commands are S3-4d's item 6 on the running local instance.
 
-## 11. Browser checks (C-21's S3-4a item 7) (B)
-
-In the `CallReady` Firefox profile, once the root is trusted there:
-
-1. Open `https://callready.localhost:8443` and sign in.
-2. With the development front end running at `http://localhost:5173`, sign in there too. Both must
-   stay signed in: the two names keep their cookies apart (C-21, finding 6).
-3. Note whether the page opens at all. The name resolves to `::1` as well as `127.0.0.1` (C-21,
-   smoke check 9), and the proxy binds 127.0.0.1 only. Whether Firefox falls back is not
-   established.
-
-Record each result for C-22 and S3-4d. No agent can run this section.
-
-## 12. The two accounts (C-19, items 13 to 15) (B)
+## 11. The two accounts (C-19, items 13 to 15) (B)
 
 Registration is closed, so both accounts are made from the command line, and the second one's role
-is then set on the role-management page.
+is then set on the role-management page. This section comes before the browser checks of section
+12, whose first step signs in with one of these accounts (Benjamin's finding of 8 December 2026: the
+runbook "signs in before section 12 has made the accounts", as the two were numbered then).
 
 ```powershell
 docker @dc run --rm server python manage.py createsuperuser
@@ -382,6 +400,29 @@ docker @dc run --rm server python manage.py createsuperuser
 **The procedure from now on (C-19, item 14):** the Administrator account owns no applications,
 uploads nothing and signs no phone in. The Applicant account is the one for daily use and for the
 phone.
+
+## 12. Browser checks (C-21's S3-4a item 7) (B)
+
+In the `CallReady` Firefox profile, once the root is trusted there (section 9) and the two accounts
+exist (section 11):
+
+1. Open `https://callready.localhost:8443` and sign in with one of section 11's accounts.
+2. **The development front end, beside it.** Start the two development servers, the API and the
+   front end, each in its own window, as `backend/README.md` says under "Running the application",
+   and open `http://localhost:5173` in the same profile. **The development database is a separate
+   database** (section 1: `callready` on 127.0.0.1:5433), so the instance's accounts are not in it:
+   this step needs an account of its own there, made with `manage.py createsuperuser` from
+   `backend`, as `backend/README.md` says under "First-run accounts". The tests and the agents use
+   that database too (section 1), so give that account an example address and put no real data in
+   it. Sign in there too. Both must stay signed in: the two names keep their cookies apart (C-21,
+   finding 6).
+3. Note whether the page opens at all. The name resolves to `::1` as well as `127.0.0.1` (C-21,
+   smoke check 9), and the proxy binds 127.0.0.1 only. Whether Firefox falls back is not
+   established.
+
+Benjamin's finding of 8 December 2026, for this section as it stood: it "never says how to start
+the development servers, or that the development database is separate and needs its own account".
+Record each result for C-22 and S3-4d. No agent can run this section.
 
 ## 13. What Docker Desktop does to client addresses (C-21's S3-4a items 2 and 10)
 
@@ -425,120 +466,209 @@ development database is one of them. S3-4d records whether that is accepted.
 
 ## 15. How the phone reaches the server
 
-The app cannot reach any server until S4-2 restores its INTERNET permission (C-20). Nothing in this
-section has been tried with a phone or an emulator; S4-2 proves it. The transport is HTTPS in every
-way (Benjamin's ruling 2 of 5 December 2026): Caddy ends TLS on this machine with a certificate from
-its local authority, and passes the request to Waitress over plain HTTP on the stack's own `edge`
-network, which never leaves this machine.
+The app cannot reach any server until S4-2 restores its INTERNET permission (C-20). Benjamin's phone
+reached the server with its browser on 8 December 2026, by way 1 below (his test); the app's own
+request waits for S4-2's debug build. The transport is HTTPS in every way (Benjamin's ruling 2 of
+5 December 2026): Caddy ends TLS on this machine with a certificate from its local authority, and
+passes the request to Waitress over plain HTTP on the stack's own `edge` network, which never leaves
+this machine.
 
-**The first way used: wireless debugging with `adb reverse`, once Benjamin has tried it on his
-phone** (Benjamin's ruling 8 of 7 December 2026, C-22). His phone cannot use a cable: its USB port is
-broken, with no charge and no data (his word of 7 December 2026, after ruling 2; C-22). Until his
-test below, this way rests on adb's source code (C-22, E5), not on documentation, and has not been
-tried on his phone. The home Wi-Fi way (4, and section 16) stays built and shut as the fallback: no
-firewall rule is made unless his test shows that `adb reverse` does not work.
+**The way in use: wireless debugging with `adb reverse`, the phone's side `tcp:8443`** (Benjamin's
+ruling 8 of 7 December 2026, C-22, and his ruling 11 of 8 December 2026, C-22). His phone cannot use
+a cable: its USB port is broken, with no charge and no data (his word of 7 December 2026, after
+ruling 2; C-22). His test of 8 December 2026, below, passed with the phone's browser. Ruling 11, in
+his words: "I accept adb reverse tcp:8443 tcp:8443, which listens on every interface of the phone,
+as my phone's way in. The reverse is removed and Wireless debugging switched off after each
+session. The home Wi-Fi way stays built and shut, and no firewall rule is made. localhost stays in
+both .env lines." So the home Wi-Fi way (4, and section 16) is not in use and no firewall rule is
+made for it, and `localhost` stays in `CALLREADY_SITE_ADDRESS` and `ALLOWED_HOSTS` on his instance.
+
+**adb on this machine.** On 8 December 2026 `adb` was not on PATH here but under the Android SDK's
+platform-tools folder (Benjamin's note); on this machine that is
+`%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`, Android Studio's default SDK folder, where
+`requirements-auditor` saw the file on 8 December 2026.
+So every block below defines `$adb` on its first line, as section 2 defines `$dc`, and calls it with
+`&`. The second line of this one prints adb's own version information, and fails at once if the
+path is wrong:
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb version
+```
 
 **1. Wireless debugging, with `adb reverse`.** Each statement is marked by what supports it.
 
-- **Pairing and connecting, without a cable** (E5, documentation). Wireless debugging needs
-  Android 11 or later on the phone, and the phone and this machine on the same wireless network.
-  **(B)** On the phone: Developer options (tap Build number seven times), then Wireless debugging,
-  which shows an address, a port and a pairing code. On this machine: `adb pair <address>:<port>`
-  with that code, then `adb connect <address>:<port>` with the connection port the phone shows,
-  which is another, random port. Typing the address and port this way does not need mDNS.
+- **(B) Pairing, once, without a cable** (E5, documentation). Wireless debugging needs Android 11 or
+  later on the phone, and the phone and this machine on the same wireless network. On the phone:
+  Developer options (tap Build number seven times), then Wireless debugging, then its pairing-code
+  dialog, which shows an address, a **pairing port** and a pairing code. The pairing port is for
+  `pair` only:
+
+  ```powershell
+  $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+  & $adb pair <address>:<pairing port>
+  ```
+
+  Typing the address and port this way does not need mDNS (E5). After a reconnect, Benjamin's
+  phone needed no new pairing (his test, check 2).
+- **(B) Connecting, each session** (E5, documentation; Benjamin's test). **The connect port is not
+  the pairing port.** The Wireless debugging screen itself shows the address and a different port,
+  the **connect port**, and that port changes after a reconnect (his test, check 2). Read it off
+  that screen each time:
+
+  ```powershell
+  $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+  & $adb connect <address>:<connect port>
+  & $adb devices
+  ```
+
 - **Who connects to whom** (E5). The phone listens and this machine connects out to it (E5,
   documentation); the reverse travels inside that connection, and on this machine it ends at
   127.0.0.1 (E5, source). So this machine needs no inbound firewall rule for it. That follows from the
-  protocol as read; no page says it in words (E5). On 7 December 2026 this machine already had two
-  inbound Allow rules for `adb.exe` on the Public profile, TCP and UDP, any port, any address, made by
-  Windows' first-listen prompt (`security-reviewer`, S3-4a), so Windows will not ask about it while
-  they stand: check 5 below.
-- **The reverse** (E5, source). **(B)** For the test, `adb reverse tcp:8443 tcp:8443`;
-  `adb reverse --list` shows it; `adb reverse --remove tcp:8443` takes it away. Which form is used
-  afterwards follows from check 3 ("What follows", below). A connection to port 8443 on the phone is
-  then carried to 127.0.0.1:8443 on this machine, where the proxy listens: the adb server on Windows
-  connects to 127.0.0.1 only. That `adb reverse` works over wireless debugging rests on adb's source
-  and on a 2018 commit's test over plain TCP; no document says it (E5).
-- **The app** (S4-2), or the phone's browser for the test below, at `https://localhost:8443/`.
-  **(B) The server:** add `localhost:8443` to `CALLREADY_SITE_ADDRESS` (`callready.localhost:8443,
-  localhost:8443`) and `localhost` to `ALLOWED_HOSTS` (`callready.localhost,localhost`) in
-  `deploy\.env`, then run `ops.py up`. S3-4a served `https://localhost:8443` that way, with the name
-  sent and its own certificate, in the same run as the home-network stand-in (run 11c). The phone's
-  browser will warn about the certificate, because only the debug build is to trust the local
-  authority (section 9); do not install the root on the phone.
+  protocol as read; no page says it in words (E5). On 7 December 2026 this machine had two inbound
+  Allow rules for `adb.exe` on the Public profile, TCP and UDP, any port, any address, made by
+  Windows' first-listen prompt (`security-reviewer`, S3-4a). On 8 December 2026 Benjamin turned both
+  off, and connecting, the reverse, the phone's page and pairing all still worked, with no prompt from
+  Windows (check 5). He is leaving them off.
+- **(B) The reverse, each session, after connecting** (E5, source; Benjamin's test, check 1):
+
+  ```powershell
+  $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+  & $adb reverse tcp:8443 tcp:8443
+  & $adb reverse --list
+  ```
+
+  `& $adb reverse --remove tcp:8443` takes it away. A connection to port 8443 on the phone is then
+  carried to 127.0.0.1:8443 on this machine, where the proxy listens: the adb server on Windows
+  connects to 127.0.0.1 only (E5, source). It worked over wireless debugging on his phone (check 1);
+  no document says that it does (E5).
+- **The loopback-only form was refused, and is not an instruction.**
+  `& $adb reverse tcp:localhost:8443 tcp:8443` answered "Invalid source port: 'localhost:8443'" on
+  platform-tools 37.0.1 (Benjamin's test, check 3), whatever C-22 E5's reading of adb's source
+  suggested. So the phone's side is `tcp:8443`, which listens on every interface, by his acceptance
+  (ruling 11).
+- **The app** (S4-2), or the phone's browser, at `https://localhost:8443/`. **Type `https://`
+  out:** without it, the phone's browser got "Client sent an HTTP request to an HTTPS
+  server" (check 1). **(B) The server:** add `localhost:8443` to `CALLREADY_SITE_ADDRESS`
+  (`callready.localhost:8443, localhost:8443`) and `localhost` to `ALLOWED_HOSTS`
+  (`callready.localhost,localhost`) in `deploy\.env`, then run `ops.py up`. Until they were there,
+  the phone's browser said "This site can't provide a secure connection" (check 1). On Benjamin's
+  instance both stay (ruling 11). S3-4a served `https://localhost:8443` that way, with the name sent
+  and its own certificate, in the same run as the home-network stand-in (run 11c). The phone's
+  browser warns about the certificate, because only the debug build is to trust the local authority
+  (section 9): it makes the lockout-policy GET only, never a sign-in past the warning, and the root
+  is never installed on the phone.
 - **The server name.** Android's TLS library sends `localhost` as the server name, and sends none
   for an IP address (C-22, E2; read in its source, not documented). So this way needs no
   `default_sni`.
-- **It does not last** (E5, source). The reverse disappears whenever the adb connection drops, adb's
-  own automatic reconnect included, and after `adb disconnect`, `adb kill-server` or a restart of the
-  phone. Wireless debugging turns itself off when Wi-Fi goes off, when the network disconnects, or
-  when the access point changes (E5, Android's framework source). So the reverse is issued again
-  each time, and `adb reverse --list`, which asks the phone, shows whether it stands. Whether screen
-  lock, Doze or Wi-Fi power saving drops the connection is not established (E5): check 2.
+- **It does not last** (E5, source; Benjamin's test, check 2). On his phone, with the screen locked,
+  the connection and the reverse both survived. With Wi-Fi switched off and on, both were lost:
+  Wireless debugging switched itself off, the connect port changed, and reconnecting needed no new
+  pairing. The old entry then stayed listed as offline for a while, and the reverse failed until it
+  had cleared by itself (check 2). After `& $adb kill-server`, both were lost, and adb did not
+  reconnect by itself. By the source, a reverse is also gone after any dropped connection, adb's
+  own reconnect included, and after a restart of the phone (E5); `& $adb reverse --list`, which asks
+  the phone, shows whether it stands. Whether Doze or Wi-Fi power saving drops the connection is not
+  established.
+- **(B) After Wi-Fi drops, or after adb's server restarts:** turn Wireless debugging on again on the
+  phone if it is off; connect to the connect port its screen shows **now**, with no new pairing; then
+  issue the reverse again:
+
+  ```powershell
+  $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+  & $adb connect <address>:<connect port now>
+  & $adb devices
+  & $adb reverse tcp:8443 tcp:8443
+  & $adb reverse --list
+  ```
+
+  If the reverse answers "more than one device/emulator", the old entry is still listed as offline.
+  Wait, and run `& $adb devices` again until it is gone, then issue the reverse again. In Benjamin's
+  test it cleared by itself, and a disconnect of it then answered "no such device" (check 2; seen
+  once, and how long it stayed was not measured).
+
 - **While the reverse stands, the phone listens on port 8443 on every interface** (E5, source: adbd
-  binds any address for `tcp:PORT`, IPv6 included). Another device on the Wi-Fi, or anywhere that
-  reaches a global IPv6 address of the phone, may then be able to reach this machine's sign-in page
-  through the phone. It still needs a credential, and it shares the one
-  sign-in bucket (section 13). The same holds with a cable whenever the phone is on Wi-Fi. By the
-  source, `tcp:localhost:8443` as the phone's side would listen on the phone's loopback only; that
-  form is undocumented and untested, so it is one of the checks below, not the instruction.
-- **Installing the debug build without a cable is documented** (E5, documentation): `adb install`
-  over wireless debugging, or Android Studio's "Pair Devices Using Wi-Fi".
+  binds any address for `tcp:PORT`, IPv6 included; Benjamin's test, check 3: `ss -ltn` on the phone
+  showed `*:8443`, and the port answered at the phone's Wi-Fi address from this machine). Another
+  device on the Wi-Fi, or anywhere that reaches a global IPv6 address of the phone, may then reach
+  this machine's sign-in page through the phone. It still needs a credential, and it shares the one
+  sign-in bucket (section 13). On 8 December 2026 the phone had no global IPv6 address on Wi-Fi and
+  two on mobile-network interfaces; whether the port answers from outside the home network was not
+  tried. Once the reverse was removed, nothing listened on 8443 and the port did not answer
+  (check 3). Benjamin accepted this exposure for the time the reverse stands (ruling 11).
+- **Installing the debug build without a cable is documented** (E5, documentation):
+  `& $adb install` over wireless debugging, or Android Studio's "Pair Devices Using Wi-Fi".
 - **The local-network permission.** The app's socket goes to the phone's own 127.0.0.1, which is not
   a listed range, and the hop across the Wi-Fi is adbd's, not the app's. That the app needs no
-  `ACCESS_LOCAL_NETWORK` for this way is inferred, not stated (E5, E4): check 4.
+  `ACCESS_LOCAL_NETWORK` for this way is inferred, not stated (E5, E4). Benjamin's phone runs
+  Android 16, so Android 17's permission does not apply to it today (check 4).
 - **A device token on this way** travels inside the app's own TLS to the proxy, which runs inside
   adb's connection; wireless debugging is TLS over TCP (E5, adb's developer notes).
 - **Never open `https://localhost:8443` in a browser on this machine.** Its cookies would collide
   with the development server's at `localhost` (C-21, finding 6).
-- **(B) After each session** (the security review of S3-4a, round 2): `adb reverse --remove-all`,
-  `adb disconnect`, and Wireless debugging switched off on the phone. Do not tick "Always allow on
-  this network"; forget pairings no longer used; and never start adb with `-a`, which makes the adb
-  server on this machine listen on every interface (E5, source).
+- **(B) After each session** (the security review of S3-4a, round 2; ruling 11): remove the reverse
+  and disconnect,
 
-**(B) Benjamin's test, before S4-2 relies on this way: seven checks,** E5's five (1 to 5) and checks 0
-and 6 from the security review of S3-4a, round 2. He records each result in the ticket's note
-(C-22).
+  ```powershell
+  $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+  & $adb reverse --remove-all
+  & $adb disconnect
+  ```
 
-0. Record the phone's Android version and the platform-tools version on this machine. The security
+  and Wireless debugging switched off on the phone. Do not tick "Always allow on this network";
+  forget pairings no longer used; and never start adb with `-a`, which makes the adb server on this
+  machine listen on every interface (E5, source).
+
+**Benjamin's test, 8 December 2026: seven checks, with the phone's browser.** E5's five (1 to 5),
+and checks 0 and 6 from the security review of S3-4a, round 2. Each result is his observation, as he
+reported it (C-22). No address, device name or port of his phone or network is recorded here.
+
+0. **Versions.** Android 16 on the phone; platform-tools 37.0.1 on this machine. The security
    review reads platform-tools 33.0.3 or later as needed, from its release note "Reject unexpected
    reverse forward requests" (E5 quotes the note); that minimum is the security review's statement,
    not C-22's.
-1. Pair, connect, run `adb reverse tcp:8443 tcp:8443` and `adb reverse --list`, then open
-   `https://localhost:8443/api/auth/lockout-policy` in the phone's browser: past the certificate
-   warning, the reply shows `"registration_open":false`. The browser makes that GET only, and never
-   signs in past the warning. E5's request from the debug build waits for S4-2.
-2. Lock the screen for several minutes, switch Wi-Fi off and on, and run `adb kill-server`. After
-   each, run `adb devices` and `adb reverse --list`.
-3. With the reverse in place, list the phone's addresses and listening sockets (`adb shell ip addr`,
-   `adb shell ss -ltn`), and try port 8443 at the phone's Wi-Fi address from this machine or another
-   device on the home network: an answer means the phone's Wi-Fi side is open, as the source says.
-   If the phone has a global IPv6 address, try `[address]:8443` from a device outside the home
-   network as well. Repeat all of it with `tcp:localhost:8443` as the phone's side.
-4. If the phone runs Android 17: whether the app reaches 127.0.0.1 without `ACCESS_LOCAL_NETWORK`.
-   That needs S4-2's debug build.
-5. Whether pairing and connecting work with `adb.exe`'s inbound rules turned off. On 7 December 2026
-   this machine already had two inbound Allow rules for `adb.exe` on the Public profile, TCP and UDP,
-   any port, any address, made by Windows' first-listen prompt (`security-reviewer`, S3-4a), so
-   Windows will not ask about it while they stand.
-6. After the session: `phone-address:8443` refuses, and the phone's list of paired devices shows only
-   this machine.
+1. **Pass.** Over wireless debugging, `& $adb reverse tcp:8443 tcp:8443` was accepted and listed,
+   and `https://localhost:8443/api/auth/lockout-policy` in the phone's browser showed
+   `"registration_open":false` past the certificate warning. Without `https://` typed out, the phone
+   got "Client sent an HTTP request to an HTTPS server". It needed `localhost` in `CALLREADY_SITE_ADDRESS` and
+   `ALLOWED_HOSTS`; before that, the phone said "This site can't provide a secure connection".
+2. **Screen locked:** the connection and the reverse both survived. **Wi-Fi off and on:** both were
+   lost; Wireless debugging switched itself off and had to be turned on again; the connect port
+   changed; reconnecting needed no new pairing. In his words: "After the reconnect, the dead entry
+   stayed listed as offline for a short while. While it was listed, adb reverse and adb reverse
+   --list failed with 'more than one device/emulator'. It then cleared by itself: adb disconnect on
+   it answered 'no such device'. How long it stayed was not measured, and this was seen once."
+   **`& $adb kill-server`:** both were lost, and adb did not reconnect by itself.
+3. **The phone's Wi-Fi side is open while the reverse stands.** With `tcp:8443`, `ss -ltn` on the
+   phone showed `*:8443`, and the port answered at the phone's Wi-Fi address from this machine.
+   `& $adb reverse tcp:localhost:8443 tcp:8443` was refused: "Invalid source port:
+   'localhost:8443'". The phone had no global IPv6 address on Wi-Fi, and two on mobile-network
+   interfaces; the test from outside the home network was not run. Once the reverse was removed,
+   there was no 8443 listener and the port did not answer.
+4. **Does not apply today:** the phone runs Android 16, not 17. The app's own request still waits
+   for S4-2's debug build.
+5. **Pass.** With both of `adb.exe`'s inbound rules disabled, connecting, the reverse, the phone's
+   page and pairing all worked, and Windows showed no prompt. In his words: "I am leaving those two
+   rules off."
+6. **Pass.** After `& $adb reverse --remove-all` and `& $adb disconnect`, port 8443 at the phone's
+   address refused. The phone's paired-devices list shows only this machine.
 
-**What follows.** If checks 1 and 2 show the reverse carrying requests and coming back when issued
-again, this is the way. If check 3 shows `tcp:localhost:8443` listening on the phone's loopback only,
-and check 1 passes through it, that form is the instruction: `adb reverse tcp:localhost:8443
-tcp:8443`. `tcp:8443`, which listens on every interface, is used only with Benjamin's acceptance of
-that exposure. If `adb reverse` does not work, the home Wi-Fi way is used (4, and section 16), and
-Benjamin rules on the firewall rule's profile.
+**What follows: the outcome** (Benjamin's ruling 11 of 8 December 2026, C-22). The reverse carried
+requests (check 1), and Benjamin accepted this way (ruling 11). This adb refused the loopback-only
+form (check 3), so the instruction is `& $adb reverse tcp:8443 tcp:8443`, with the
+exposure of check 3 accepted by Benjamin; the reverse is removed and Wireless debugging switched off
+after each session. The home Wi-Fi way stays built and shut, and no firewall rule is made. Left for
+S4-2: the app's own request on this way, from the debug build, and check 4 if the phone moves to
+Android 17.
 
 **2. A cable, with `adb reverse`: not usable with Benjamin's phone.** Described for an emulator or
 another phone.
 
-- **(B)** USB debugging on, the phone on the cable, then `adb reverse tcp:8443 tcp:8443`. Check
-  with `adb reverse --list`; undo with `adb reverse --remove tcp:8443`. A connection to port 8443
-  on the phone then arrives at port 8443 on this machine (C-20). This machine needs no inbound rule
-  for it; the phone listens on port 8443 on every interface while the reverse stands, its Wi-Fi
-  included (E5, source; way 1).
+- **(B)** USB debugging on, the phone on the cable, then `& $adb reverse tcp:8443 tcp:8443`. Check
+  with `& $adb reverse --list`; undo with `& $adb reverse --remove tcp:8443`. A connection to port
+  8443 on the phone then arrives at port 8443 on this machine (C-20). This machine needs no inbound
+  rule for it; the phone listens on port 8443 on every interface while the reverse stands, its
+  Wi-Fi included (E5, source; Benjamin's test, check 3, over wireless debugging).
 - **The app and the server** are as in way 1: `https://localhost:8443/`, with `localhost` in the
   site address and in `ALLOWED_HOSTS`.
 - **Not established:** whether Android 17's local-network permission applies to loopback (C-22,
@@ -555,8 +685,9 @@ another phone.
 - **With `adb reverse`** instead, as for a cable: not established for an emulator (C-22, E1). S4-2
   tries it first, since it would need no IP certificate.
 
-**4. A phone on home Wi-Fi: the fallback.** Section 16, built and shut. It is used only if
-Benjamin's test shows that `adb reverse` does not work (way 1), and not before S4-2 can test it.
+**4. A phone on home Wi-Fi: the fallback, not in use.** Section 16, built and shut. Benjamin's test
+passed and he accepted way 1 (ruling 11 of 8 December 2026, C-22), so this way is not in use, and it
+is not opened before S4-2 can test it.
 
 - **The app** is built with `https://<LAN address>:8443/`, for example `https://192.0.2.10:8443/`.
 - **The certificate.** The phone sends no server name for an IP address, so `default_sni` names the
@@ -584,11 +715,12 @@ Benjamin's test shows that `adb reverse` does not work (way 1), and not before S
 
 ## 16. Opening the port to the home network (C-21's S3-4a item 3) (B)
 
-**The fallback, and not before S4-2 can test it** (Benjamin's ruling 2 of 7 December 2026, C-22, and
-his ruling of the same day on the first way used): this way is used only if his phone test in
-section 15 shows that `adb reverse` does not work. Until then no port is opened and no firewall rule
-is made. Registration is closed first (S3-3). Every change below is
-Benjamin's own, in an elevated PowerShell where it says so. In the examples, the machine's LAN
+**The fallback, not in use, and not before S4-2 can test it** (Benjamin's ruling 2 of 7 December
+2026, C-22; his ruling 8 of the same day; and his ruling 11 of 8 December 2026, C-22). His phone
+test in section 15 passed on 8 December 2026 and he accepted the `adb reverse` way, so no port is
+opened and no firewall rule is made; the steps below stay written for the day he rules otherwise.
+Registration is closed first (S3-3). Every change below is Benjamin's own, in an elevated
+PowerShell where it says so. In the examples, the machine's LAN
 address is `192.0.2.10` and the phone's `192.0.2.20`.
 
 **Before.**
@@ -599,23 +731,33 @@ address is `192.0.2.10` and the phone's `192.0.2.20`.
 
    ```powershell
    $backend = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\com.docker.backend.exe"
-   Get-NetConnectionProfile | Format-Table InterfaceAlias, Name, NetworkCategory
-   Get-NetFirewallApplicationFilter -Program $backend | Get-NetFirewallRule | Format-Table Name, DisplayName, Enabled, Direction, Action, Profile
+   Get-NetConnectionProfile | Format-List InterfaceAlias, Name, NetworkCategory
+   Get-NetFirewallApplicationFilter -Program $backend | Get-NetFirewallRule | Format-List DisplayName, Enabled, Direction, Action, Profile
    ```
 
    That is the path of this machine's per-user install, checked on this machine in S3-4a (run 24).
    Docker documents nothing about which firewall rules it creates, under what names, or when
-   (C-22, B1).
+   (C-22, B1). `Format-List` prints one field to a line, so nothing is cut off in a window of
+   normal width.
 
 **The step.**
 
 3. **Docker Desktop's own inbound Allow rules are already off,** from section 3's step, whose saved
    file `docker-firewall-before.csv` is the record of how they were. The listing in step 2 must show
-   every inbound Allow rule of `$backend` with `Enabled` `False`. If one is on again, run section 3's
-   `Disable-NetFirewallRule` line again, in an elevated window with `$backend` defined, not the
-   whole block, so that its file keeps the first state. They must be off because Windows lets an
-   explicit Block override an Allow (C-22, B3), while a narrower Allow rule, such as step 4's, does
-   not limit a broader one: that is inferred from the same page, not stated (B3).
+   `Enabled : False` for every rule whose `Direction` is `Inbound` and `Action` is `Allow`. If one is
+   on again, turn it off with this block, in an elevated PowerShell. The block is whole: it defines
+   `$backend` on its first line, and it does not export the rules again, so section 3's file keeps
+   the first state:
+
+   ```powershell
+   $backend = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\com.docker.backend.exe"
+   Get-NetFirewallApplicationFilter -Program $backend | Get-NetFirewallRule | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' } | Disable-NetFirewallRule
+   Get-NetFirewallApplicationFilter -Program $backend | Get-NetFirewallRule | Format-List DisplayName, Enabled, Direction, Action, Profile
+   ```
+
+   They must be off because Windows lets an explicit Block override an Allow (C-22, B3), while a
+   narrower Allow rule, such as step 4's, does not limit a broader one: that is inferred from the
+   same page, not stated (B3).
 4. **(B, elevated) One inbound rule: the HTTPS port alone, from the phone alone.**
 
    ```powershell
@@ -623,18 +765,17 @@ address is `192.0.2.10` and the phone's `192.0.2.20`.
    New-NetFirewallRule -Name CallReady-HTTPS-phone -DisplayName 'CallReady HTTPS from the phone (S3-4a)' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8443 -LocalAddress 192.0.2.10 -RemoteAddress 192.0.2.20 -Profile Private -Program $backend
    ```
 
-   **Open point: the profile, for Benjamin and `security-reviewer`.** C-21's item 3 names the Private
-   profile, as the command above does. A rule on one profile does nothing while the network has the
-   other (C-20). The security review of S3-4a found the Wi-Fi network this machine was on, on
-   7 December 2026, classed Public, and Docker Desktop's two "Query User" Allow rules enabled on
-   Public, so a Private-profile rule would do nothing today. The two options:
+   **The profile: not needed now.** His phone test passed and he accepted the `adb reverse` way
+   (C-22, ruling 11), so no rule is made. If the Wi-Fi way is ever opened, the profile is his to rule
+   then, with `security-reviewer`, on these findings. C-21's item 3 names the Private profile, as the
+   command above does. A rule on one profile does nothing while the network has the other (C-20).
+   The security review of S3-4a found the Wi-Fi network this machine was on, on 7 December 2026,
+   classed Public, and Docker Desktop's two "Query User" Allow rules enabled on Public, so a
+   Private-profile rule would have done nothing then. The two options:
    - **switch the home network to Private.** Windows 11 recommends Public for home networks (C-20),
      and on this machine Private would turn on 48 other inbound Allow rules (the same review);
    - **keep the network Public, and give this rule `-Profile Public`**, relying on its local and
      remote address limits.
-
-   Not decided: Benjamin rules only if his phone test shows that `adb reverse` does not work (C-22,
-   ruling 8).
 5. **(B) `deploy\.env`.** Set `CALLREADY_LAN_ADDRESS=192.0.2.10`, add `192.0.2.10` to
    `ALLOWED_HOSTS`, add `, 192.0.2.10:8443` to `CALLREADY_SITE_ADDRESS`, and set
    `CALLREADY_CADDY_DEFAULT_SNI=default_sni 192.0.2.10`, unquoted. Compose read that value, space
@@ -656,7 +797,9 @@ address is `192.0.2.10` and the phone's `192.0.2.20`.
 
 1. **(B)** In `deploy\.env`, empty `CALLREADY_LAN_ADDRESS` and `CALLREADY_CADDY_DEFAULT_SNI`, and
    remove the LAN address from `ALLOWED_HOSTS` and `CALLREADY_SITE_ADDRESS`, first, so that the
-   start below closes the mapping and the LAN name together.
+   start below closes the mapping and the LAN name together. Remove the LAN address only:
+   `localhost` stays in both lines, for the `adb reverse` way (Benjamin's ruling 11 of 8 December
+   2026, C-22).
 2. Start without the LAN file. `ops.py up` recreates the proxy with the two loopback ports only
    (run 11c showed it with the stand-in):
 
@@ -995,14 +1138,22 @@ docker @dc down
 `docker @dc stop server`; the `migrate` of section 7; and `ops.py up`.
 
 **(B, elevated) After every Docker Desktop update,** check Docker Desktop's inbound rules again:
-whether an update turns them back on, or makes new ones, is not established (C-22, B1). Every inbound
-Allow rule of its backend must show `Enabled` `False`; if one does not, run section 3's
-`Disable-NetFirewallRule` line again, in an elevated window with `$backend` defined, not the whole
-block, so that its file keeps the first state:
+whether an update turns them back on, or makes new ones, is not established (C-22, B1). Read them:
 
 ```powershell
 $backend = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\com.docker.backend.exe"
-Get-NetFirewallApplicationFilter -Program $backend | Get-NetFirewallRule | Format-Table Name, DisplayName, Enabled, Direction, Action, Profile
+Get-NetFirewallApplicationFilter -Program $backend | Get-NetFirewallRule | Format-List DisplayName, Enabled, Direction, Action, Profile
+```
+
+Every rule whose `Direction` is `Inbound` and `Action` is `Allow` must show `Enabled : False`. If
+one does not, run this block, elevated. It is whole: it defines `$backend` on its first line, turns
+the inbound Allow rules off and reads them back, and does not export them again, so section 3's file
+keeps the first state:
+
+```powershell
+$backend = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\com.docker.backend.exe"
+Get-NetFirewallApplicationFilter -Program $backend | Get-NetFirewallRule | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' } | Disable-NetFirewallRule
+Get-NetFirewallApplicationFilter -Program $backend | Get-NetFirewallRule | Format-List DisplayName, Enabled, Direction, Action, Profile
 ```
 
 **What changes on the VM (S3-4c).** Nothing about the VM is chosen yet (C-03, "Addition, S3-1").
@@ -1030,19 +1181,23 @@ From C-22's "Not established" and S3-4a's run, what this runbook relies on witho
 - which firewall rules Docker Desktop creates and when, and the Docker command's exit status when
   Docker Desktop is stopped (C-22, B1 and B5); whether the loopback port needs Docker's rules, and
   whether an update turns them back on (sections 3 and 21);
-- `adb reverse` over wireless debugging (C-22, E5). **Settled by adb's source, not by
-  documentation and not on Benjamin's phone:** that it is carried over a wireless connection as over
-  USB (with a 2018 commit's test over plain TCP; the TLS case was not seen tested); that the phone
-  listens on port 8443 on every interface while it stands, Wi-Fi included; that on Windows it ends at
-  127.0.0.1; and that it is gone after every dropped connection, adb's own reconnect included.
-  **Still open:** whether it works on his phone (his test, section 15); whether Android drops
-  inbound connections to that listener; `tcp:localhost:8443` as the phone's side (source says
-  loopback only; undocumented, untested); whether screen lock, Doze or Wi-Fi power saving drops the
-  connection; whether Windows prompts for `adb.exe`, or admits mDNS answers to it; and that the app
-  needs no `ACCESS_LOCAL_NETWORK` for it (inferred);
+- `adb reverse` over wireless debugging (C-22, E5). **Seen on Benjamin's phone, with its browser,
+  on 8 December 2026 (section 15):** the reverse carried requests to the proxy; the phone listened on
+  `*:8443` and the port answered at its Wi-Fi address while the reverse stood, and not after it was
+  removed; a screen lock left the connection and the reverse in place; Wi-Fi off and on, and
+  `kill-server`, lost both; Windows showed no prompt with `adb.exe`'s inbound rules off; and
+  `tcp:localhost:8443` as the phone's side was refused on platform-tools 37.0.1, though C-22 E5 read
+  adb's source as binding the phone's loopback for it. **Settled by adb's source only:** that on
+  Windows the reverse ends at 127.0.0.1, and that it is gone after any dropped connection, adb's own
+  reconnect included. **Still open:** whether the port answers from outside the home network through
+  a global IPv6 address of the phone (not tried; it had none on Wi-Fi); whether Doze or Wi-Fi power
+  saving drops the connection; how long a dead entry stays listed after a reconnect (seen once, not
+  measured); whether Windows admits mDNS answers to `adb.exe`; the app's own request on this way
+  (S4-2); and that the app needs no `ACCESS_LOCAL_NETWORK` for it on Android 17 (inferred; his phone
+  runs Android 16);
 - that the hourly task repeats without end, and that no console window opens for a task (section
   17);
-- whether Firefox falls back from `::1` to `127.0.0.1` for the instance's name (section 11);
+- whether Firefox falls back from `::1` to `127.0.0.1` for the instance's name (section 12);
 - the rest on the phone: `adb reverse` with an emulator (C-22, E1), the local-network permission for
   loopback and 10.0.2.2, an IP address in the network security configuration, and certificate
   transparency for a debug-only anchor (C-22, E1 to E4);

@@ -113,12 +113,12 @@ def test_benjamins_own_steps_are_marked():
     body = text()
     assert "**(B)** marks a step that is Benjamin's own" in body
     for step in ("**(B) Generate `deploy\\.env`.**", "**(B) The provider keys.**",
-                 "## 12. The two accounts (C-19, items 13 to 15) (B)",
+                 "## 11. The two accounts (C-19, items 13 to 15) (B)",
                  "**(B) Register them, and read the hourly task's repetition back:**",
                  "**(B) On this machine, the old `deploy\\.env` is deleted first.**",
                  "**(B) The server:** add `localhost:8443`", "**An update:** a backup (section 18); **(B)** the pull;",
-                 "**(B) A Firefox profile for CallReady alone.**",
-                 "## 11. Browser checks (C-21's S3-4a item 7) (B)",
+                 "**(B) Firefox installed first.**", "**(B) A Firefox profile for CallReady alone.**",
+                 "## 12. Browser checks (C-21's S3-4a item 7) (B)",
                  "## 16. Opening the port to the home network (C-21's S3-4a item 3) (B)",
                  "**(B, elevated) One inbound rule"):
         assert step in body, step
@@ -155,71 +155,140 @@ def test_the_rulings_of_7_december_2026_are_stated():
     assert "Encryption is required before any copy leaves" in body
     assert "%LOCALAPPDATA%\\CallReady\\backups\\callready-hosted" in body
     assert "The 14 newest complete sets are kept" in body
-    assert "The fallback, and not before S4-2 can test it" in body
+    assert "The fallback, not in use, and not before S4-2 can test it" in body
 
 
-def test_the_first_way_used_is_wireless_debugging_with_adb_reverse_after_benjamins_test():
-    """Benjamin's ruling 8 of 7 December 2026 (C-22): wireless debugging with adb reverse, once he has
-    tried it on the phone; until then it rests on adb's source (E5). His phone's USB port is broken, so
-    the ruling's sentence names no cable; the home Wi-Fi way is the fallback, built and shut."""
+def section(number: int) -> str:
     body = text()
-    section = body[body.index("## 15."): body.index("## 16.")]
-    heading = re.search(r"\*\*The first way used: (.*?)\*\*", section, re.DOTALL)
+    return body[body.index(f"## {number}."): body.index(f"## {number + 1}.")]
+
+
+def flat(value: str) -> str:
+    return " ".join(value.split())
+
+
+def test_the_way_in_use_is_adb_reverse_tcp_8443_by_ruling_11():
+    """Benjamin's ruling 8 of 7 December 2026 named wireless debugging with adb reverse as the first
+    way, once he had tried it; his test of 8 December 2026 passed, and ruling 11 of that day (C-22)
+    accepts `tcp:8443`, which listens on every interface of the phone. His phone's USB port is broken,
+    so the way names no cable; the home Wi-Fi way stays built and shut."""
+    fifteen = section(15)
+    heading = re.search(r"\*\*The way in use: (.*?)\*\*", fifteen, re.DOTALL)
     assert heading
-    first = " ".join(heading.group(1).split())
-    assert first == "wireless debugging with `adb reverse`, once Benjamin has tried it on his phone"
-    assert "cable" not in first.lower() and "usb" not in first.lower()
-    flat = " ".join(section.split())
-    assert "this way rests on adb's source code (C-22, E5), not on documentation, and has not been tried on his phone" in flat
-    assert "no firewall rule is made unless his test shows that `adb reverse` does not work" in flat
-    assert "(Benjamin's ruling 8 of 7 December 2026, C-22)" in flat
-    assert "**(B) Benjamin's test, before S4-2 relies on this way: seven checks,**" in section
-    assert "five checks" not in body
-    assert "**2. A cable, with `adb reverse`: not usable with Benjamin's phone.**" in section
-    assert "**4. A phone on home Wi-Fi: the fallback.**" in section
-    assert "while the reverse stands, the phone listens on port 8443 on every interface" in flat.lower()
+    assert flat(heading.group(1)) == "wireless debugging with `adb reverse`, the phone's side `tcp:8443`"
+    assert "cable" not in heading.group(1).lower() and "usb" not in heading.group(1).lower()
+    text15 = flat(fifteen)
+    assert ("(Benjamin's ruling 8 of 7 December 2026, C-22, and his ruling 11 of 8 December 2026, C-22)"
+            in text15)
+    assert ('"I accept adb reverse tcp:8443 tcp:8443, which listens on every interface of the phone, as my '
+            "phone's way in. The reverse is removed and Wireless debugging switched off after each session. "
+            "The home Wi-Fi way stays built and shut, and no firewall rule is made. localhost stays in both "
+            '.env lines."') in text15
+    assert "`localhost` stays in `CALLREADY_SITE_ADDRESS` and `ALLOWED_HOSTS` on his instance" in text15
+    assert "**Benjamin's test, 8 December 2026: seven checks, with the phone's browser.**" in fifteen
+    assert "five checks" not in text()
+    assert "**2. A cable, with `adb reverse`: not usable with Benjamin's phone.**" in fifteen
+    assert "**4. A phone on home Wi-Fi: the fallback, not in use.**" in fifteen
+    assert "while the reverse stands, the phone listens on port 8443 on every interface" in text15.lower()
+    assert ("so the instruction is `& $adb reverse tcp:8443 tcp:8443`, with the exposure of check 3 accepted "
+            "by Benjamin") in text15
 
 
-def test_the_phone_test_has_checks_0_to_6_and_the_hygiene_after_each_session():
-    """The security review of S3-4a, round 2 (W1)."""
-    body = text()
-    section = body[body.index("## 15."): body.index("## 16.")]
-    flat = " ".join(section.split())
-    numbers = re.findall(r"^(\d)\. ", section[section.index("seven checks"): section.index("**What follows.**")],
-                         re.MULTILINE)
-    assert numbers == ["0", "1", "2", "3", "4", "5", "6"]
-    assert "that minimum is the security review's statement, not C-22's" in flat
-    assert "The browser makes that GET only, and never signs in past the warning." in flat
-    assert "`adb shell ip addr`" in flat and "`adb shell ss -ltn`" in flat and "`[address]:8443`" in flat
-    assert ("Whether pairing and connecting work with `adb.exe`'s inbound rules turned off. On 7 December 2026 "
-            "this machine already had two inbound Allow rules for `adb.exe` on the Public profile, TCP and UDP, "
-            "any port, any address, made by Windows' first-listen prompt (`security-reviewer`, S3-4a), so "
-            "Windows will not ask about it while they stand.") in flat
-    assert "`phone-address:8443` refuses" in flat
-    for step in ("`adb reverse --remove-all`", "`adb disconnect`", "Wireless debugging switched off",
+def test_the_phone_test_is_recorded_check_by_check_and_the_hygiene_after_each_session_stays():
+    """Benjamin's results of 8 December 2026, each as his observation (his complete summary), and
+    the security review's after-session steps (S3-4a, round 2, W1)."""
+    fifteen = section(15)
+    record = fifteen[fifteen.index("seven checks, with the phone's browser"): fifteen.index("**What follows: the outcome**")]
+    assert re.findall(r"^(\d)\. ", record, re.MULTILINE) == ["0", "1", "2", "3", "4", "5", "6"]
+    record = flat(record)
+    for fact in (
+        "Android 16 on the phone; platform-tools 37.0.1 on this machine.",
+        "that minimum is the security review's statement, not C-22's",
+        "**Pass.** Over wireless debugging, `& $adb reverse tcp:8443 tcp:8443` was accepted and listed",
+        '"Client sent an HTTP request to an HTTPS server"',
+        '"This site can\'t provide a secure connection"',
+        "**Screen locked:** the connection and the reverse both survived.",
+        '"After the reconnect, the dead entry stayed listed as offline for a short while. While it was '
+        "listed, adb reverse and adb reverse --list failed with 'more than one device/emulator'. It then "
+        "cleared by itself: adb disconnect on it answered 'no such device'. How long it stayed was not "
+        'measured, and this was seen once."',
+        "both were lost, and adb did not reconnect by itself.",
+        "`ss -ltn` on the phone showed `*:8443`, and the port answered at the phone's Wi-Fi address",
+        "the test from outside the home network was not run",
+        "**Does not apply today:** the phone runs Android 16, not 17.",
+        "Windows showed no prompt. In his words: \"I am leaving those two rules off.\"",
+        "**Pass.** After `& $adb reverse --remove-all` and `& $adb disconnect`, port 8443 at the phone's "
+        "address refused. The phone's paired-devices list shows only this machine.",
+    ):
+        assert fact in record, fact
+    text15 = flat(fifteen)
+    for step in ("& $adb reverse --remove-all", "& $adb disconnect", "Wireless debugging switched off",
                  "Do not tick \"Always allow on this network\"", "never start adb with `-a`"):
-        assert step in flat, step
-    assert ("If check 3 shows `tcp:localhost:8443` listening on the phone's loopback only, and check 1 passes "
-            "through it, that form is the instruction") in flat
-    assert "is used only with Benjamin's acceptance of that exposure" in flat
+        assert step in text15, step
+    # A Wi-Fi drop: wait for the offline entry, never "disconnect it" as the fix.
+    assert ("If the reverse answers \"more than one device/emulator\", the old entry is still listed as offline. "
+            "Wait, and run `& $adb devices` again until it is gone") in text15
+    assert "disconnect <address>" not in fifteen
+    # The connect port is not the pairing port, and it changes after a reconnect.
+    assert "**The connect port is not the pairing port.**" in text15
+    assert "that port changes after a reconnect" in text15
+    assert "& $adb pair <address>:<pairing port>" in fifteen and "& $adb connect <address>:<connect port>" in fifteen
 
 
-def test_the_phone_test_is_outside_the_tick_by_ruling_9():
+def test_the_loopback_form_is_recorded_as_refused_and_is_never_an_instruction():
+    """`adb reverse tcp:localhost:8443 tcp:8443` was refused on platform-tools 37.0.1 (Benjamin's test,
+    check 3), whatever C-22 E5's reading of the source suggested."""
+    fifteen = section(15)
+    assert "\"Invalid source port: 'localhost:8443'\"" in flat(fifteen)
+    assert "**The loopback-only form was refused, and is not an instruction.**" in fifteen
+    for line in code_lines():
+        assert "tcp:localhost" not in line, line
+    assert "that form is the instruction" not in text()
+    assert "tcp:localhost" not in flat(text()).split("## 15.")[0]
+
+
+ADB_COMMAND = re.compile(r"(?<![\w$.\\/-])adb(?:\.exe)? +(?:pair|connect|disconnect|devices|reverse|kill-server|shell|install|version)\b")
+
+
+def test_section_15_never_relies_on_adb_being_on_path():
+    """On 8 December 2026 adb was not on PATH on this machine (Benjamin's note); every block defines
+    `$adb` on its first line, as section 2 defines `$dc`, and every command calls `& $adb`. Prose may
+    name the feature `adb reverse`, and quote Benjamin's words; it never gives `adb ...` as a command."""
+    fifteen = section(15)
+    assert "`%LOCALAPPDATA%\\Android\\Sdk\\platform-tools\\adb.exe`" in fifteen
+    blocks = re.findall(r"```powershell\n(.*?)```", fifteen, re.DOTALL)
+    adb_blocks = [block for block in blocks if "adb" in block]
+    assert len(adb_blocks) >= 5
+    for block in adb_blocks:
+        lines = [line.strip() for line in block.strip().splitlines()]
+        assert lines[0] == '$adb = "$env:LOCALAPPDATA\\Android\\Sdk\\platform-tools\\adb.exe"', block
+        for line in lines[1:]:
+            assert line.startswith("& $adb "), line
+    for span in re.findall(r"`([^`\n]+)`", fifteen):
+        if span != "adb reverse" and ADB_COMMAND.match(span):
+            raise AssertionError(f"a command that needs adb on PATH: {span}")
+
+
+def test_the_phone_test_is_done_outside_the_tick_by_rulings_9_and_11():
     body = text()
-    head = " ".join(body[: body.index("Contents:")].split())
-    assert ("**Also his, and not part of that tick: the phone test of section 15.** The tick does not wait for "
-            "it; he runs it before S4-2 relies on that way "
-            "(Benjamin's ruling 9 of 7 December 2026, C-22). The first way used, which that test tries, is his "
-            "ruling 8 of the same day (C-22).") in head
+    head = flat(body[: body.index("Contents:")])
+    assert ("**The phone test of section 15: done, 8 December 2026, and not part of that tick.** The tick did "
+            "not wait for it; he runs it before S4-2 relies on that way (Benjamin's ruling 9 of 7 December "
+            "2026, C-22). It passed, with the phone's browser, and he accepted `adb reverse tcp:8443 tcp:8443` "
+            "as his phone's way in (his ruling 11 of 8 December 2026, C-22).") in head
     assert "section 1's reading of Docker Desktop's disk-image location" in head
 
 
-def test_the_wifi_rules_profile_waits_for_the_phone_test():
-    body = text()
-    section = " ".join(body[body.index("## 16."): body.index("## 17.")].split())
-    assert ("Not decided: Benjamin rules only if his phone test shows that `adb reverse` does not work "
-            "(C-22, ruling 8).") in section
-    assert "on this machine Private would turn on 48 other inbound Allow rules" in section
+def test_the_wifi_rules_profile_is_not_needed_now():
+    sixteen = flat(section(16))
+    assert ("**The profile: not needed now.** His phone test passed and he accepted the `adb reverse` way "
+            "(C-22, ruling 11), so no rule is made. If the Wi-Fi way is ever opened, the profile is his to "
+            "rule then") in sixteen
+    assert "**switch the home network to Private.**" in sixteen
+    assert "**keep the network Public, and give this rule `-Profile Public`**" in sixteen
+    assert "on this machine Private would turn on 48 other inbound Allow rules" in sixteen
+    # The undo removes the LAN address only; localhost stays for adb reverse (ruling 11).
+    assert "Remove the LAN address only: `localhost` stays in both lines" in sixteen
 
 
 NO_INBOUND_CLAIM = re.compile(r"(?i)nothing\s+is\s+opened|opens\s+nothing|opened\s+to\s+the\s+network")
@@ -232,36 +301,102 @@ def test_no_file_claims_that_adb_reverse_opens_nothing_to_the_network():
     files += [path for path in (BACKEND / "apps" / "core" / "tests").glob("*.py") if path.name != Path(__file__).name]
     for path in files:
         assert not NO_INBOUND_CLAIM.search(path.read_text(encoding="utf-8")), path.name
-    assert "This machine needs no inbound rule" in text()
+    assert "This machine needs no inbound rule" in flat(text())
 
 
 def test_docker_desktops_broad_rules_are_turned_off_before_the_first_start_and_checked_after_updates():
     """Benjamin's word of 7 December 2026 (C-22): his own step, elevated, before the real run's first
     start; it saves the rules' state, disables inbound Allow rules only, reads them back, and gives
-    the command that restores them."""
+    the command that restores them. Sections 16 and 21 turn rules off again without exporting them,
+    so the saved file keeps the first state."""
     body = text()
-    section_3 = body[body.index("## 3."): body.index("## 4.")]
+    section_3 = section(3)
     assert "**(B, elevated) Docker Desktop's broad inbound rules off, before the first start**" in section_3
-    assert "Export-Csv \"$env:LOCALAPPDATA\\CallReady\\docker-firewall-before.csv\"" in section_3
+    assert r'Export-Csv "$env:LOCALAPPDATA\CallReady\docker-firewall-before.csv"' in section_3
     assert "Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' } | Disable-NetFirewallRule" in section_3
     assert "Enable-NetFirewallRule -Name $_.Name" in section_3
     assert "S3-4d confirms the rules are off before real data is loaded" in section_3
+    assert "shows `Enabled : False`" in flat(section_3)
     assert body.index("## 3.") < body.index("ops.py up db")
-    section_16 = body[body.index("## 16."): body.index("## 17.")]
-    # Section 16 names section 3's line in prose; it runs no Disable or Export of its own.
-    assert "| Disable-NetFirewallRule" not in section_16 and "Export-Csv" not in section_16
-    assert "not the\n   whole block, so that its file keeps the first state" in section_16
-    assert "already off" in section_16
-    section_21 = body[body.index("## 21."): body.index("## 22.")]
-    assert "After every Docker Desktop update," in section_21
+    for later in (section(16), section(21)):
+        assert "| Disable-NetFirewallRule" in later and "Export-Csv" not in later
+        assert "section 3's file keeps the first state" in flat(later)
+    assert "already off" in section(16)
+    assert "After every Docker Desktop update," in section(21)
 
 
-def test_the_header_lists_the_steps_still_benjamins():
+def test_every_block_that_uses_backend_defines_it_on_its_first_line():
+    """Benjamin's finding of 8 December 2026: "the block loses $backend when moved to an elevated
+    window". An elevated window is a new session, so each block stands alone."""
+    blocks = re.findall(r"```powershell\n(.*?)```", text(), re.DOTALL)
+    using = [block for block in blocks if "$backend" in block]
+    assert len(using) >= 5
+    for block in using:
+        first = block.strip().splitlines()[0].strip()
+        assert first == r'$backend = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\com.docker.backend.exe"', block
+
+
+def test_no_firewall_read_back_is_a_table_that_a_normal_window_cuts_off():
+    """His other finding of that day: the read-back "table truncates on a normal-width window"."""
+    for line in code_lines():
+        if "Get-NetFirewallRule" in line and "Format-" in line:
+            assert "Format-List DisplayName, Enabled, Direction, Action, Profile" in line, line
+    assert "Format-Table Name, DisplayName" not in text()
+
+
+def test_the_two_accounts_come_before_the_browser_checks():
+    """Benjamin's finding of 8 December 2026: the browser checks signed in before any account existed."""
     body = text()
-    assert "**Benjamin's own steps, still to do**" in body
-    for step in ("the real `deploy\\.env` and its two keys", "Docker Desktop's rules step", "the real run",
-                 "the Firefox profile", "the browser checks", "the two accounts", "registering the tasks"):
-        assert step in body[: body.index("Contents:")], step
+    assert body.index("## 11. The two accounts") < body.index("## 12. Browser checks")
+    twelve = flat(section(12))
+    assert "once the root is trusted there (section 9) and the two accounts exist (section 11)" in twelve
+    assert "sign in with one of section 11's accounts" in twelve
+
+
+def test_the_browser_checks_point_to_the_readme_for_the_development_servers_and_their_own_account():
+    twelve = flat(section(12))
+    readme_headings = re.findall(r"^## (.+)$", (BACKEND / "README.md").read_text(encoding="utf-8"), re.MULTILINE)
+    for heading in ("Running the application", "First-run accounts"):
+        assert heading in readme_headings, heading
+        assert f'`backend/README.md` says under "{heading}"' in twelve, heading
+    assert "**The development database is a separate database**" in twelve
+    assert "this step needs an account of its own there, made with `manage.py createsuperuser`" in twelve
+
+
+def test_firefox_is_installed_first_and_the_profiles_clicks_are_marked_not_established():
+    nine = flat(section(9))
+    assert "installing it, from Mozilla, is Benjamin's own step" in nine
+    assert "**The result must be** a Firefox profile named `CallReady`, used for CallReady alone" in nine
+    assert "**The clicks are not established:**" in nine
+
+
+def test_the_sections_are_numbered_in_order_and_the_contents_line_agrees():
+    body = text()
+    headings = re.findall(r"^## (\d+)\. (.+)$", body, re.MULTILINE)
+    assert [int(number) for number, _ in headings] == list(range(1, 23))
+    contents = flat(body[body.index("Contents:"): body.index("## 1.")]).removeprefix("Contents: ")
+    entries = [entry.split(" ", 1) for entry in contents.split(" · ")]
+    assert [int(number) for number, _ in entries] == list(range(1, 23))
+    for (number, title), (_, heading) in zip(entries, headings):
+        assert heading.split(" (")[0].startswith(title.split(" ")[0]) or title.split(" ")[0] in heading, (
+            number, title, heading)
+    assert entries[10][1] == "The two accounts" and entries[11][1] == "Browser checks"
+
+
+def test_the_header_records_benjamins_steps_as_done_and_what_is_still_open():
+    head = flat(text()[: text().index("Contents:")])
+    assert "**Benjamin's own steps: done, 8 December 2026.**" in head
+    assert "still to do" not in head
+    for step in ("Docker Desktop's rules step (section 3)", "the real run of sections 3 to 10",
+                 r"the real `deploy\.env` and its two keys (section 4)", "the Firefox profile (section 9)",
+                 "the two accounts (section 11)", "browser checks (section 12)", "registering the tasks (section 17)"):
+        assert step in head, step
+    assert "the hourly one having run once with result 0 and a repetition of one hour" in head
+    assert "So S3-4a's backlog line is ticked in that second commit." in head
+    assert ('"The first nightly backup has not run yet. It is due at 03:30, and Docker Desktop must be running '
+            'and you logged on at that time."') in head
+    assert ('"Your real data still waits. S3-4d, the security check of this local setup, comes before you '
+            'load your resume, job ads or contacts."') in head
 
 
 def test_every_ruling_of_7_december_2026_cites_c22_and_no_default_is_called_a_ruling():
