@@ -427,6 +427,8 @@ phone's USB port is broken (C-22, rulings 2, 8 and 9).
 6. Decided: whether the phone that holds real data runs a debuggable build. By the reviewer's reading, whoever
    holds a paired adb key can then read the app's private files, the cached applications and the token among
    them.
+   [8 December 2026: ruled. The phone runs the debug build while the server is on this machine, and the
+   question is put to Benjamin again at go-live (C-24, ruling 4).]
 7. A new proxy data volume makes a new root certificate (S3-4a's proving run), so the debug build is built
    again with it.
 8. The home Wi-Fi way, if it is ever used, is opened for a test session and undone the same day. The profile of

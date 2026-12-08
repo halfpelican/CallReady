@@ -1,9 +1,9 @@
 # C-24: the phone's HTTP client, token storage, backup and the sign-in screen: what the documentation says (S4-2, S4-3)
 
 Date: 2026-12-08
-Decided by: nobody yet. Rulings are Benjamin's; the orchestrator adds them
+Decided by: Benjamin, for the ten rulings of 8 December 2026 recorded below. The findings themselves choose nothing
 Researched by: `docs-researcher` for S4-2 and S4-3
-Status: Findings; no ruling yet
+Status: Findings, with Benjamin's ten rulings of 8 December 2026 for S4-2. Nothing is built yet
 Affects: CR-06; C-02 (its S4-2 row), C-12 ("Addition, S3-2b", item 2 of "For S4-3"; "Addition, S4-1", the S4-2 rows of the security review's table), C-21 (the list headed **S4-2**, items 1 to 12), C-22 (E3, E4, E5); the backlog's S4-2 and S4-3 lines; `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/res/xml/backup_rules.xml`, `android/app/src/main/res/xml/data_extraction_rules.xml`, `android/app/src/main/java/au/com/callready/di/NetworkModule.kt`, `android/app/src/main/java/au/com/callready/data/remote/CallReadyApi.kt`; `docs/decisions/2026-11-29-stage1-library-versions.md` (its S5-1 sentence). The research wrote no file but this note, and ran no build, emulator, device or git command
 
 ## What was asked
@@ -494,7 +494,26 @@ Labels from the findings are carried. Items that need a ruling say so; the rulin
 - Item 8 (the home Wi-Fi way): 6c restates, from C-22 E4 and C-20 (line 579), that on an Android 17 phone the Wi-Fi way, a LAN address, needs `ACCESS_LOCAL_NETWORK`.
 - Items 9 to 12 (S3-5's item 22, the outside-network test, firewall rules, scheduled tasks): untouched.
 
+## Benjamin's rulings (8 December 2026)
+
+Benjamin ruled by dialog on 8 December 2026, after this note passed its audit. The orchestrator put the nine points of the next section to him as ten questions, because point 2 covers the token and the database separately. Each question gave the options with their costs and a recommendation, and he chose the recommended option each time.
+
+The findings above and the points below are kept as they were written before he ruled. Where they say that nothing is chosen, read them with this section.
+
+1. **The app encrypts the token with a key held in the Android Keystore, used directly** (point 1; option B in finding 1c). No new dependency is added. The root `CLAUDE.md`'s "kept in encrypted storage" stands as written.
+2. **The token is kept out of backup in two ways** (point 2): its file is in the no-backup directory, and both backup rule files exclude it as well.
+3. **The database is excluded from cloud backup and from device transfer** (point 2). A new phone signs in and syncs again. He accepted the cost that was put to him: a call note not yet sent when the phone is changed is lost. Whether it is excluded by a rule in both files or by placing the file in the no-backup directory is for S4-2's plan (Not established 16).
+4. **The phone that holds real data runs the debug build while the server is on this machine** (point 3; C-21's S4-2 item 6). He accepted that a computer paired for debugging can read the app's private files. No third build type is made, and the debug build type stays debuggable. What was put to him with the option: only this machine is paired with the phone; debugging is off between sessions (C-21's S4-2 item 3); and the question is put to him again at go-live. The orchestrator's expectation, not established, is that a server with a certificate from a public authority lets the release build be used then.
+5. **The client follows no redirect** (point 4): `followRedirects(false)` on the whole client, so any redirect reaches the app as an error. This meets C-21's S4-2 item 5.
+6. **The app does no HTTP logging in any build** (point 5). No logging interceptor is added, so the question about `BASIC`'s request and response lines does not arise.
+7. **Sync has its own read timeout of 60 seconds. Every other call keeps the 10-second defaults** (point 6).
+8. **On the sign-in screen the password manager may fill and save the password, and screenshots are blocked on that screen only** (point 7). The app itself still never stores the password (C-02, ruling 1).
+9. **The Keystore key carries no extra condition** (point 8): it needs no user authentication and no unlocked device, so the background sync can read the token while the phone is locked. StrongBox was not put to him; an ordinary key does not ask for it.
+10. **A stored token that cannot be read is handled as a refused one** (point 9): the app deletes it, keeps the cached applications and the unsent notes, and shows the sign-in screen.
+
 ## Points that are Benjamin's to rule (this note chooses none)
+
+[8 December 2026: all nine were ruled the same day. See "Benjamin's rulings" above. The points are kept as they were put.]
 
 1. **Which storage option** from 1c (A to F), and whether the root `CLAUDE.md`'s "kept in encrypted storage" is met by the platform's credential-encrypted storage alone (option A) or needs encryption by the app (B to E). Each option's cost is in 1c.
 2. **What leaves the phone in a backup or a transfer.** For the token: an `<exclude>` in both rule files, a file under `getNoBackupFilesDir()`, `android:allowBackup="false"` (which some makers' devices ignore for device transfer), or a combination (2a, 2b). For `callready.db`: excluded by rule, kept under `getNoBackupFilesDir()` (always excluded, Documented; whether Room's builder takes a path there was not read), or included. Excluding it either way costs the outbox's unsent notes on a new phone (Inferred); including it carries the cached applications to the new phone and into cloud backup (end-to-end encrypted on Android 9 and later with a screen lock, Documented), and, at the account limits, the file may pass the cloud size limit (25 MB or 2 MB, the pages disagree) and stop cloud backup for the whole app (Inferred). The two are separable, since rules are per file.
