@@ -442,7 +442,8 @@ Items 9 and 10 are `security-reviewer`'s, from S3-4d (8 December 2026; C-25).
     ruling 4 in C-25 keeps mobile data off while a reverse stands.
 11. `node.exe`'s and `code.exe`'s inbound Allow rules on the Public profile are read again. Benjamin ruled on
     8 December 2026 that he disables them (C-25, ruling 5); the four rules still read as enabled when C-25
-    was written.
+    was written. [8 December 2026, after S3-4d's commit: he ran the command, and the orchestrator read the four rules
+    as disabled. Read again at S4-2, since whether an update of either program turns them back on is not known.]
 12. On Benjamin's machine, after their first scheduled runs, each of the four tasks' last result and last run
     time is read (S3-4d, item 11's remainder; C-25). Benjamin placed it here on 8 December 2026.
 
