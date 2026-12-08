@@ -12,7 +12,7 @@ import importlib.util
 import ipaddress
 import re
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from django.conf import settings
 
@@ -455,4 +455,4 @@ def test_section_17s_tasks_and_times_are_the_schedule_scripts_defaults():
 def test_the_files_the_runbook_names_exist():
     for path in ("backend\\deploy\\ops.py", "backend\\deploy\\register_schedules.ps1", "backend\\deploy\\compose.lan.yml"):
         assert path.replace("\\", "/").split("/", 1)[1] and (BACKEND.parent / Path(*path.split("\\"))).is_file()
-        assert path in text() or path.replace("\\", "/") in text() or Path(path).name in text(), path
+        assert path in text() or path.replace("\\", "/") in text() or PureWindowsPath(path).name in text(), path

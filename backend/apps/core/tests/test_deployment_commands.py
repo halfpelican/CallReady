@@ -43,6 +43,7 @@ MARKED_TITLE = "Marked title 7Q3"
 MARKED_FILE_NAME = "marked-file-name-7Q3.txt"
 MARKED_CHUNK_TEXT = "Marked chunk text 7Q3."
 MARKED_DEVICE_NAME = "Marked device 7Q3"
+MARKED_DB_PASSWORD = "marked-db-password-7Q3"
 
 
 def fingerprint_output() -> tuple[str, dict]:
@@ -162,19 +163,35 @@ def test_the_fingerprint_counts_named_files_and_those_missing_from_the_media_fol
 
 
 @pytest.mark.django_db
-def test_the_fingerprint_shows_no_address_file_name_secret_or_row_content(employee, media_root):
+def test_the_fingerprint_shows_no_address_file_name_secret_or_row_content(employee, media_root, monkeypatch):
     document = Document(title=MARKED_TITLE, file_type="txt", uploaded_by=employee,
                         visible_to_roles=[APPLICANT_ROLE_NAME])
     document.file_path.save(MARKED_FILE_NAME, ContentFile(b"text"), save=True)
     make_chunk(document, "voyage-4", text=MARKED_CHUNK_TEXT)
 
-    text, _ = fingerprint_output()
+    live_password = connection.settings_dict.get("PASSWORD")
+    connection.ensure_connection()
+    monkeypatch.setitem(settings.DATABASES["default"], "PASSWORD", MARKED_DB_PASSWORD)
+    monkeypatch.setitem(connection.settings_dict, "PASSWORD", MARKED_DB_PASSWORD)
 
-    for value in (employee.email, MARKED_TITLE, MARKED_FILE_NAME, MARKED_CHUNK_TEXT, settings.SECRET_KEY):
+    text, data = fingerprint_output()
+
+    for value in (
+        employee.email,
+        MARKED_TITLE,
+        MARKED_FILE_NAME,
+        MARKED_CHUNK_TEXT,
+        settings.SECRET_KEY,
+        MARKED_DB_PASSWORD,
+    ):
         assert value not in text, value
-    password = connection.settings_dict.get("PASSWORD")
-    if password:
-        assert password not in text
+    if live_password:
+        without_database_name = json.dumps(
+            {key: val for key, val in data.items() if key != "database"},
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        assert live_password not in without_database_name
 
 
 # --- after_restore ------------------------------------------------------------------------------------
