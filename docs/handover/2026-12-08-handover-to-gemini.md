@@ -12,6 +12,40 @@ Read this first, then the files it points to. The companion file `2026-12-08-cla
 
 ---
 
+## 0. Update at 17:15: what changed after the rest of this note was written
+
+Sections 1 to 11 describe the state at about 15:15. This section is newer. Where the two disagree, this one is right, and `git log` is right over both.
+
+**Commits after `3fedc51`, newest first**
+
+| Commit | What | By |
+|---|---|---|
+| `3901946` | Benjamin's rulings on the contacts permission, the follow-up and the offline test (C-23), and on two of S4-1's open choices (C-12) | this session |
+| `44d277e` | Benjamin's ten rulings for S4-2, recorded in C-24 | this session |
+| `7c738d3` | S7-1g: the web app's half of the registration switch, ticked | the Stage 3 session |
+| `8a2a7b9` | C-24: research for S4-2 and S4-3 on token storage, backup and the HTTP client | this session |
+| `35c4b97` | This handover note and the takeover prompt | this session |
+
+At 17:15 the tree was clean. `3901946`, and the commit that adds this section, waited for Benjamin's push. The backlog stood at 44 tickets done and 35 open, of which 21 come before `v0.1`.
+
+**What that changes in the sections below**
+
+- **Section 2:** nothing of mine is uncommitted any more. C-24 exists, is audited (FAIL, then PASS) and is committed. S7-1g is finished, so the next ticket in backlog order is S4-2.
+- **Section 4, "Next":** S4-2 can now be planned without waiting on Benjamin. C-24 holds its findings and his ten rulings: the token is encrypted with a key in the Android Keystore; the token and the database are kept out of backup; the phone runs the debug build while the server is local; the client follows no redirect; there is no HTTP logging; sync has a 60-second read timeout; and so on. Read C-24's "Benjamin's rulings" section first.
+- **Section 4, "Rulings waiting for Benjamin":** most rows are now ruled. What is still open:
+  - C-23: what to do if a withheld call never reaches the screening service, and how the service stays active after it answers "allow". Both wait for a test on the phone.
+  - C-21's S4-2 list: item 9, and the test from outside the home network in item 10.
+  - C-12, "Addition, S4-1": items 2 to 5 of what the build chose are recorded and not ruled; none blocks a ticket.
+- **Ruled since 15:15, for Stage 5** (C-23, "Benjamin's rulings"): the app does not ask for the contacts permission; the follow-up comes at least 10 minutes after the alert; S5-4's phone test runs with mobile data and Wi-Fi off, not in flight mode. `docs/SPEC.md` section 6 and the backlog's S5-4 line were reworded to match, in the words of the options he chose.
+
+**Not audited.** The three "Benjamin's rulings" sections added today, in C-24, C-23 and C-12, were written by this session from the question dialogs. No auditor has read them. If one looks wrong against the options recorded in the commit messages of `44d277e` and `3901946`, ask Benjamin.
+
+**From S7-1g's commit message, for whoever touches sign-in next:** each load of the web app with nobody signed in now makes one request to the lockout-policy route, which is open and unthrottled; before, the sign-in page asked only after a first failed attempt.
+
+**Suites.** I do not know whether a full `pytest` run was made for S7-1g. My own last figures are in section 2.
+
+---
+
 ## 1. Read this before you touch anything
 
 1. **The Docker project `callready-hosted` is Benjamin's real local instance.** Since S3-4d (commit `a597f66`, decision C-25) he may load his real resume, job ads and contacts into it. Treat it as holding real data. The root `CLAUDE.md`'s last hard rule has the full text. In short:
