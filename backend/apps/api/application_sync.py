@@ -48,9 +48,10 @@ ones; it is in the reply from the start so the phone's reader does not change (C
 S2-5", "Decided within the plan").
 
 - **A blank text field is sent as null, never as ``""``**, at every depth, ``source`` above all
-  (C-13: the phone fails to read an empty source). Only the empty string is blank: the routes trim
-  what they store, so whitespace alone never reaches a stored text (C-12, "Addition, S2-5",
-  "Decided in the build").
+  (C-13, which was written when the phone failed to read an empty source; since S4-1 it reads an
+  empty or null source as not recorded, and the sync still sends null). Only the empty string is
+  blank: the routes trim what they store, so whitespace alone never reaches a stored text (C-12,
+  "Addition, S2-5", "Decided in the build").
 - **Left out on purpose:** the owner and every user id, name or email; ``changed_by`` and the whole
   status history (C-12, "Addition, S2-5", "Decided within the plan": the phone has no table for it);
   a number's ``valid`` flag, which the phone does not hold and which would cost a libphonenumber

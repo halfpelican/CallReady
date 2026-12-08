@@ -20,7 +20,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 
-/** Helpers for the demo-data tests (S1-5). */
+/** Helpers for the demo-data tests (S1-5, S4-1). */
 object DemoDataTesting {
 
     val MELBOURNE: ZoneId = ZoneId.of("Australia/Melbourne")
@@ -28,25 +28,27 @@ object DemoDataTesting {
     /** 12:00 on 10 March 2030 in Melbourne (daylight saving time, UTC+11). */
     val FIXED_CLOCK: Clock = Clock.fixed(Instant.parse("2030-03-10T01:00:00Z"), MELBOURNE)
 
-    /** What the bundled set inserts, by table. Update together with demo-data/demo-set.json. */
+    /**
+     * What the bundled set inserts, by table, every table of the database included. Update
+     * together with demo-data/demo-set.json. Nothing from demo mode enters the outbox (call_log),
+     * and a load never writes the sync state or linked titles.
+     */
     val EXPECTED_ROWS: Map<String, Long> = mapOf(
         "application" to 9,
-        "snapshot" to 5,
         "contact" to 7,
         "phone_number" to 6,
         "prep_card" to 2,
-        "call_log" to 6,
-        "match_score" to 3,
+        "linked_document" to 0,
+        "linked_meeting" to 0,
+        "call_log" to 0,
+        "sync_state" to 0,
     )
 
     val EXPECTED_SUMMARY = DemoDataSummary(
         applications = 9,
         contacts = 7,
         phoneNumbers = 6,
-        snapshots = 5,
         prepCards = 2,
-        matchScores = 3,
-        callLogs = 6,
     )
 
     /** Live demo applications: Interview, Contacted and two Applied. */
@@ -55,6 +57,7 @@ object DemoDataTesting {
     /** An ACMA fiction number that the demo set never saves (the README's "unknown caller"). */
     const val UNSAVED_DEMO_NUMBER = "0491 570 006"
 
+    /** Every table of the database. DatabaseSchemaTest holds this equal to the real schema. */
     val TABLES: List<String> = EXPECTED_ROWS.keys.toList()
 
     /** The real bundled assets (Robolectric serves the merged debug assets). */
@@ -159,30 +162,35 @@ suspend fun CallReadyDatabase.dump(): Map<String, List<List<String?>>> = useRead
     }
 }
 
-/** Ids of a real (non-demo) application with one of everything, inserted by [insertRealGraph]. */
-data class RealGraph(
-    val applicationId: Long,
-    val contactId: Long,
-    val phoneNumberId: Long,
-    val callLogId: Long,
-    val unlinkedCallLogId: Long,
+/** Ids of the synced (non-demo) rows inserted by [insertSyncedGraph]. */
+data class SyncedGraph(
+    val applicationId: String,
+    val contactId: String,
+    val phoneNumberId: String,
+    val callLogId: String,
+    val unlinkedCallLogId: String,
 )
 
 /**
- * A real (non-demo) live application with a contact, a phone number, snapshot, prep card, match
- * score and a linked call log, plus a call log linked to no application. Its number is one the demo
- * set does not use.
+ * What a sync and the after-call form would leave: a synced live application with a contact, a
+ * phone number, a prep card, a linked document and a linked meeting; an outbox note naming that
+ * application and one naming none; and the sync-state row. Its number is one the demo set does
+ * not use.
  */
-suspend fun CallReadyDatabase.insertRealGraph(): RealGraph {
-    val applicationId = applicationDao().insert(
-        TestData.application(roleTitle = "Real Role (test)", status = ApplicationStatus.INTERVIEW, isDemo = false),
-    )
-    val contactId = contactDao().insert(TestData.contact(applicationId, name = "Real Contact (test)"))
-    val phoneNumberId = phoneNumberDao().insert(TestData.phoneNumber(contactId, TestData.MOBILE_5))
-    snapshotDao().upsert(TestData.snapshot(applicationId))
-    prepCardDao().upsert(TestData.prepCard(applicationId))
-    matchScoreDao().upsert(TestData.matchScore(applicationId))
-    val callLogId = callLogDao().insert(TestData.callLog(applicationId, e164 = TestData.MOBILE_5))
-    val unlinkedCallLogId = callLogDao().insert(TestData.callLog(applicationId = null, e164 = null))
-    return RealGraph(applicationId, contactId, phoneNumberId, callLogId, unlinkedCallLogId)
+suspend fun CallReadyDatabase.insertSyncedGraph(): SyncedGraph {
+    val application = TestData.application(roleTitle = "Synced Role (test)", status = ApplicationStatus.INTERVIEW)
+    applicationDao().upsertAll(listOf(application))
+    val contact = TestData.contact(application.id, name = "Synced Contact (test)")
+    contactDao().upsertAll(listOf(contact))
+    val number = TestData.phoneNumber(contact.id, TestData.MOBILE_5)
+    phoneNumberDao().upsertAll(listOf(number))
+    prepCardDao().upsert(TestData.prepCard(application.id))
+    linkedDocumentDao().insertAll(listOf(TestData.linkedDocument(application.id)))
+    linkedMeetingDao().insertAll(listOf(TestData.linkedMeeting(application.id)))
+    val note = TestData.callLog(application.id, e164 = TestData.MOBILE_5)
+    callLogDao().insert(note)
+    val unlinkedNote = TestData.callLog(e164 = null)
+    callLogDao().insert(unlinkedNote)
+    syncStateDao().upsert(TestData.syncState())
+    return SyncedGraph(application.id, contact.id, number.id, note.id, unlinkedNote.id)
 }

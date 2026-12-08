@@ -6,11 +6,14 @@ import androidx.room3.PrimaryKey
 import java.time.Instant
 
 /**
- * The cached prep card for one application (SPEC section 6, PrepCard; F4), so it opens offline.
- * One per application, so [applicationId] is the primary key. Deleting the application deletes it.
+ * The cached prep card for one application (CR-04, CR-06), so it opens offline. One per
+ * application, so [applicationId] is the primary key: the server's application id as text, or a
+ * demo id. Deleting the application deletes it.
  *
- * [json] is the backend's card exactly as received (section 7 shape); it is parsed where it is
- * shown, not here. [model] is the name of the model that generated it.
+ * The sync caches cards for live applications only (C-12, ruling 1), and sends `prep_card` as null
+ * on every application until S6-2 fills it; S6-2 decides what the object holds. The contents here
+ * are as S1-2 built them: [json] is the card exactly as received, parsed where it is shown, and
+ * [model] names the model that generated it.
  */
 @Entity(
     tableName = "prep_card",
@@ -25,7 +28,7 @@ import java.time.Instant
 )
 data class PrepCardEntity(
     @PrimaryKey
-    val applicationId: Long,
+    val applicationId: String,
     val json: String,
     val model: String,
     val generatedAt: Instant,

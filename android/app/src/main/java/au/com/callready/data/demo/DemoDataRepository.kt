@@ -1,11 +1,11 @@
 package au.com.callready.data.demo
 
 /**
- * Loads and removes the synthetic demo set (SPEC F6). The demo-mode switch (S3-5) is the intended
- * caller; nothing calls this at app start.
+ * Loads and removes the synthetic demo set. Demo mode on the phone (S4-5) is the intended caller;
+ * nothing calls this at app start.
  *
- * Neither operation ever touches real (non-demo) data. Demo rows are the applications with
- * `isDemo = true` and everything linked to them.
+ * Neither operation ever touches synced (non-demo) data, the outbox or the sync state. Demo rows
+ * are the applications with `isDemo = true` and everything that cascades from them.
  */
 interface DemoDataRepository {
 
@@ -21,7 +21,7 @@ interface DemoDataRepository {
      */
     suspend fun load(): DemoDataSummary
 
-    /** Removes all demo data, in one transaction. Main-safe. Does nothing if none is loaded. */
+    /** Removes all demo data, in one statement. Main-safe. Does nothing if none is loaded. */
     suspend fun clear()
 }
 
@@ -30,8 +30,5 @@ data class DemoDataSummary(
     val applications: Int,
     val contacts: Int,
     val phoneNumbers: Int,
-    val snapshots: Int,
     val prepCards: Int,
-    val matchScores: Int,
-    val callLogs: Int,
 )

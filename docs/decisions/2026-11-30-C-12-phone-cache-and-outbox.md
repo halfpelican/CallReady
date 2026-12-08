@@ -149,7 +149,7 @@ The files in `demo-data/` are not changed by this note. The job ads, resume and 
 
 ## Still open
 
-- **What the phone does with a status or a `source` value it does not know.** Today reading such a row fails, and the caller matcher falls back to the live count. With the server as the source, a newer server could send one. S4-1 decides, with one constraint: an unknown value must not make a contact unreadable on the call path.
+- **What the phone does with a status or a `source` value it does not know.** Today reading such a row fails, and the caller matcher falls back to the live count. With the server as the source, a newer server could send one. S4-1 decides, with one constraint: an unknown value must not make a contact unreadable on the call path. [Closed by S4-1 on 8 December 2026: see "Addition, S4-1" at the end of this note.]
 
 ## Closed with this note
 
@@ -535,3 +535,65 @@ Earlier runs, as they were: 246 passed in five files after the first round (`38-
 1. The phone's copy of the two codes, `sync_in_flight` and `sync_busy`, and an agreement case that pins it against `SYNC_IN_FLIGHT_CODE` and `SYNC_BUSY_CODE` in `backend/apps/core/constants.py`, as `backend/apps/applications/tests/test_phone_agreement.py` pins the statuses and the sources.
 2. With this ticket's code, a sync at the account limits took 10.9 to 12.7 s to its first byte in the runs on the working tree's code and on the second rebuilt image, and 26.9 to 28.9 s on the first rebuilt image with the laptop on battery. `docs-researcher` confirms the phone HTTP client's default read timeout before S4-3 relies on it.
 3. Neither refusal is a sign-out (C-21, Benjamin's ruling 5). The phone keeps its cache and its token, waits out `Retry-After`, 60 seconds (Benjamin's ruling 5 above), and tries again later.
+
+## Addition, S4-1: the open item closed, and what was built (8 December 2026)
+
+S4-1 built this note's schema as version 2. This addition closes "Still open" and records what the build chose where this note was silent.
+
+### An unknown status or source from a newer server
+
+- **Benjamin's ruling of 8 December 2026: an application whose status the phone does not know counts as not live.** He answered "Not live" to the question "If a newer server sends a status the phone does not know, should that application count as live?"
+- **A source the phone does not know reads as `other`.** This was built in S4-1 and stated to Benjamin with the question above. He did not rule on it.
+- **The phone now holds the server's five sources,** `other` included. Before S4-1 it held four.
+- **A null or empty status reads as an unknown one. A null or empty source reads as not recorded.**
+
+Each choice is one constant, in `android/app/src/main/java/au/com/callready/data/local/entity/`:
+
+| Constant | Value | Effect |
+|---|---|---|
+| `ApplicationStatus.UNKNOWN_READS_AS` | `null` | The application is cached with no status the phone can name. The live queries test `status IN ('Applied', 'Contacted', 'Interview')`, which a null status never satisfies, so it is not live |
+| `ApplicationSource.UNKNOWN_READS_AS` | `OTHER` | The application is cached with the source `other` |
+
+The constraint in "Still open" holds: a saved contact on an application with an unknown status, or an unknown source, still gets the saved-contact alert. `LocalCallerMatcherTest` has a test for each.
+
+`backend/apps/applications/tests/test_phone_agreement.py` changed with it. It used to assert that the phone held four sources and the server those four plus `other`. It now asserts that the phone's sources equal the server's `APPLICATION_SOURCE_VALUES`, in the same order. It also gained a test that holds the phone's document kinds (`DocumentKind.kt`, new in S4-1) equal to the server's `APPLICATION_DOCUMENT_KINDS`, in the same order.
+
+### What the build chose where this note was silent
+
+None of these was ruled on. Each is recorded so that Benjamin, or the ticket named, can change it.
+
+1. **If the read transaction around the caller lookup cannot begin, the two queries run once without it.** A rare mixed read was judged better than certain silence. If the transaction fails only when it ends, after the lookup ran, its answer stands. The matcher still never throws and still runs at most two queries.
+2. **Whether a caller lookup waits behind a sync depends on the phone.** This is `security-reviewer`'s reading of the sources of Room 3.0.3 and of the Android framework, which the builder then read for itself. None of it was run on a phone.
+   - **On most phones the lookup does not wait.** Room uses write-ahead logging unless the device is a low-memory one. There the lookup's read transaction takes a reader connection, does not wait for a sync's write transaction, and sees the state from before the sync's commit in both of its queries.
+   - **On a low-memory phone it waits.** Room uses the TRUNCATE journal mode there, with a single connection, so the lookup waits for the sync to commit. The same holds if the driver cannot begin a read-only transaction and falls back to an exclusive one.
+   - **Where it waits, the wait has no limit.** Cancelling the lookup, or putting a timeout around it, does not cut it short.
+   - **Two test classes cover the two cases, under Robolectric.** `LocalCallerMatcherTransactionTest` uses an in-memory database, which has one connection: there the sync waits for the lookup. `LocalCallerMatcherWalTransactionTest`, added after the review, uses a file database built as the app builds it, which is in write-ahead-logging mode: there the sync commits while the lookup's transaction is open, and the lookup still sees the state from before it.
+
+   The call has already been allowed in every case, so the cost is a later notification, or none if the service S5-3 builds has gone before the lookup returns. **For S4-3:** parse the whole sync reply before opening the write transaction, so the transaction is as short as it can be. The build first recorded that Room runs every transaction one at a time. The security review found that untrue, and the comments that said so were corrected in this ticket.
+3. **The outbox records a refusal as true or false, with no reason.** S6-4 decides whether a reason is stored to show the user.
+4. **Times are stored to the millisecond.** Anything finer in a time the server sends is dropped.
+5. **S4-1 added the write methods a sync needs,** which are upserts, the ids of the synced rows and deletion by id, and one that deletes every synced row, for sign-out. How a sync uses them in one transaction is S4-3's.
+
+### What the security review raised for later tickets
+
+`security-reviewer` reviewed S4-1 because it changes the caller lookup. These are its points for later tickets. None is ruled.
+
+| Ticket | Point |
+|---|---|
+| S4-2 | Sign-out needs two DAO calls, `ApplicationDao.deleteAllSynced` and `SyncStateDao.clear`. Run them in one write transaction |
+| S4-2 | The manifest has `android:allowBackup="true"`, and by the review's reading its backup rules include the database, which holds the cache and the outbox, in cloud backup and device transfer. Decide this when S4-2 edits the backup rules for the token |
+| S4-3 | Inside the sync's write transaction, never wait on database work running in another coroutine. With one connection that never ends |
+| S4-3 | Refuse a server id that is not shaped like a UUID, or at least one that starts with `demo:`. An upsert of such a row would take over a demo row |
+| S4-3 | Keep the text in one row far below the 2 MB a cursor window holds, or the row cannot be read |
+| S5-3 | A timeout around `match()` does not bound it while it waits for a connection. If a bound matters, stop waiting for the lookup instead of cancelling it |
+| S5-3 | `ContactDao.findByE164` has no `LIMIT` and returns every match, though the matcher uses the first row |
+| S6-4 | `CallLogDao.update` writes the delivery columns from the caller's copy of the note, so an edit made from a stale copy can reset them |
+| S6-4 | Editing a note after a send that in fact succeeded needs a version column. It is cheapest to add before S6-4b |
+| S6-4 | On the server, check a repeated id against the owner and the id together, check the id's shape, and return no stored content on a repeat |
+| S6-4b | The cache and the outbox share one database file and one version number, so destructive migration drops the outbox with the cache |
+| S6-4b | By the review's reading of the Android framework's sources, the app opens its database with no error handler of its own, so the framework's default one applies, and that one deletes the database file when it finds it corrupt. The outbox is in that file |
+| S4-3, S6-4 | Log an exception's class name only, as the caller matcher does. By the review's reading, an exception from `StringListConverter` can carry part of the questions asked in its message, and the entities are data classes whose `toString()` prints their fields |
+
+### What S4-1 did not do
+
+It wrote no migration from version 1. The database is still built with destructive migration, which this note's S4-1 row allows while nothing real is on any phone. S6-4b still protects the outbox before the after-call form is used on the real phone.

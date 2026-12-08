@@ -1277,10 +1277,9 @@ LIVE_APPLICATION_STATUSES = (APPLICATION_APPLIED, APPLICATION_CONTACTED, APPLICA
 # A new application is a Draft unless it is created with another status (Benjamin's ruling for
 # S2-1).
 DEFAULT_APPLICATION_STATUS = APPLICATION_DRAFT
-# Where the job was found. The phone's four stored values, spelled as it stores them
-# (ApplicationSource.kt, storedValue), then "other", which the phone does not hold yet: what the
-# phone does with a source it does not know is still open for S4-1 (C-12, "Still open"). Optional
-# on an application, where blank means not recorded.
+# Where the job was found. Five values, spelled as the phone stores them (ApplicationSource.kt,
+# storedValue): since S4-1 the phone holds all five, "other" included, and reads a source it does
+# not know as "other" (C-12, C-13). Optional on an application, where blank means not recorded.
 APPLICATION_SOURCE_VALUES = ("Seek", "LinkedIn", "direct", "uni", "other")
 (APPLICATION_SOURCE_SEEK, APPLICATION_SOURCE_LINKEDIN, APPLICATION_SOURCE_DIRECT,
  APPLICATION_SOURCE_UNI, APPLICATION_SOURCE_OTHER) = APPLICATION_SOURCE_VALUES

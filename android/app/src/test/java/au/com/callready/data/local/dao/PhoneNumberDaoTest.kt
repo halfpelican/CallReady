@@ -22,70 +22,94 @@ class PhoneNumberDaoTest {
     val db = InMemoryDatabaseRule()
 
     private val dao get() = db.database.phoneNumberDao()
-    private var contactId = 0L
+    private lateinit var contactId: String
 
     @Before
     fun createContact() = runBlocking {
-        val applicationId = db.database.applicationDao().insert(TestData.application())
-        contactId = db.database.contactDao().insert(TestData.contact(applicationId))
+        val application = TestData.application().also { db.database.applicationDao().insert(it) }
+        contactId = TestData.contact(application.id).also { db.database.contactDao().insert(it) }.id
     }
 
     @Test
     fun `a number with a label reads back identically`() = runTest {
-        val original = PhoneNumberEntity(contactId = contactId, e164 = TestData.MOBILE_1, label = "mobile")
+        val original = PhoneNumberEntity(id = "number-labelled", contactId = contactId, e164 = TestData.MOBILE_1, label = "mobile")
 
-        val id = dao.insert(original)
+        dao.insertAll(listOf(original))
 
-        assertEquals(original.copy(id = id), dao.getById(id))
+        assertEquals(original, dao.getById(original.id))
     }
 
     @Test
     fun `a number without a label reads back with a null label`() = runTest {
-        val id = dao.insert(PhoneNumberEntity(contactId = contactId, e164 = TestData.LANDLINE_1))
+        val number = PhoneNumberEntity(id = "number-unlabelled", contactId = contactId, e164 = TestData.LANDLINE_1)
 
-        assertNull(dao.getById(id)!!.label)
+        dao.insertAll(listOf(number))
+
+        assertNull(dao.getById(number.id)!!.label)
     }
 
     @Test
-    fun `insertAll stores every number for the contact in insertion order`() = runTest {
-        val ids = dao.insertAll(
+    fun `getForContact lists the contact's numbers by id, not in the order they were added`() = runTest {
+        // C-12: with server ids this order is arbitrary but stable. Added in the opposite order.
+        dao.insertAll(
             listOf(
-                TestData.phoneNumber(contactId, TestData.MOBILE_2, "mobile"),
-                TestData.phoneNumber(contactId, TestData.LANDLINE_2, "switchboard"),
+                TestData.phoneNumber(contactId, TestData.MOBILE_2, "mobile", id = "number-b"),
+                TestData.phoneNumber(contactId, TestData.LANDLINE_2, "switchboard", id = "number-a"),
             ),
         )
 
-        assertEquals(2, ids.size)
-        assertEquals(listOf(TestData.MOBILE_2, TestData.LANDLINE_2), dao.getForContact(contactId).map { it.e164 })
+        assertEquals(listOf("number-a", "number-b"), dao.getForContact(contactId).map { it.id })
+        assertEquals(setOf(TestData.MOBILE_2, TestData.LANDLINE_2), dao.getForContact(contactId).map { it.e164 }.toSet())
     }
 
     @Test
     fun `the same number may be saved on two contacts`() = runTest {
-        val applicationId = db.database.applicationDao().insert(TestData.application(roleTitle = "Demo Second Role"))
-        val otherContactId = db.database.contactDao().insert(TestData.contact(applicationId))
+        val application = TestData.application(roleTitle = "Demo Second Role").also { db.database.applicationDao().insert(it) }
+        val otherContactId = TestData.contact(application.id).also { db.database.contactDao().insert(it) }.id
 
-        dao.insert(TestData.phoneNumber(contactId, TestData.MOBILE_3))
-        dao.insert(TestData.phoneNumber(otherContactId, TestData.MOBILE_3))
+        dao.insertAll(listOf(TestData.phoneNumber(contactId, TestData.MOBILE_3), TestData.phoneNumber(otherContactId, TestData.MOBILE_3)))
 
         assertEquals(listOf(TestData.MOBILE_3), dao.getForContact(contactId).map { it.e164 })
         assertEquals(listOf(TestData.MOBILE_3), dao.getForContact(otherContactId).map { it.e164 })
     }
 
     @Test
-    fun `update and delete affect the targeted number`() = runTest {
-        val id = dao.insert(TestData.phoneNumber(contactId, TestData.MOBILE_4, "mobile"))
-        val updated = dao.getById(id)!!.copy(label = "work mobile")
+    fun `upsertAll updates a cached number in place and adds a new one`() = runTest {
+        val cached = TestData.phoneNumber(contactId, TestData.MOBILE_4, "mobile").also { dao.insertAll(listOf(it)) }
+        val changed = cached.copy(label = "work mobile")
+        val added = TestData.phoneNumber(contactId, TestData.LANDLINE_1, "office")
 
-        assertEquals(1, dao.update(updated))
-        assertEquals(updated, dao.getById(id))
+        dao.upsertAll(listOf(changed, added))
 
-        assertEquals(1, dao.delete(updated))
-        assertNull(dao.getById(id))
+        assertEquals(changed, dao.getById(cached.id))
+        assertEquals(added, dao.getById(added.id))
     }
 
     @Test
-    fun `a number for a contact that does not exist is rejected`() = runTest {
-        val error = runCatching { dao.insert(TestData.phoneNumber(contactId = 999, e164 = TestData.MOBILE_5)) }
+    fun `deleteById removes the targeted number only`() = runTest {
+        val doomed = TestData.phoneNumber(contactId, TestData.MOBILE_4)
+        val kept = TestData.phoneNumber(contactId, TestData.MOBILE_5)
+        dao.insertAll(listOf(doomed, kept))
+
+        assertEquals(1, dao.deleteById(doomed.id))
+
+        assertNull(dao.getById(doomed.id))
+        assertEquals(kept, dao.getById(kept.id))
+    }
+
+    @Test
+    fun `syncedIds lists numbers under synced applications and never under demo ones`() = runTest {
+        val synced = TestData.phoneNumber(contactId, TestData.MOBILE_1).also { dao.insertAll(listOf(it)) }
+        val demoApplication = TestData.application(isDemo = true).also { db.database.applicationDao().insert(it) }
+        val demoContact = TestData.contact(demoApplication.id).also { db.database.contactDao().insert(it) }
+        dao.insertAll(listOf(TestData.phoneNumber(demoContact.id, TestData.MOBILE_2)))
+
+        assertEquals(listOf(synced.id), dao.syncedIds())
+    }
+
+    @Test
+    fun `a number for a contact that is not cached is rejected`() = runTest {
+        val error = runCatching { dao.insertAll(listOf(TestData.phoneNumber(contactId = "contact-not-cached", e164 = TestData.MOBILE_5))) }
             .exceptionOrNull()
 
         assertTrue("expected a foreign key failure but got $error", error is SQLiteConstraintException)

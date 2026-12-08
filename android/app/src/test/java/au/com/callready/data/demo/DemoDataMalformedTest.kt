@@ -6,7 +6,7 @@ import au.com.callready.testing.DemoDataTesting.repository
 import au.com.callready.testing.InMemoryDatabaseRule
 import au.com.callready.testing.OverridingDemoDataSource
 import au.com.callready.testing.dump
-import au.com.callready.testing.insertRealGraph
+import au.com.callready.testing.insertSyncedGraph
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -19,8 +19,9 @@ import org.junit.runner.RunWith
  * A broken demo file must fail the load loudly ([DemoDataException] naming the problem) and change
  * nothing. Each case takes the real bundled file and breaks one thing in it.
  *
- * Every case starts from a database with real data and an earlier good load, so "nothing changed"
- * means the earlier demo set and the real rows are still exactly there.
+ * Every case starts from a database with synced rows, outbox notes, the sync state and an earlier
+ * good load, so "nothing changed" means the earlier demo set and everything else are still exactly
+ * there. The snapshot, match-score and call-log sections are still checked although not stored.
  */
 @RunWith(AndroidJUnit4::class)
 class DemoDataMalformedTest {
@@ -186,7 +187,7 @@ class DemoDataMalformedTest {
     }
 
     private suspend fun TestScope.assertLoadFails(overrides: Map<String, ByteArray>, vararg messageParts: String) {
-        db.database.insertRealGraph()
+        db.database.insertSyncedGraph()
         repository(db.database).load()
         val before = db.database.dump()
 

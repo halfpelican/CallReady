@@ -36,7 +36,7 @@ def test_a_new_application_is_a_draft_by_default():
     assert constants.DEFAULT_APPLICATION_STATUS not in constants.LIVE_APPLICATION_STATUSES
 
 
-def test_the_five_sources_are_the_phones_four_then_other():
+def test_the_five_sources_are_spelled_as_the_phone_stores_them():
     assert constants.APPLICATION_SOURCE_VALUES == ("Seek", "LinkedIn", "direct", "uni", "other")
     assert (
         constants.APPLICATION_SOURCE_SEEK, constants.APPLICATION_SOURCE_LINKEDIN,
@@ -97,7 +97,8 @@ def test_full_clean_refuses_a_status_outside_the_vocabulary(employee):
 @pytest.mark.django_db
 @pytest.mark.parametrize("source", ["seek", "Linkedin", "Direct", "referral"])
 def test_full_clean_refuses_a_source_outside_the_vocabulary(employee, source):
-    # Exact spelling: the phone reads "Seek", "LinkedIn", "direct" and "uni" and nothing else.
+    # Exact spelling: the phone matches a source by its exact text, and since S4-1 it reads any
+    # other non-empty text as "other", so a source spelled "Linkedin" would reach it as "other".
     application = make_application(employee, source=source)
     with pytest.raises(ValidationError) as caught:
         application.full_clean()

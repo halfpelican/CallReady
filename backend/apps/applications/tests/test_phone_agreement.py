@@ -1,11 +1,13 @@
-"""The server's CR-01 values must equal the phone's copies (S2-1; C-12).
+"""The server's CR-01 and CR-02 values must equal the phone's copies (S2-1, S4-1; C-12).
 
-The phone caches what the server sends and reads it back by exact match. A status or source
-spelled differently here is a row the phone cannot read, and what it does with one is still open
-for S4-1 (C-12, "Still open"). A different library version could normalise a number differently,
-and a contact would then stop matching without any error (C-12, "Phone numbers are compared as
-exact text"). Nothing else ties the two trees: the phone's suite cannot import Python, and this
-suite's fixtures are written against the server's own values.
+The phone caches what the server sends and reads it back by exact match. A status, source or
+document kind spelled differently here is one the phone does not know. Since S4-1 the phone reads
+such a value without failing, but not as the server holds it: a status as no status, so the
+application counts as not live (Benjamin's ruling of 8 December 2026), and a source or a document
+kind as "other". Nothing reports the change. A different library version could normalise a number
+differently, and a contact would then stop matching without any error (C-12, "Phone numbers are
+compared as exact text"). Nothing else ties the two trees: the phone's suite cannot import Python,
+and this suite's fixtures are written against the server's own values.
 
 This reads the phone's Kotlin and Gradle files as text and runs nothing from them, as
 apps/api/tests/test_front_end_constants_agreement.py reads the front end's. It never edits them.
@@ -25,6 +27,7 @@ ANDROID = Path(settings.BASE_DIR).parent / "android"
 SOURCES = ANDROID / "app" / "src" / "main" / "java" / "au" / "com" / "callready"
 STATUS_ENUM = SOURCES / "data" / "local" / "entity" / "ApplicationStatus.kt"
 SOURCE_ENUM = SOURCES / "data" / "local" / "entity" / "ApplicationSource.kt"
+DOCUMENT_KIND_ENUM = SOURCES / "data" / "local" / "entity" / "DocumentKind.kt"
 NORMALISER = SOURCES / "data" / "phone" / "LibPhoneNumberNormaliser.kt"
 VERSION_CATALOGUE = ANDROID / "gradle" / "libs.versions.toml"
 
@@ -55,12 +58,28 @@ def test_the_live_statuses_are_the_phones():
     assert phones == constants.LIVE_APPLICATION_STATUSES
 
 
-def test_the_sources_are_the_phones_four_then_other():
-    """Benjamin's ruling for S2-1: the phone's four, spelled as it stores them, plus "other",
-    which the phone does not hold yet. S4-1 decides what the phone does with it (C-12)."""
-    phones = stored_values(SOURCE_ENUM)
-    assert phones == ("Seek", "LinkedIn", "direct", "uni")
-    assert constants.APPLICATION_SOURCE_VALUES == (*phones, constants.APPLICATION_SOURCE_OTHER)
+def test_the_sources_are_the_phones_in_the_same_order():
+    """Since S4-1 (8 December 2026, C-12) the phone holds the server's five sources, "other"
+    included, spelled and ordered as the server stores them. The five are Benjamin's ruling for
+    S2-1 (C-13, ruling 2): the four the phone held then, as it spelled them, plus "other".
+
+    An unknown value from a newer server reads as "other" on the phone
+    (ApplicationSource.UNKNOWN_READS_AS). That is the phone's behaviour, and the phone's own suite
+    tests it (EnumConvertersTest, ApplicationDaoTest): this test reads only the stored values."""
+    assert stored_values(SOURCE_ENUM) == constants.APPLICATION_SOURCE_VALUES
+
+
+def test_the_document_kinds_are_the_phones_in_the_same_order():
+    """Since S4-1 (8 December 2026, C-12) the phone holds the server's four document kinds,
+    spelled as the server stores them and the sync sends them. The order is held too because it is
+    the server's own: the detail route and the sync list an application's linked documents by the
+    kind's place in APPLICATION_DOCUMENT_KINDS (application_serializers.KIND_ORDER).
+
+    A kind that is null, empty or not one of the four reads as "other" on the phone
+    (DocumentKind.fromStoredValue), as Benjamin ruled (C-12, "Addition, S2-5", "Ruled after the
+    reviews"). That is the phone's behaviour, and the phone's own suite tests it
+    (EnumConvertersTest, LinkedTitleDaoTest): this test reads only the stored values."""
+    assert stored_values(DOCUMENT_KIND_ENUM) == constants.APPLICATION_DOCUMENT_KINDS
 
 
 def test_the_default_region_is_the_phones():

@@ -1,44 +1,42 @@
 package au.com.callready.data.local.dao
 
 import androidx.room3.Dao
-import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.Query
-import androidx.room3.Transaction
-import androidx.room3.Update
+import androidx.room3.Upsert
 import au.com.callready.data.local.entity.ApplicationEntity
 import au.com.callready.data.local.entity.ApplicationStatus
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Applications. Lists are "most recent first": newest [ApplicationEntity.appliedOn] first, then
- * undated rows (Drafts), with `id DESC` (newest row first) as the deterministic tie-break.
+ * Applications, the root of the cache (C-12). Lists are "most recent first": newest
+ * [ApplicationEntity.appliedOn] first, then undated rows (Drafts), then the server's creation time,
+ * newest first, with the id as the last, stable tie-break. A server id is random, so it says
+ * nothing about age (C-12, "'Most recent' no longer comes from the id").
  *
- * There is deliberately no REPLACE insert here; see [ApplicationEntity].
+ * Writers: the demo loader inserts and deletes demo rows; the sync (S4-3) upserts and deletes
+ * synced rows, all in one write transaction with the sync-state row; sign-out deletes the synced
+ * rows. There is deliberately no update and no REPLACE here; see [ApplicationEntity].
  */
 @Dao
 interface ApplicationDao {
 
-    /** Inserts a new application and returns its generated id. Fails if the id already exists. */
+    /** Inserts a new application. Fails if the id already exists, so it never replaces a row. */
     @Insert
-    suspend fun insert(application: ApplicationEntity): Long
-
-    /** Updates the row with the same id. Returns the number of rows changed (0 or 1). */
-    @Update
-    suspend fun update(application: ApplicationEntity): Int
+    suspend fun insert(application: ApplicationEntity)
 
     /**
-     * Deletes the row with the same id. Contacts (and their phone numbers), the snapshot, prep
-     * card and match score go with it; its call logs stay, with `applicationId` set to null.
+     * Inserts each application, or updates it in place if its id is already cached. An update
+     * never deletes the row, so its children stay (unlike REPLACE). For the sync.
      */
-    @Delete
-    suspend fun delete(application: ApplicationEntity): Int
+    @Upsert
+    suspend fun upsertAll(applications: List<ApplicationEntity>)
 
     @Query("SELECT * FROM application WHERE id = :id")
-    suspend fun getById(id: Long): ApplicationEntity?
+    suspend fun getById(id: String): ApplicationEntity?
 
     @Query("SELECT * FROM application WHERE id = :id")
-    fun observeById(id: Long): Flow<ApplicationEntity?>
+    fun observeById(id: String): Flow<ApplicationEntity?>
 
     @Query("SELECT * FROM application ORDER BY $MOST_RECENT_FIRST")
     fun observeAll(): Flow<List<ApplicationEntity>>
@@ -54,35 +52,39 @@ interface ApplicationDao {
     @Query("SELECT * FROM application WHERE status IN ${ApplicationStatus.LIVE_SQL_LIST} ORDER BY $MOST_RECENT_FIRST")
     suspend fun getLive(): List<ApplicationEntity>
 
-    /** Number of live applications. A single local query; safe for the incoming-call path. */
+    /**
+     * Number of live applications. A single local query; safe for the incoming-call path. A status
+     * this phone does not know is not counted ([ApplicationStatus.UNKNOWN_READS_AS]).
+     */
     @Query("SELECT COUNT(*) FROM application WHERE status IN ${ApplicationStatus.LIVE_SQL_LIST}")
     suspend fun countLive(): Int
 
-    /**
-     * Deletes call logs linked to demo applications. Must run before [deleteDemoApplications];
-     * afterwards SET NULL has detached them and they can no longer be told apart from real logs.
-     */
-    @Query("DELETE FROM call_log WHERE applicationId IN (SELECT id FROM application WHERE isDemo = 1)")
-    suspend fun deleteCallLogsOfDemoApplications(): Int
+    /** Ids of every synced (non-demo) application, for the sync to find rows the server dropped. */
+    @Query("SELECT id FROM application WHERE isDemo = 0")
+    suspend fun syncedIds(): List<String>
 
-    /** Deletes every demo application. Its contacts, numbers, snapshot, card and score cascade. */
+    /**
+     * Deletes one application. Its contacts, their numbers, its prep card and its linked titles
+     * cascade. Outbox notes naming it are not touched: the outbox has no foreign key.
+     */
+    @Query("DELETE FROM application WHERE id = :id")
+    suspend fun deleteById(id: String): Int
+
+    /** Deletes every synced application and everything that cascades from it. For sign-out. */
+    @Query("DELETE FROM application WHERE isDemo = 0")
+    suspend fun deleteAllSynced(): Int
+
+    /**
+     * Deletes every demo application and everything that cascades from it. Synced rows and the
+     * outbox are untouched; no demo row ever enters the outbox (C-12, "The outbox").
+     */
     @Query("DELETE FROM application WHERE isDemo = 1")
     suspend fun deleteDemoApplications(): Int
-
-    /**
-     * Removes all demo data atomically, in the only safe order: linked call logs first, then the
-     * demo applications. Real (non-demo) rows are untouched. Prefer this over calling the two
-     * steps separately.
-     */
-    @Transaction
-    suspend fun deleteAllDemoData() {
-        deleteCallLogsOfDemoApplications()
-        deleteDemoApplications()
-    }
 }
 
 /**
  * Most recent first. `appliedOn IS NULL` sorts undated rows last explicitly; `NULLS LAST` is not
- * used because it needs SQLite 3.30 and Android 10 (minSdk 29) ships an older SQLite.
+ * used because it needs SQLite 3.30 and Android 10 (minSdk 29) ships an older SQLite. ContactDao's
+ * caller lookup uses the same order after its live-first rule; change both together.
  */
-private const val MOST_RECENT_FIRST = "appliedOn IS NULL, appliedOn DESC, id DESC"
+private const val MOST_RECENT_FIRST = "appliedOn IS NULL, appliedOn DESC, createdAt DESC, id DESC"

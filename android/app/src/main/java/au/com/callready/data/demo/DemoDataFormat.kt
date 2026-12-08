@@ -6,15 +6,17 @@ import kotlinx.serialization.Serializable
  * The file format of demo-data/demo-set.json, as strict kotlinx.serialization models.
  *
  * These mirror the JSON exactly and are never stored. DemoDataReader turns them into Room
- * entities. Parsing is strict (see DemoDataReader.strictJson): an unknown key, a missing required
- * key, a wrong type or malformed JSON fails the whole load.
+ * entities, and the snapshot, match-score and call-log sections into checked values that are not
+ * stored (C-12; see DemoDataSet). The file itself is unchanged since S1-5: the server-side demo
+ * corpus (S2-6) reads the same sections. Parsing is strict (see DemoDataReader.strictJson): an
+ * unknown key, a missing required key, a wrong type or malformed JSON fails the whole load.
  *
  * Optional fields have defaults so they can be left out of the file. That stays safe because
  * unknown keys are rejected: a misspelt optional key is an error, never a silently missing value.
  *
  * Text values that map to enums (status, source, callType) are kept as strings here and matched
- * against the entity enums' own `storedValue`, so the spellings live in one place (SPEC section 4
- * and section 6) and an unknown value gets an error that lists the allowed ones.
+ * against the entity enums' own `storedValue`, so the spellings live in one place (CR-01 and
+ * CR-05) and an unknown value gets an error that lists the allowed ones.
  *
  * Dates are relative to the day the set is loaded, so the demo never goes stale: see
  * [RelativeDate] and [RelativeDateTime].
@@ -28,16 +30,16 @@ internal data class DemoSetFile(
 )
 
 /**
- * One application with everything that hangs off it. Children are nested, so a call log or
- * contact cannot exist without its demo application: every row the loader inserts is reachable
- * from an application with `isDemo = true`, which is what `deleteAllDemoData()` removes.
+ * One application with everything that hangs off it. Children are nested, so a contact cannot
+ * exist without its demo application: every row the loader inserts cascades from an application
+ * with `isDemo = true`, which is what `deleteDemoApplications()` removes.
  *
  * There is deliberately no `isDemo` field: the loader sets it on every row, and a file that tries
  * to set it fails as an unknown key.
  */
 @Serializable
 internal data class ApplicationRecord(
-    /** Stable, unique, lower-case id used in file names and error messages. Not stored. */
+    /** Stable, unique, lower-case id used in file names and error messages, and in demo ids. */
     val key: String,
     val roleTitle: String,
     val employer: String,
@@ -59,9 +61,8 @@ internal data class ApplicationRecord(
 )
 
 /**
- * [adFile] (under `job-ads/`) becomes the snapshot's ad text. [resumeFile] (under `resume/`)
- * records which resume was sent. It is checked to exist but not stored: the snapshot's
- * `resumePath` stays null until S3-3 copies files into app storage.
+ * [adFile] (under `job-ads/`) holds the ad's text and [resumeFile] (under `resume/`) records which
+ * resume was sent. Both are checked to exist and not be blank; neither is stored on the phone.
  */
 @Serializable
 internal data class SnapshotRecord(
@@ -86,7 +87,7 @@ internal data class PhoneNumberRecord(
     val label: String? = null,
 )
 
-/** [file] (under `prep-cards/`) holds the card in the SPEC section 7 shape ([DemoPrepCard]). */
+/** [file] (under `prep-cards/`) holds the card in [DemoPrepCard]'s shape. */
 @Serializable
 internal data class PrepCardRecord(
     val file: String,

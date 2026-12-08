@@ -3229,9 +3229,10 @@ CR-01 section's application object), then four keys of the sync's own:
 ```
 
 - **Every level carries exactly these keys**, and nothing else at any depth.
-- **A blank text field is `null`, never `""`**, at every level, `source` above all (C-13: the phone
-  fails to read an empty source). This is where the sync differs from the detail route, which sends
-  `""`. The values that may be `null`:
+- **A blank text field is `null`, never `""`**, at every level, `source` above all (C-13, which was
+  written when the phone failed to read an empty source; since S4-1 (8 December 2026) it reads an
+  empty or null source as not recorded, and the sync still sends `null`). This is where the sync
+  differs from the detail route, which sends `""`. The values that may be `null`:
   - on the application, `role_type`, `source`, `source_url`, `next_step`, `resume_version_label` and
     `notes` when not recorded, and the dates `applied_on`, `closes_on` and `next_step_due`;
   - on a contact, `organisation`, `role` and `email`; on a number, `label`.

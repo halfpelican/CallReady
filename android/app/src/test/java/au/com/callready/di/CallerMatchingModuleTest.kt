@@ -47,16 +47,16 @@ class CallerMatchingModuleTest {
         val matcher = entryPoint.callerMatcher()
         assertEquals(CallerMatch.Silent, matcher.match(null))
 
-        val applicationId = databaseEntryPoint.applicationDao().insert(TestData.application())
-        val contactId = databaseEntryPoint.contactDao().insert(TestData.contact(applicationId))
-        databaseEntryPoint.phoneNumberDao().insert(TestData.phoneNumber(contactId, TestData.LANDLINE_1))
+        val application = TestData.application().also { databaseEntryPoint.applicationDao().insert(it) }
+        val contact = TestData.contact(application.id).also { databaseEntryPoint.contactDao().insert(it) }
+        databaseEntryPoint.phoneNumberDao().insertAll(listOf(TestData.phoneNumber(contact.id, TestData.LANDLINE_1)))
 
         // Written differently from the stored +61255500100, so this only matches if the graph's
         // matcher normalises with the real libphonenumber normaliser.
         val saved = matcher.match("+61 2 5550 0100")
         val unknown = matcher.match(TestData.UNSAVED_NUMBER)
 
-        assertEquals(applicationId, (saved as CallerMatch.SavedContact).application.id)
+        assertEquals(application.id, (saved as CallerMatch.SavedContact).application.id)
         assertEquals(CallerMatch.PossibleRecruiter(liveApplicationCount = 1, e164 = TestData.UNSAVED_NUMBER), unknown)
     }
 }

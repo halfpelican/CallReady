@@ -47,9 +47,25 @@ class DemoDataDirectoryArgument(
     override fun asArguments(): Iterable<String> = listOf("-Dcallready.demoDataDir=${directory.absolutePath}")
 }
 
-// The synthetic demo set (SPEC F6). It lives once, at the repo root, so the backend (S6-4) reads the
-// same files as the app.
+/**
+ * Hands the repo's `shared/phone-number-cases.json` to the unit tests (system property
+ * `callready.phoneNumberCases`), and declares it as a test input so that editing a case re-runs
+ * them. The server's suite reads the same file (C-12, "Phone numbers are compared as exact text").
+ */
+class PhoneNumberCasesArgument(
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val file: File,
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> = listOf("-Dcallready.phoneNumberCases=${file.absolutePath}")
+}
+
+// The synthetic demo set. It lives once, at the repo root, so the server's demo corpus (S2-6) reads
+// the same files as the app.
 val demoDataSourceDir: Directory = layout.projectDirectory.dir("../../demo-data")
+
+// The number cases both normalisers are held to. Read by the tests only, never bundled.
+val phoneNumberCasesFile: RegularFile = layout.projectDirectory.file("../../shared/phone-number-cases.json")
 
 // Backend base URL baked into BuildConfig. The default is a reserved, unresolvable
 // placeholder (.invalid, RFC 2606), not a real endpoint. Override per machine with
@@ -101,6 +117,7 @@ android {
                 // warns about that (and will later block it) unless native access is granted.
                 it.jvmArgs("--enable-native-access=ALL-UNNAMED")
                 it.jvmArgumentProviders.add(DemoDataDirectoryArgument(demoDataSourceDir.asFile))
+                it.jvmArgumentProviders.add(PhoneNumberCasesArgument(phoneNumberCasesFile.asFile))
             }
         }
     }
@@ -119,7 +136,8 @@ androidComponents {
 }
 
 room3 {
-    // Exported schemas are committed so migrations (P-5) can be written and tested.
+    // Exported schemas are committed so migrations can be written and tested: the outbox's in
+    // S6-4b, and every table's once v0.1 is tagged.
     schemaDirectory("$projectDir/schemas")
 }
 

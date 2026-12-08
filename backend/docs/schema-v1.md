@@ -1007,13 +1007,16 @@ two of them, so each value is spelled exactly as the phone stores it (C-12, "The
 `APPLICATION_STATUS_VALUES` is `Applications.status`'s and `StatusEvents`' two columns'; a new
 application is a `Draft` (`DEFAULT_APPLICATION_STATUS`), and any status may follow any other.
 `LIVE_APPLICATION_STATUSES` is CR-01's "live", the statuses the phone's caller alert counts; it backs
-no column. `APPLICATION_SOURCE_VALUES` is `Applications.source`'s: the phone's four values, then
-`other`, which the phone does not hold yet (what it does with a value it does not know is open for
-S4-1, C-12).
+no column. `APPLICATION_SOURCE_VALUES` is `Applications.source`'s: the four values the phone held at
+S2-1, then `other` (C-13). Since S4-1 the phone holds all five, and reads a source it does not know
+as `other` (C-12).
 
 `APPLICATION_DOCUMENT_KINDS` is `ApplicationDocuments.kind`'s (CR-02, S2-3): what a linked document
 is to its application, the job ad, the resume or the cover letter sent with it, or another document.
-The phone holds no copy. `SNAPSHOT_DOCUMENT_KINDS`, the first three, backs no column: each is linked
+Since S4-1 the phone holds a copy, the four kinds in the same order (`DocumentKind.kt`), and reads a
+kind that is null, empty or not one of the four as `other`, as Benjamin ruled (C-12, "Addition,
+S2-5", "Ruled after the reviews"); `apps/applications/tests/test_phone_agreement.py` holds the two
+lists equal. `SNAPSHOT_DOCUMENT_KINDS`, the first three, backs no column: each is linked
 at most once per application, by a conditional unique constraint, and the routes remove a link of
 one of them only in Draft (Benjamin's ruling 2).
 

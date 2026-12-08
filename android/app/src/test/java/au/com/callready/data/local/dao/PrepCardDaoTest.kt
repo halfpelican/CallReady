@@ -22,7 +22,8 @@ class PrepCardDaoTest {
 
     private val dao get() = db.database.prepCardDao()
 
-    private suspend fun newApplication(): Long = db.database.applicationDao().insert(TestData.application())
+    private suspend fun newApplication(): String =
+        TestData.application().also { db.database.applicationDao().insert(it) }.id
 
     @Test
     fun `a prep card reads back identically, with the JSON text untouched`() = runTest {
@@ -49,7 +50,7 @@ class PrepCardDaoTest {
     }
 
     @Test
-    fun `observe emits null, then the card, then null after delete`() = runTest {
+    fun `observe emits null, then the card, then null after the sync deletes it`() = runTest {
         val applicationId = newApplication()
 
         dao.observeForApplication(applicationId).test {
@@ -59,15 +60,26 @@ class PrepCardDaoTest {
             dao.upsert(card)
             assertEquals(card, awaitItem())
 
-            assertEquals(1, dao.delete(card))
+            assertEquals(1, dao.deleteForApplication(applicationId))
             assertNull(awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `a card for an application that does not exist is rejected`() = runTest {
-        val error = runCatching { dao.upsert(TestData.prepCard(applicationId = 999)) }.exceptionOrNull()
+    fun `deleteForApplication removes that application's card only`() = runTest {
+        val doomed = newApplication().also { dao.upsert(TestData.prepCard(it)) }
+        val kept = newApplication().also { dao.upsert(TestData.prepCard(it)) }
+
+        dao.deleteForApplication(doomed)
+
+        assertNull(dao.getForApplication(doomed))
+        assertEquals(TestData.prepCard(kept), dao.getForApplication(kept))
+    }
+
+    @Test
+    fun `a card for an application that is not cached is rejected`() = runTest {
+        val error = runCatching { dao.upsert(TestData.prepCard(applicationId = "application-not-cached")) }.exceptionOrNull()
 
         assertTrue("expected a foreign key failure but got $error", error is SQLiteConstraintException)
     }

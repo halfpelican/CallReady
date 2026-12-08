@@ -5,13 +5,15 @@ import android.database.sqlite.SQLiteConstraintException
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import au.com.callready.data.local.CallReadyDatabase
+import au.com.callready.data.local.RoomReadTransactionRunner
 import au.com.callready.testing.TestData
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -34,17 +36,20 @@ class DatabaseModuleTest {
     }
 
     @Test
-    fun `the database and every DAO resolve as singletons from the app graph`() {
+    fun `the database, every DAO and the read transactions resolve as singletons from the app graph`() {
         val db = entryPoint.database().also { database = it }
 
         assertSame(db, entryPoint.database())
         assertSame(db.applicationDao(), entryPoint.applicationDao())
-        assertSame(db.snapshotDao(), entryPoint.snapshotDao())
         assertSame(db.contactDao(), entryPoint.contactDao())
         assertSame(db.phoneNumberDao(), entryPoint.phoneNumberDao())
         assertSame(db.prepCardDao(), entryPoint.prepCardDao())
+        assertSame(db.linkedDocumentDao(), entryPoint.linkedDocumentDao())
+        assertSame(db.linkedMeetingDao(), entryPoint.linkedMeetingDao())
         assertSame(db.callLogDao(), entryPoint.callLogDao())
-        assertSame(db.matchScoreDao(), entryPoint.matchScoreDao())
+        assertSame(db.syncStateDao(), entryPoint.syncStateDao())
+        assertTrue(entryPoint.readTransactionRunner() is RoomReadTransactionRunner)
+        assertSame(entryPoint.readTransactionRunner(), entryPoint.readTransactionRunner())
     }
 
     @Test
@@ -53,9 +58,19 @@ class DatabaseModuleTest {
 
         assertEquals(0, entryPoint.applicationDao().countLive())
         assertEquals(emptyList<Any>(), entryPoint.contactDao().findByE164(TestData.MOBILE_1))
+        assertNull("a new install has never synced", entryPoint.syncStateDao().get())
 
-        val error = runCatching { entryPoint.contactDao().insert(TestData.contact(applicationId = 999)) }
+        val error = runCatching { entryPoint.contactDao().insert(TestData.contact(applicationId = "application-not-cached")) }
             .exceptionOrNull()
         assertTrue("expected a foreign key failure but got $error", error is SQLiteConstraintException)
+    }
+
+    @Test
+    fun `the production database runs a read transaction`() = runTest {
+        database = entryPoint.database()
+
+        val count = entryPoint.readTransactionRunner().inReadTransaction { entryPoint.applicationDao().countLive() }
+
+        assertEquals(0, count)
     }
 }

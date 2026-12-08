@@ -1,5 +1,6 @@
 package au.com.callready.data.caller
 
+import au.com.callready.data.local.RoomReadTransactionRunner
 import au.com.callready.data.local.entity.ApplicationStatus
 import au.com.callready.testing.InMemoryDatabaseRule
 import au.com.callready.testing.TestData
@@ -17,10 +18,11 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 /**
  * docs/decisions/2026-11-29-match-on-non-live-application.md: a saved contact always produces the
  * contact alert, whatever the status of its application and whether or not anything else is live.
- * One named result per non-live status.
+ * One named result per non-live status, and one for a status this phone does not know (null, as
+ * [ApplicationStatus.UNKNOWN_READS_AS] reads it).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
-class LocalCallerMatcherNonLiveStatusTest(private val status: ApplicationStatus) {
+class LocalCallerMatcherNonLiveStatusTest(private val status: ApplicationStatus?) {
 
     @get:Rule
     val db = InMemoryDatabaseRule()
@@ -30,20 +32,25 @@ class LocalCallerMatcherNonLiveStatusTest(private val status: ApplicationStatus)
     private val phoneNumberDao get() = db.database.phoneNumberDao()
 
     private fun TestScope.matcher() = LocalCallerMatcher(
-        libPhoneNumberNormaliser(), contactDao, applicationDao, StandardTestDispatcher(testScheduler),
+        libPhoneNumberNormaliser(),
+        contactDao,
+        applicationDao,
+        RoomReadTransactionRunner(db.database),
+        StandardTestDispatcher(testScheduler),
     )
 
     /** Saves an application in [status] with a contact holding MOBILE_2; returns the application id. */
-    private suspend fun savedContactOnStatus(): Long {
-        val applicationId = applicationDao.insert(TestData.application(roleTitle = "Demo ${status.storedValue} Role", status = status))
-        val contactId = contactDao.insert(TestData.contact(applicationId))
-        phoneNumberDao.insert(TestData.phoneNumber(contactId, TestData.MOBILE_2))
-        return applicationId
+    private suspend fun savedContactOnStatus(): String {
+        val application = TestData.application(roleTitle = "Demo ${status?.storedValue} Role", status = status)
+        applicationDao.insert(application)
+        val contact = TestData.contact(application.id).also { contactDao.insert(it) }
+        phoneNumberDao.insertAll(listOf(TestData.phoneNumber(contact.id, TestData.MOBILE_2)))
+        return application.id
     }
 
     @Test
     fun `a saved contact is returned when nothing is live`() = runTest {
-        assertFalse("precondition: $status is not live", status.isLive)
+        assertFalse("precondition: $status is not live", status?.isLive == true)
         val applicationId = savedContactOnStatus()
         assertEquals(0, applicationDao.countLive())
 
@@ -70,12 +77,13 @@ class LocalCallerMatcherNonLiveStatusTest(private val status: ApplicationStatus)
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun statuses(): List<Array<Any>> = listOf(
+        fun statuses(): List<Array<Any?>> = listOf(
             ApplicationStatus.DRAFT,
             ApplicationStatus.OFFER,
             ApplicationStatus.REJECTED,
             ApplicationStatus.WITHDRAWN,
             ApplicationStatus.CLOSED,
+            ApplicationStatus.UNKNOWN_READS_AS,
         ).map { arrayOf(it) }
     }
 }

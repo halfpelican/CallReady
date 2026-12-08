@@ -20,7 +20,7 @@ import au.com.callready.testing.OverridingDemoDataSource
 import au.com.callready.testing.RecordingDemoDataSource
 import au.com.callready.testing.RecordingNormaliser
 import au.com.callready.testing.dump
-import au.com.callready.testing.insertRealGraph
+import au.com.callready.testing.insertSyncedGraph
 import au.com.callready.testing.libPhoneNumberNormaliser
 import au.com.callready.testing.longValue
 import au.com.callready.testing.rowCounts
@@ -54,7 +54,7 @@ class DemoDataLoadTest {
     private val database get() = db.database
 
     @Test
-    fun `load into an empty database inserts the whole set, every status, all marked demo`() = runTest {
+    fun `load into an empty database inserts the whole set, every status, all marked demo with demo ids`() = runTest {
         val summary = repository(database).load()
 
         assertEquals(EXPECTED_SUMMARY, summary)
@@ -62,65 +62,70 @@ class DemoDataLoadTest {
         val applications = database.applicationDao().observeAll().first()
         assertEquals(ApplicationStatus.entries.toSet(), applications.map { it.status }.toSet())
         assertTrue("every application must be isDemo", applications.all { it.isDemo })
+        val ids = database.textColumn("SELECT id FROM application") +
+            database.textColumn("SELECT id FROM contact") +
+            database.textColumn("SELECT id FROM phone_number") +
+            database.textColumn("SELECT applicationId FROM prep_card")
+        assertTrue("every demo id starts with ${DemoIds.PREFIX}: $ids", ids.all { it!!.startsWith(DemoIds.PREFIX) })
+        assertEquals(emptyList<String>(), database.applicationDao().syncedIds())
     }
 
     @Test
-    fun `stored numbers are ACMA E164, emails are at example dot com, call logs belong to demo applications`() = runTest {
+    fun `nothing from demo mode enters the outbox, and a load never touches the sync state`() = runTest {
         repository(database).load()
 
-        val storedNumbers = database.textColumn("SELECT e164 FROM phone_number") +
-            database.textColumn("SELECT e164 FROM call_log WHERE e164 IS NOT NULL")
+        assertEquals(0, database.longValue("SELECT COUNT(*) FROM call_log"))
+        assertEquals(emptyList<Any>(), database.callLogDao().getDeliverable())
+        assertEquals(null, database.syncStateDao().get())
+    }
+
+    @Test
+    fun `stored numbers are ACMA E164 and emails are at example dot com`() = runTest {
+        repository(database).load()
+
+        val storedNumbers = database.textColumn("SELECT e164 FROM phone_number")
         assertTrue(storedNumbers.isNotEmpty())
         for (number in storedNumbers) {
             assertTrue("$number is not E.164", number!!.matches(Regex("\\+[1-9]\\d{6,14}")))
             assertTrue("$number is not in the ACMA allow-list", number in AcmaFictionNumbers.allowedE164)
         }
-        // A withheld caller is stored as NULL, not as text.
-        assertEquals(1, database.longValue("SELECT COUNT(*) FROM call_log WHERE e164 IS NULL"))
 
         val emails = database.textColumn("SELECT email FROM contact WHERE email IS NOT NULL")
         assertTrue(emails.isNotEmpty())
         emails.forEach { assertTrue("$it is not at example.com", it!!.endsWith("@example.com")) }
-
-        val orphanedOrReal = database.longValue(
-            """
-            SELECT COUNT(*) FROM call_log AS c LEFT JOIN application AS a ON a.id = c.applicationId
-            WHERE a.id IS NULL OR a.isDemo = 0
-            """,
-        )
-        assertEquals("every demo call log must be linked to a demo application", 0, orphanedOrReal)
     }
 
     @Test
-    fun `loading twice replaces the set instead of duplicating it`() = runTest {
+    fun `loading twice replaces the set instead of duplicating it, with the same ids`() = runTest {
         val repository = repository(database)
         repository.load()
-        val first = applicationsWithoutIds()
+        val first = database.dump()
 
         assertEquals(EXPECTED_SUMMARY, repository.load())
 
         assertEquals(EXPECTED_ROWS, database.rowCounts())
-        assertEquals(first, applicationsWithoutIds())
+        // The same fixed clock gives the same creation times, so the second load is identical.
+        assertEquals(first, database.dump())
     }
 
     @Test
-    fun `clear removes every demo row and leaves real data exactly as it was`() = runTest {
-        database.insertRealGraph()
-        val realOnly = database.dump()
+    fun `clear removes every demo row and leaves synced rows, the outbox and the sync state exactly as they were`() = runTest {
+        database.insertSyncedGraph()
+        val syncedOnly = database.dump()
         val repository = repository(database)
         repository.load()
-        assertNotEquals(realOnly, database.dump())
+        assertNotEquals(syncedOnly, database.dump())
 
         repository.clear()
 
-        // Identical, ids included: the real application, contact, number, snapshot, prep card,
-        // match score, linked call log and unlinked call log are untouched, and no demo row is left.
-        assertEquals(realOnly, database.dump())
+        // Identical, ids included: the synced application, contact, number, prep card, linked
+        // titles, both outbox notes and the sync state are untouched, and no demo row is left.
+        assertEquals(syncedOnly, database.dump())
     }
 
     @Test
     fun `clear with nothing loaded changes nothing`() = runTest {
-        database.insertRealGraph()
+        database.insertSyncedGraph()
         val before = database.dump()
 
         repository(database).clear()
@@ -129,37 +134,24 @@ class DemoDataLoadTest {
     }
 
     @Test
-    fun `load and reload leave real data untouched`() = runTest {
-        val real = database.insertRealGraph()
-        val realApplication = database.applicationDao().getById(real.applicationId)
-        val realContact = database.contactDao().getById(real.contactId)
-        val realNumber = database.phoneNumberDao().getById(real.phoneNumberId)
-        val realSnapshot = database.snapshotDao().getForApplication(real.applicationId)
-        val realCard = database.prepCardDao().getForApplication(real.applicationId)
-        val realScore = database.matchScoreDao().getForApplication(real.applicationId)
-        val realLog = database.callLogDao().getById(real.callLogId)
-        val unlinkedLog = database.callLogDao().getById(real.unlinkedCallLogId)
+    fun `load and reload leave synced rows, the outbox and the sync state untouched`() = runTest {
+        val synced = database.insertSyncedGraph()
         val repository = repository(database)
 
         repository.load()
         repository.load()
 
-        assertEquals(realApplication, database.applicationDao().getById(real.applicationId))
-        assertEquals(realContact, database.contactDao().getById(real.contactId))
-        assertEquals(realNumber, database.phoneNumberDao().getById(real.phoneNumberId))
-        assertEquals(realSnapshot, database.snapshotDao().getForApplication(real.applicationId))
-        assertEquals(realCard, database.prepCardDao().getForApplication(real.applicationId))
-        assertEquals(realScore, database.matchScoreDao().getForApplication(real.applicationId))
-        assertEquals(realLog, database.callLogDao().getById(real.callLogId))
-        assertEquals(unlinkedLog, database.callLogDao().getById(real.unlinkedCallLogId))
-        // The real graph adds one row to each table, and two call logs.
+        assertEquals(listOf(synced.applicationId), database.applicationDao().syncedIds())
+        assertTrue(database.callLogDao().getById(synced.callLogId) != null)
+        assertTrue(database.callLogDao().getById(synced.unlinkedCallLogId) != null)
+        // The synced graph adds one row to each cache table, two outbox notes and the sync state.
         val expected = EXPECTED_ROWS.mapValues { (table, count) -> count + if (table == "call_log") 2 else 1 }
         assertEquals(expected, database.rowCounts())
     }
 
     @Test
     fun `a failure part-way through inserting applications leaves the database exactly as it was`() = runTest {
-        database.insertRealGraph()
+        database.insertSyncedGraph()
         val repository = repository(database)
         repository.load()
         val before = database.dump()
@@ -180,18 +172,29 @@ class DemoDataLoadTest {
 
     @Test
     fun `a failure inserting a child row rolls back its parents too`() = runTest {
-        database.insertRealGraph()
+        database.insertSyncedGraph()
         val before = database.dump()
-        // Fails the fourth demo call log, after several applications, contacts and numbers went in.
+        // Fails the fourth demo phone number, after several applications, contacts and numbers went in.
         failInsertWhen(
-            table = "call_log",
-            condition = "(SELECT COUNT(*) FROM call_log WHERE applicationId IN (SELECT id FROM application WHERE isDemo = 1)) >= 3",
+            table = "phone_number",
+            condition = "(SELECT COUNT(*) FROM phone_number WHERE id LIKE '${DemoIds.PREFIX}%') >= 3",
         )
 
         val error = runCatching { repository(database).load() }.exceptionOrNull()
 
         assertTrue("expected the simulated failure, got $error", error is SQLiteException)
         assertEquals(before, database.dump())
+    }
+
+    @Test
+    fun `demo applications get creation times from the load's clock, newest first in file order`() = runTest {
+        repository(database).load()
+
+        val keysInFileOrder = reader().read().applications.map { it.key }
+        val stored = keysInFileOrder.map { database.applicationDao().getById(DemoIds.application(it))!! }
+        val loadedAt = FIXED_CLOCK.instant()
+        assertEquals(stored.indices.map { loadedAt.minusSeconds(it.toLong()) }, stored.map { it.createdAt })
+        assertTrue(stored.all { it.updatedAt == it.createdAt })
     }
 
     @Test
@@ -209,7 +212,7 @@ class DemoDataLoadTest {
         val healthA = datesA.getValue("Digital Health Intern")
         assertEquals(LocalDate.of(2030, 2, 14), healthA.dates[0]) // appliedOn: day -24
         assertEquals(LocalDate.of(2030, 3, 12), healthA.dates[2]) // nextStepDue: day 2
-        assertEquals(LocalDateTime.of(2030, 2, 28, 11, 20), healthA.times.last()) // call log: day -10, 11:20
+        assertEquals(LocalDateTime.of(2030, 3, 1, 19, 5), healthA.times.single()) // prep card: day -9, 19:05
 
         assertEquals(datesA.keys, datesB.keys)
         for ((role, a) in datesA) {
@@ -253,19 +256,7 @@ class DemoDataLoadTest {
     }
 
     @Test
-    fun `snapshots hold the bundled ad text and no file paths yet`() = runTest {
-        repository(database).load()
-
-        val adTexts = database.textColumn("SELECT adText FROM snapshot").toSet()
-        val bundledAds = rawBundledFiles().filterKeys { it.startsWith("job-ads/") }.values
-            .map { it.readText().replace("\r\n", "\n").trimEnd() }.toSet()
-        assertEquals(bundledAds, adTexts)
-        // Copying the resume and cover letter into app storage is S3-3.
-        assertEquals(0, database.longValue("SELECT COUNT(*) FROM snapshot WHERE resumePath IS NOT NULL OR coverLetterPath IS NOT NULL"))
-    }
-
-    @Test
-    fun `a byte-order mark and Windows line endings, as a Windows editor may save them, are not stored`() = runTest {
+    fun `a byte-order mark and Windows line endings, as a Windows editor may save them, are not kept`() = runTest {
         val path = "job-ads/health-intern.txt"
         val original = assetDemoDataSource().read(path).toString(Charsets.UTF_8)
         val windowsSaved = Char(0xFEFF) + original.replace("\n", "\r\n")
@@ -276,14 +267,14 @@ class DemoDataLoadTest {
             mapOf(path to windowsSaved.toByteArray(), DemoDataReader.MANIFEST to windowsManifest.toByteArray()),
         )
 
-        repository(database, source = source).load()
+        assertEquals(EXPECTED_SUMMARY, repository(database, source = source).load())
 
-        val health = database.applicationDao().observeAll().first().single { it.roleTitle == "Digital Health Intern" }
-        assertEquals(original.trimEnd(), database.snapshotDao().getForApplication(health.id)!!.adText)
+        val health = reader(source = source).read().applications.single { it.key == "health-intern" }
+        assertEquals(original.trimEnd(), health.snapshot!!.adText)
     }
 
     @Test
-    fun `prep cards are stored as section 7 JSON with a demo model name`() = runTest {
+    fun `prep cards are stored as the card's JSON with a demo model name`() = runTest {
         repository(database).load()
 
         val stored = database.textColumn("SELECT json FROM prep_card").map {
@@ -298,26 +289,14 @@ class DemoDataLoadTest {
 
     // --- Helpers ---
 
-    private suspend fun applicationsWithoutIds(): List<ApplicationEntity> =
-        database.applicationDao().observeAll().first().map { it.copy(id = 0) }
-
     private data class ResolvedDates(val dates: List<LocalDate?>, val times: List<LocalDateTime>)
 
-    /**
-     * Per application (by role title): appliedOn, closesOn, nextStepDue, then the wall-clock time in
-     * Melbourne of the snapshot, prep card, match score and each call log (oldest first).
-     */
+    /** Per application (by role title): appliedOn, closesOn, nextStepDue, then its prep card's time in Melbourne. */
     private suspend fun resolvedDates(): Map<String, ResolvedDates> =
-        database.applicationDao().observeAll().first().associate { app ->
-            val instants = listOfNotNull(
-                database.snapshotDao().getForApplication(app.id)?.capturedAt,
-                database.prepCardDao().getForApplication(app.id)?.generatedAt,
-                database.matchScoreDao().getForApplication(app.id)?.computedAt,
-            ) + database.callLogDao().observeForApplication(app.id).first().map { it.startedAt }.sorted()
-            val callLogDues = database.callLogDao().observeForApplication(app.id).first()
-                .sortedBy { it.startedAt }.map { it.nextStepDue }
+        database.applicationDao().observeAll().first().associate { app: ApplicationEntity ->
+            val instants = listOfNotNull(database.prepCardDao().getForApplication(app.id)?.generatedAt)
             app.roleTitle to ResolvedDates(
-                dates = listOf(app.appliedOn, app.closesOn, app.nextStepDue) + callLogDues,
+                dates = listOf(app.appliedOn, app.closesOn, app.nextStepDue),
                 times = instants.map { LocalDateTime.ofInstant(it, MELBOURNE) },
             )
         }

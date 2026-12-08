@@ -1,13 +1,15 @@
 package au.com.callready.di
 
 import au.com.callready.data.local.CallReadyDatabase
+import au.com.callready.data.local.ReadTransactionRunner
 import au.com.callready.data.local.dao.ApplicationDao
 import au.com.callready.data.local.dao.CallLogDao
 import au.com.callready.data.local.dao.ContactDao
-import au.com.callready.data.local.dao.MatchScoreDao
+import au.com.callready.data.local.dao.LinkedDocumentDao
+import au.com.callready.data.local.dao.LinkedMeetingDao
 import au.com.callready.data.local.dao.PhoneNumberDao
 import au.com.callready.data.local.dao.PrepCardDao
-import au.com.callready.data.local.dao.SnapshotDao
+import au.com.callready.data.local.dao.SyncStateDao
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -25,11 +27,13 @@ import dagger.hilt.components.SingletonComponent
 @InstallIn(SingletonComponent::class)
 interface DatabaseEntryPoint {
     fun database(): CallReadyDatabase
+    fun readTransactionRunner(): ReadTransactionRunner
     fun applicationDao(): ApplicationDao
-    fun snapshotDao(): SnapshotDao
     fun contactDao(): ContactDao
     fun phoneNumberDao(): PhoneNumberDao
     fun prepCardDao(): PrepCardDao
+    fun linkedDocumentDao(): LinkedDocumentDao
+    fun linkedMeetingDao(): LinkedMeetingDao
     fun callLogDao(): CallLogDao
-    fun matchScoreDao(): MatchScoreDao
+    fun syncStateDao(): SyncStateDao
 }

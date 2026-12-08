@@ -14,18 +14,19 @@ import kotlinx.coroutines.withContext
  *
  * 1. Read and check the whole set with [DemoDataReader] on [ioDispatcher] (file reads and
  *    libphonenumber must stay off the main thread). A broken set throws here, before any write.
- * 2. One write transaction: [deleteAllDemoData][au.com.callready.data.local.dao.ApplicationDao.deleteAllDemoData]
- *    first, then every row, parents before children (foreign keys are enforced). If any insert
- *    fails, SQLite rolls the whole transaction back, including the delete, so the database is
- *    exactly as it was. Concurrent loads queue on Room's single writer connection, and each one
- *    deletes before it inserts, so there is never more than one copy of the set.
+ * 2. One write transaction: [deleteDemoApplications][au.com.callready.data.local.dao.ApplicationDao.deleteDemoApplications]
+ *    first, then every application, contact, number and prep card, parents before children
+ *    (foreign keys are enforced). If any insert fails, SQLite rolls the whole transaction back,
+ *    including the delete, so the database is exactly as it was. Concurrent loads queue on Room's
+ *    single writer, and each one deletes before it inserts, so there is never more than one copy.
  *
- * Plain inserts for the tables with generated ids; the one-per-application tables (snapshot, prep
- * card, match score) only have upserts, which cannot meet an existing row here because their
- * application was inserted a moment earlier in the same transaction. Nothing uses REPLACE.
+ * The rows arrive with their final demo ids, so plain inserts serve, and a demo id that somehow
+ * met an existing row would fail the load instead of replacing it. The prep card has only an
+ * upsert, which cannot meet an existing row here because its application was inserted a moment
+ * earlier in the same transaction. Nothing uses REPLACE.
  *
- * [clear] calls only `deleteAllDemoData()`, never its two halves, so demo call logs are deleted
- * while they can still be told apart from real ones.
+ * Only these tables are written. The snapshot, match-score and call-log sections are checked by
+ * the reader and never stored: nothing from demo mode enters the outbox (C-12).
  */
 class RoomDemoDataRepository @Inject constructor(
     private val database: CallReadyDatabase,
@@ -36,30 +37,26 @@ class RoomDemoDataRepository @Inject constructor(
     override suspend fun load(): DemoDataSummary = withContext(ioDispatcher) {
         val set = reader.read()
         database.withWriteTransaction {
-            database.applicationDao().deleteAllDemoData()
+            database.applicationDao().deleteDemoApplications()
             set.applications.forEach { insert(it) }
         }
         set.summary()
     }
 
     override suspend fun clear() = withContext(ioDispatcher) {
-        database.applicationDao().deleteAllDemoData()
+        database.applicationDao().deleteDemoApplications()
+        Unit
     }
 
-    /** Inserts one application, then its children with the generated ids. Must run in the transaction. */
+    /** Inserts one application, then its children. Must run in the transaction. */
     private suspend fun insert(demo: DemoApplication) {
-        val applicationId = database.applicationDao().insert(demo.application)
-        demo.snapshot?.let { database.snapshotDao().upsert(it.copy(applicationId = applicationId)) }
-        demo.prepCard?.let { database.prepCardDao().upsert(it.copy(applicationId = applicationId)) }
-        demo.matchScore?.let { database.matchScoreDao().upsert(it.copy(applicationId = applicationId)) }
+        database.applicationDao().insert(demo.application)
+        demo.prepCard?.let { database.prepCardDao().upsert(it) }
         for (contact in demo.contacts) {
-            val contactId = database.contactDao().insert(contact.contact.copy(applicationId = applicationId))
+            database.contactDao().insert(contact.contact)
             if (contact.phoneNumbers.isNotEmpty()) {
-                database.phoneNumberDao().insertAll(contact.phoneNumbers.map { it.copy(contactId = contactId) })
+                database.phoneNumberDao().insertAll(contact.phoneNumbers)
             }
-        }
-        for (callLog in demo.callLogs) {
-            database.callLogDao().insert(callLog.copy(applicationId = applicationId))
         }
     }
 }

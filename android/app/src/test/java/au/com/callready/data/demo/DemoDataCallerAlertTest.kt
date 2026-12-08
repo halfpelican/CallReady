@@ -3,6 +3,7 @@ package au.com.callready.data.demo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import au.com.callready.data.caller.CallerMatch
 import au.com.callready.data.caller.LocalCallerMatcher
+import au.com.callready.data.local.RoomReadTransactionRunner
 import au.com.callready.data.local.entity.ApplicationStatus
 import au.com.callready.testing.DemoDataTesting.EXPECTED_LIVE_COUNT
 import au.com.callready.testing.DemoDataTesting.UNSAVED_DEMO_NUMBER
@@ -18,7 +19,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The demo set makes a working caller-alert demo (SPEC section 5, and the non-live decision in
+ * The demo set makes a working caller-alert demo (SPEC section 6, and the non-live decision in
  * docs/decisions/2026-11-29-match-on-non-live-application.md): the existing matcher, after a load,
  * with numbers written differently from how demo-set.json writes them.
  */
@@ -37,6 +38,7 @@ class DemoDataCallerAlertTest {
         libPhoneNumberNormaliser(),
         db.database.contactDao(),
         db.database.applicationDao(),
+        RoomReadTransactionRunner(db.database),
         StandardTestDispatcher(testScheduler),
     )
 
@@ -73,6 +75,16 @@ class DemoDataCallerAlertTest {
         assertEquals("Alex Example", match.contact.name)
         assertEquals("Data Analyst Intern", match.application.roleTitle)
         assertEquals(ApplicationStatus.CONTACTED, match.application.status)
+    }
+
+    @Test
+    fun `a matched demo contact carries its demo ids`() = runTest {
+        val match = loadedMatcher().match("0491 570 156")
+
+        match as CallerMatch.SavedContact
+        assertEquals("demo:health-intern", match.application.id)
+        assertEquals("demo:health-intern:0", match.contact.id)
+        assertEquals(match.application.id, match.contact.applicationId)
     }
 
     @Test

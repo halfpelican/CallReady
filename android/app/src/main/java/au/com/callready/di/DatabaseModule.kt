@@ -4,13 +4,16 @@ import android.content.Context
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import au.com.callready.data.local.CallReadyDatabase
+import au.com.callready.data.local.ReadTransactionRunner
+import au.com.callready.data.local.RoomReadTransactionRunner
 import au.com.callready.data.local.dao.ApplicationDao
 import au.com.callready.data.local.dao.CallLogDao
 import au.com.callready.data.local.dao.ContactDao
-import au.com.callready.data.local.dao.MatchScoreDao
+import au.com.callready.data.local.dao.LinkedDocumentDao
+import au.com.callready.data.local.dao.LinkedMeetingDao
 import au.com.callready.data.local.dao.PhoneNumberDao
 import au.com.callready.data.local.dao.PrepCardDao
-import au.com.callready.data.local.dao.SnapshotDao
+import au.com.callready.data.local.dao.SyncStateDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -19,7 +22,8 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
 /**
- * Local database graph: one [CallReadyDatabase] for the process, and its DAOs.
+ * Local database graph: one [CallReadyDatabase] for the process, its DAOs, and the read
+ * transactions the caller matcher runs its queries in.
  *
  * Building the database is cheap: Room opens the file on the first query, not here, and nothing
  * is built until something injects it. Application.onCreate does not touch it.
@@ -33,18 +37,21 @@ object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): CallReadyDatabase =
         Room.databaseBuilder<CallReadyDatabase>(context, CallReadyDatabase.FILE_NAME)
             .setDriver(AndroidSQLiteDriver())
-            // Acceptable before v0.1 (CLAUDE.md): a schema change wipes local data. Replace with
-            // real migrations once v0.1 is tagged (P-5).
+            // A schema change wipes the database. Acceptable while nothing real is on any phone:
+            // the cache is pulled again by the next sync (C-12). The outbox is the exception, and
+            // S6-4b gives it a tested migration or turns this off before the after-call form is
+            // used on the real phone. Every table gets real migrations once v0.1 is tagged.
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 
     @Provides
     @Singleton
-    fun provideApplicationDao(database: CallReadyDatabase): ApplicationDao = database.applicationDao()
+    fun provideReadTransactionRunner(database: CallReadyDatabase): ReadTransactionRunner =
+        RoomReadTransactionRunner(database)
 
     @Provides
     @Singleton
-    fun provideSnapshotDao(database: CallReadyDatabase): SnapshotDao = database.snapshotDao()
+    fun provideApplicationDao(database: CallReadyDatabase): ApplicationDao = database.applicationDao()
 
     @Provides
     @Singleton
@@ -60,9 +67,17 @@ object DatabaseModule {
 
     @Provides
     @Singleton
+    fun provideLinkedDocumentDao(database: CallReadyDatabase): LinkedDocumentDao = database.linkedDocumentDao()
+
+    @Provides
+    @Singleton
+    fun provideLinkedMeetingDao(database: CallReadyDatabase): LinkedMeetingDao = database.linkedMeetingDao()
+
+    @Provides
+    @Singleton
     fun provideCallLogDao(database: CallReadyDatabase): CallLogDao = database.callLogDao()
 
     @Provides
     @Singleton
-    fun provideMatchScoreDao(database: CallReadyDatabase): MatchScoreDao = database.matchScoreDao()
+    fun provideSyncStateDao(database: CallReadyDatabase): SyncStateDao = database.syncStateDao()
 }

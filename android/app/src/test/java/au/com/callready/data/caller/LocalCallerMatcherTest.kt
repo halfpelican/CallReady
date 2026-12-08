@@ -6,8 +6,11 @@ import android.util.Log
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import au.com.callready.data.local.ReadTransactionRunner
+import au.com.callready.data.local.RoomReadTransactionRunner
 import au.com.callready.data.local.dao.ApplicationDao
 import au.com.callready.data.local.dao.ContactDao
+import au.com.callready.data.local.entity.ApplicationSource
 import au.com.callready.data.local.entity.ApplicationStatus
 import au.com.callready.data.local.entity.ContactEntity
 import au.com.callready.data.local.model.ContactWithApplication
@@ -34,10 +37,13 @@ import org.junit.runner.RunWith
 import org.robolectric.shadows.ShadowLog
 
 /**
- * [LocalCallerMatcher] over the real in-memory database and the real normaliser. The DAOs are
- * wrapped only to record which queries run, in which order and on which thread.
+ * [LocalCallerMatcher] over the real in-memory database, the real normaliser and Room's real read
+ * transaction. The DAOs and the transaction runner are wrapped only to record which queries run,
+ * in which order, on which thread and whether inside the transaction.
  *
- * Numbers are ACMA fiction numbers (see [TestData]).
+ * Numbers are ACMA fiction numbers (see [TestData]). A sync committing while a lookup runs is
+ * covered by LocalCallerMatcherTransactionTest (one connection) and
+ * LocalCallerMatcherWalTransactionTest (a write-ahead-logging file database).
  */
 @RunWith(AndroidJUnit4::class)
 class LocalCallerMatcherTest {
@@ -50,24 +56,47 @@ class LocalCallerMatcherTest {
     private val phoneNumberDao get() = db.database.phoneNumberDao()
     private val normaliser = libPhoneNumberNormaliser()
 
-    /** Every query the matcher made, in order, and the thread each was called from. */
+    /** Every query the matcher made, in order, the thread each was called from, and whether inside the transaction. */
     private val queries = CopyOnWriteArrayList<String>()
     private val queryThreads = CopyOnWriteArrayList<String>()
+    private val queriesInTransaction = CopyOnWriteArrayList<Boolean>()
+
+    /** Records each transaction the matcher opens, and marks the time inside it. */
+    private inner class RecordingRunner(private val real: ReadTransactionRunner) : ReadTransactionRunner {
+        @Volatile var inside = false
+        @Volatile var transactions = 0
+
+        override suspend fun <R> inReadTransaction(block: suspend () -> R): R = real.inReadTransaction {
+            transactions++
+            inside = true
+            try {
+                block()
+            } finally {
+                inside = false
+            }
+        }
+    }
+
+    private val runner by lazy { RecordingRunner(RoomReadTransactionRunner(db.database)) }
 
     private inner class RecordingContactDao(private val real: ContactDao) : ContactDao by real {
         override suspend fun findByE164(e164: String): List<ContactWithApplication> {
-            queries += "findByE164($e164)"
-            queryThreads += Thread.currentThread().name
+            record("findByE164($e164)")
             return real.findByE164(e164)
         }
     }
 
     private inner class RecordingApplicationDao(private val real: ApplicationDao) : ApplicationDao by real {
         override suspend fun countLive(): Int {
-            queries += "countLive"
-            queryThreads += Thread.currentThread().name
+            record("countLive")
             return real.countLive()
         }
+    }
+
+    private fun record(query: String) {
+        queries += query
+        queryThreads += Thread.currentThread().name
+        queriesInTransaction += runner.inside
     }
 
     private fun TestScope.matcher(
@@ -75,11 +104,12 @@ class LocalCallerMatcherTest {
         normaliser: PhoneNumberNormaliser = this@LocalCallerMatcherTest.normaliser,
         contactDao: ContactDao = RecordingContactDao(this@LocalCallerMatcherTest.contactDao),
         applicationDao: ApplicationDao = RecordingApplicationDao(this@LocalCallerMatcherTest.applicationDao),
-    ) = LocalCallerMatcher(normaliser, contactDao, applicationDao, dispatcher)
+        readTransaction: ReadTransactionRunner = runner,
+    ) = LocalCallerMatcher(normaliser, contactDao, applicationDao, readTransaction, dispatcher)
 
     /**
      * Saves an application with one contact holding [writtenNumber], normalised exactly as the
-     * save flow will do it. Returns the stored contact.
+     * server does before the sync brings it. Returns the stored contact.
      */
     private suspend fun savedContact(
         writtenNumber: String,
@@ -87,18 +117,18 @@ class LocalCallerMatcherTest {
         appliedOn: LocalDate? = LocalDate.of(2026, 11, 4),
         roleTitle: String = "Demo Graduate Analyst",
     ): ContactEntity {
-        val applicationId = applicationDao.insert(
-            TestData.application(roleTitle = roleTitle, status = status, appliedOn = appliedOn),
-        )
+        val application = TestData.application(roleTitle = roleTitle, status = status, appliedOn = appliedOn)
+        applicationDao.insert(application)
         val contact = ContactEntity(
-            applicationId = applicationId,
+            id = TestData.newId("contact"),
+            applicationId = application.id,
             name = "Demo Recruiter",
             organisation = "Example Careers Pty Ltd",
         )
-        val contactId = contactDao.insert(contact)
+        contactDao.insert(contact)
         val e164 = requireNotNull(normaliser.normalise(writtenNumber)) { "test number did not normalise" }
-        phoneNumberDao.insert(TestData.phoneNumber(contactId, e164))
-        return contact.copy(id = contactId)
+        phoneNumberDao.insertAll(listOf(TestData.phoneNumber(contact.id, e164)))
+        return contact
     }
 
     /** What the matcher logged. Robolectric clears the log between tests. */
@@ -137,6 +167,11 @@ class LocalCallerMatcherTest {
         statuses.forEach { applicationDao.insert(TestData.application(status = it)) }
     }
 
+    /** A write around the DAOs, as data from another app version would sit in the table. */
+    private suspend fun writeAround(sql: String) {
+        db.database.useWriterConnection { it.executeSQL(sql) }
+    }
+
     // --- Saved contact ---
 
     @Test
@@ -148,7 +183,7 @@ class LocalCallerMatcherTest {
         val expectedApplication = applicationDao.getById(contact.applicationId)!!
         assertEquals(CallerMatch.SavedContact(contact, expectedApplication, TestData.MOBILE_1), result)
         result as CallerMatch.SavedContact
-        // The headline fields S4-3 needs, without another query.
+        // The headline fields the notification needs, without another query.
         assertEquals("Demo Recruiter", result.contact.name)
         assertEquals("Example Careers Pty Ltd", result.contact.organisation)
         assertEquals("Demo Graduate Analyst", result.application.roleTitle)
@@ -158,13 +193,15 @@ class LocalCallerMatcherTest {
     }
 
     @Test
-    fun `a saved contact is answered with one query and the live count is not read`() = runTest {
+    fun `a saved contact is answered with one query, inside one read transaction, and the live count is not read`() = runTest {
         savedContact(TestData.MOBILE_1)
         applicationsWithoutContacts(ApplicationStatus.INTERVIEW)
 
         matcher().match(TestData.MOBILE_1)
 
         assertEquals(listOf("findByE164(${TestData.MOBILE_1})"), queries)
+        assertEquals(listOf(true), queriesInTransaction)
+        assertEquals(1, runner.transactions)
     }
 
     @Test
@@ -194,10 +231,45 @@ class LocalCallerMatcherTest {
         assertEquals(newest.applicationId, result.application.id)
     }
 
+    // --- Values a newer server could send (C-12, "Still open") ---
+
+    @Test
+    fun `a saved contact whose application holds a status this phone does not know still gets the saved-contact alert`() = runTest {
+        val contact = savedContact(TestData.MOBILE_1)
+        applicationsWithoutContacts(ApplicationStatus.INTERVIEW)
+        writeAround("UPDATE application SET status = 'Shortlisted' WHERE id = '${contact.applicationId}'")
+        val matcher = matcher()
+
+        val result = matcher.match(TestData.MOBILE_1)
+
+        result as CallerMatch.SavedContact
+        assertEquals(contact, result.contact)
+        assertEquals(ApplicationStatus.UNKNOWN_READS_AS, result.application.status)
+        assertEquals(listOf("findByE164(${TestData.MOBILE_1})"), queries)
+        // Nothing failed: the row was read, not skipped.
+        assertEquals(emptyList<Any>(), matcherLogs())
+        // The unknown status is not live: other calls count only the Interview application.
+        assertEquals(CallerMatch.PossibleRecruiter(1, TestData.UNSAVED_NUMBER), matcher.match(TestData.UNSAVED_NUMBER))
+        assertEquals(CallerMatch.PossibleRecruiter(1, null), matcher.match(null))
+    }
+
+    @Test
+    fun `a saved contact whose application holds a source this phone does not know still gets the saved-contact alert`() = runTest {
+        val contact = savedContact(TestData.MOBILE_2)
+        writeAround("UPDATE application SET source = 'Jobs board' WHERE id = '${contact.applicationId}'")
+
+        val result = matcher().match(TestData.MOBILE_2)
+
+        result as CallerMatch.SavedContact
+        assertEquals(contact, result.contact)
+        assertEquals(ApplicationSource.UNKNOWN_READS_AS, result.application.source)
+        assertEquals(emptyList<Any>(), matcherLogs())
+    }
+
     // --- Unknown number ---
 
     @Test
-    fun `an unknown number with live applications is a possible recruiter with the live count`() = runTest {
+    fun `an unknown number with live applications is a possible recruiter, both queries in one read transaction`() = runTest {
         savedContact(TestData.MOBILE_1)
         applicationsWithoutContacts(
             ApplicationStatus.CONTACTED, ApplicationStatus.INTERVIEW,
@@ -209,6 +281,8 @@ class LocalCallerMatcherTest {
         // MOBILE_1's application (Applied) plus Contacted and Interview.
         assertEquals(CallerMatch.PossibleRecruiter(liveApplicationCount = 3, e164 = TestData.UNSAVED_NUMBER), result)
         assertEquals(listOf("findByE164(${TestData.UNSAVED_NUMBER})", "countLive"), queries)
+        assertEquals(listOf(true, true), queriesInTransaction)
+        assertEquals(1, runner.transactions)
     }
 
     @Test
@@ -241,6 +315,7 @@ class LocalCallerMatcherTest {
 
         assertEquals(CallerMatch.PossibleRecruiter(liveApplicationCount = 2, e164 = null), result)
         assertEquals(listOf("countLive"), queries)
+        assertEquals(listOf(true), queriesInTransaction)
     }
 
     @Test
@@ -299,7 +374,7 @@ class LocalCallerMatcherTest {
     // --- Threading ---
 
     @Test
-    fun `normalising and both queries run on the injected dispatcher, not the caller's thread`() = runTest {
+    fun `normalising runs on the injected dispatcher, and both queries off the caller's thread on the transaction's one thread`() = runTest {
         val executor = Executors.newSingleThreadExecutor { Thread(it, "injected-background") }
         try {
             applicationsWithoutContacts(ApplicationStatus.APPLIED)
@@ -315,16 +390,18 @@ class LocalCallerMatcherTest {
                 .match(TestData.UNSAVED_NUMBER)
 
             assertEquals(CallerMatch.PossibleRecruiter(1, TestData.UNSAVED_NUMBER), result)
-            assertNotEquals("injected-background", Thread.currentThread().name)
             assertEquals("injected-background", normaliserThread)
             assertEquals(listOf("findByE164(${TestData.UNSAVED_NUMBER})", "countLive"), queries)
-            assertEquals(listOf("injected-background", "injected-background"), queryThreads)
+            // Room confines its read transaction to one thread from its query dispatcher (RoomReadTransactionRunner).
+            assertEquals("both queries on one thread: $queryThreads", 1, queryThreads.toSet().size)
+            assertNotEquals(Thread.currentThread().name, queryThreads.first())
+            assertEquals(listOf(true, true), queriesInTransaction)
         } finally {
             executor.shutdownNow()
         }
     }
 
-    // --- Failures ---
+    // --- Failures of a step ---
 
     /** A contact DAO whose lookup always fails with a message that mentions the number. */
     private fun failingLookup() = object : ContactDao by contactDao {
@@ -361,26 +438,6 @@ class LocalCallerMatcherTest {
     }
 
     @Test
-    fun `a saved contact whose application holds an unrecognised status does not silence the call`() = runTest {
-        val contact = savedContact(TestData.MOBILE_1)
-        applicationsWithoutContacts(ApplicationStatus.INTERVIEW)
-        // A status this app version does not know, as a newer version or a bad import could leave behind.
-        db.database.useWriterConnection {
-            it.executeSQL("UPDATE application SET status = 'Shortlisted' WHERE id = ${contact.applicationId}")
-        }
-        val direct = runCatching { contactDao.findByE164(TestData.MOBILE_1) }.exceptionOrNull()
-        assertTrue("precondition: mapping the row must fail, got $direct", direct is IllegalArgumentException)
-        val matcher = matcher()
-
-        // The bad row is no longer live; the Interview application still is.
-        assertEquals(CallerMatch.PossibleRecruiter(1, TestData.MOBILE_1), matcher.match(TestData.MOBILE_1))
-        assertErrorsLoggedWithout(TestData.MOBILE_1, IllegalArgumentException::class.java)
-        // Calls whose lookup does not reach the bad row are unaffected.
-        assertEquals(CallerMatch.PossibleRecruiter(1, TestData.UNSAVED_NUMBER), matcher.match(TestData.UNSAVED_NUMBER))
-        assertEquals(CallerMatch.PossibleRecruiter(1, null), matcher.match(null))
-    }
-
-    @Test
     fun `a failing live count gives Silent instead of throwing`() = runTest {
         val result = matcher(applicationDao = failingLiveCount(TestData.UNSAVED_NUMBER)).match(TestData.UNSAVED_NUMBER)
 
@@ -413,6 +470,71 @@ class LocalCallerMatcherTest {
         assertErrorsLoggedWithout(TestData.MOBILE_1, IllegalStateException::class.java)
     }
 
+    // --- Failures of the read transaction itself (C-12 left this to S4-1) ---
+
+    /** A runner whose transaction cannot be begun: the block never runs. */
+    private fun failingToBegin(number: String) = object : ReadTransactionRunner {
+        override suspend fun <R> inReadTransaction(block: suspend () -> R): R = throw failureMentioning(number)
+    }
+
+    /** A runner whose transaction fails as it ends, after the block has run. */
+    private fun failingToEnd(number: String) = object : ReadTransactionRunner {
+        override suspend fun <R> inReadTransaction(block: suspend () -> R): R {
+            block()
+            throw failureMentioning(number)
+        }
+    }
+
+    @Test
+    fun `a read transaction that cannot begin still answers a saved contact, from the steps run without it`() = runTest {
+        val contact = savedContact(TestData.MOBILE_1)
+
+        val result = matcher(readTransaction = failingToBegin(TestData.MOBILE_1)).match(TestData.MOBILE_1)
+
+        assertEquals(contact, (result as CallerMatch.SavedContact).contact)
+        assertEquals(listOf("findByE164(${TestData.MOBILE_1})"), queries)
+        assertErrorsLoggedWithout(TestData.MOBILE_1, SQLiteException::class.java)
+    }
+
+    @Test
+    fun `a read transaction that cannot begin still counts live applications for an unknown number`() = runTest {
+        applicationsWithoutContacts(ApplicationStatus.APPLIED, ApplicationStatus.INTERVIEW)
+
+        val result = matcher(readTransaction = failingToBegin(TestData.UNSAVED_NUMBER)).match(TestData.UNSAVED_NUMBER)
+
+        assertEquals(CallerMatch.PossibleRecruiter(2, TestData.UNSAVED_NUMBER), result)
+        // At most two queries, even with the fallback: none ran in the transaction that never began.
+        assertEquals(listOf("findByE164(${TestData.UNSAVED_NUMBER})", "countLive"), queries)
+        assertErrorsLoggedWithout(TestData.UNSAVED_NUMBER, SQLiteException::class.java)
+    }
+
+    @Test
+    fun `a read transaction that fails as it ends keeps the answer its steps gave, without querying again`() = runTest {
+        applicationsWithoutContacts(ApplicationStatus.CONTACTED)
+
+        val result = matcher(readTransaction = failingToEnd(TestData.UNSAVED_NUMBER)).match(TestData.UNSAVED_NUMBER)
+
+        assertEquals(CallerMatch.PossibleRecruiter(1, TestData.UNSAVED_NUMBER), result)
+        assertEquals(listOf("findByE164(${TestData.UNSAVED_NUMBER})", "countLive"), queries)
+        assertErrorsLoggedWithout(TestData.UNSAVED_NUMBER, SQLiteException::class.java)
+    }
+
+    @Test
+    fun `a read transaction that cannot begin, with a database that cannot be read either, is silent and never throws`() = runTest {
+        val result = matcher(
+            contactDao = failingLookup(),
+            applicationDao = failingLiveCount(TestData.MOBILE_1),
+            readTransaction = failingToBegin(TestData.MOBILE_1),
+        ).match(TestData.MOBILE_1)
+
+        assertEquals(CallerMatch.Silent, result)
+        assertErrorsLoggedWithout(
+            TestData.MOBILE_1, SQLiteException::class.java, SQLiteException::class.java, SQLiteException::class.java,
+        )
+    }
+
+    // --- Cancellation ---
+
     @Test
     fun `cancellation in the contact lookup is passed through, not turned into an outcome`() = runTest {
         applicationsWithoutContacts(ApplicationStatus.APPLIED)
@@ -436,5 +558,18 @@ class LocalCallerMatcherTest {
         val error = runCatching { matcher(applicationDao = cancelled).match(null) }.exceptionOrNull()
 
         assertTrue("expected the cancellation to propagate but got $error", error is CancellationException)
+    }
+
+    @Test
+    fun `cancellation while opening the read transaction is passed through, and nothing is queried`() = runTest {
+        val cancelled = object : ReadTransactionRunner {
+            override suspend fun <R> inReadTransaction(block: suspend () -> R): R =
+                throw CancellationException("synthetic cancellation")
+        }
+
+        val error = runCatching { matcher(readTransaction = cancelled).match(TestData.MOBILE_1) }.exceptionOrNull()
+
+        assertTrue("expected the cancellation to propagate but got $error", error is CancellationException)
+        assertEquals(emptyList<String>(), queries)
     }
 }

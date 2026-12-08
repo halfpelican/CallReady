@@ -6,7 +6,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
- * Stores a `List<String>` (matchedSkills, missingSkills, questionsAsked) as a JSON array in a TEXT
+ * Stores a `List<String>` (the outbox's questionsAsked) as a JSON array in a TEXT
  * column. An empty list is stored as `[]`, never as NULL. JSON escaping keeps commas, quotes and
  * newlines inside an item intact, which a delimiter-joined string would not.
  */

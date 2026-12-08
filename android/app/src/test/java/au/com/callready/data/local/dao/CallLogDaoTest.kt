@@ -8,15 +8,18 @@ import au.com.callready.testing.InMemoryDatabaseRule
 import au.com.callready.testing.TestData
 import java.time.Instant
 import java.time.LocalDate
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+/** The outbox of after-call notes (C-12, "The outbox"). */
 @RunWith(AndroidJUnit4::class)
 class CallLogDaoTest {
 
@@ -25,12 +28,38 @@ class CallLogDaoTest {
 
     private val dao get() = db.database.callLogDao()
 
-    private suspend fun newApplication(): Long = db.database.applicationDao().insert(TestData.application())
+    // --- The key ------------------------------------------------------------------------------
 
     @Test
-    fun `a call log with every field set reads back identically`() = runTest {
+    fun `a new note gets a random version 4 UUID, and copy keeps it`() {
+        val first = TestData.callLog()
+        val second = TestData.callLog()
+
+        assertNotEquals(first.id, second.id)
+        for (id in listOf(first.id, second.id)) {
+            assertEquals(id, UUID.fromString(id).toString())
+            assertEquals(4, UUID.fromString(id).version())
+        }
+        assertEquals(first.id, first.copy(outcome = "Booked a screen").id)
+    }
+
+    @Test
+    fun `saving a note with an id already in the outbox fails instead of replacing it`() = runTest {
+        val original = TestData.callLog().copy(outcome = "Original")
+        dao.insert(original)
+
+        val error = runCatching { dao.insert(original.copy(outcome = "Duplicate")) }.exceptionOrNull()
+
+        assertTrue("expected a constraint failure but got $error", error is SQLiteConstraintException)
+        assertEquals("Original", dao.getById(original.id)!!.outcome)
+    }
+
+    // --- The form's fields, as built ---------------------------------------------------------
+
+    @Test
+    fun `a note with every field set reads back identically`() = runTest {
         val original = CallLogEntity(
-            applicationId = newApplication(),
+            applicationId = "application-any-server-id",
             e164 = TestData.MOBILE_1,
             startedAt = Instant.parse("2026-11-10T23:15:30.250Z"),
             callType = CallType.INTERVIEW,
@@ -39,97 +68,152 @@ class CallLogDaoTest {
             outcome = "Moved to final round",
             nextStep = "Send references by Friday",
             nextStepDue = LocalDate.of(2026, 11, 13),
+            attemptCount = 2,
+            lastAttemptAt = Instant.parse("2026-11-11T00:00:05Z"),
+            refused = true,
         )
 
-        val id = dao.insert(original)
+        dao.insert(original)
 
-        assertEquals(original.copy(id = id), dao.getById(id))
+        assertEquals(original, dao.getById(original.id))
     }
 
     @Test
-    fun `nextStepDue round trips as a calendar date and can be cleared back to null`() = runTest {
-        val due = LocalDate.of(2027, 1, 5)
-        val id = dao.insert(TestData.callLog(applicationId = null).copy(nextStepDue = due))
+    fun `a note from a withheld number with nothing else known reads back with nulls, no questions and fresh delivery state`() = runTest {
+        val withheld = CallLogEntity(startedAt = Instant.parse("2026-11-11T00:05:00Z"), callType = CallType.OTHER)
 
-        assertEquals(due, dao.getById(id)!!.nextStepDue)
+        dao.insert(withheld)
+        val readBack = dao.getById(withheld.id)!!
 
-        dao.update(dao.getById(id)!!.copy(nextStepDue = null))
-
-        assertNull(dao.getById(id)!!.nextStepDue)
-    }
-
-    @Test
-    fun `a call from a withheld number with nothing else known reads back with nulls and no questions`() = runTest {
-        val withheld = CallLogEntity(
-            startedAt = Instant.parse("2026-11-11T00:05:00Z"),
-            callType = CallType.OTHER,
-        )
-
-        val id = dao.insert(withheld)
-        val readBack = dao.getById(id)!!
-
-        assertEquals(withheld.copy(id = id), readBack)
-        assertNull(readBack.applicationId)
+        assertEquals(withheld, readBack)
+        assertEquals(CallLogEntity.NO_APPLICATION, readBack.applicationId)
+        assertEquals("", readBack.applicationId)
         assertNull(readBack.e164)
         assertNull(readBack.whoCalled)
         assertNull(readBack.outcome)
         assertNull(readBack.nextStep)
         assertNull(readBack.nextStepDue)
         assertEquals(emptyList<String>(), readBack.questionsAsked)
+        assertEquals(0, readBack.attemptCount)
+        assertNull(readBack.lastAttemptAt)
+        assertEquals(false, readBack.refused)
+    }
+
+    @Test
+    fun `nextStepDue round trips as a calendar date and can be cleared back to null`() = runTest {
+        val note = TestData.callLog().copy(nextStepDue = LocalDate.of(2027, 1, 5))
+        dao.insert(note)
+
+        assertEquals(LocalDate.of(2027, 1, 5), dao.getById(note.id)!!.nextStepDue)
+
+        dao.update(dao.getById(note.id)!!.copy(nextStepDue = null))
+
+        assertNull(dao.getById(note.id)!!.nextStepDue)
     }
 
     @Test
     fun `every call type round trips through the database`() = runTest {
-        val ids = CallType.entries.map { dao.insert(TestData.callLog(applicationId = null, callType = it)) }
+        val notes = CallType.entries.map { TestData.callLog(callType = it) }
+        notes.forEach { dao.insert(it) }
 
-        assertEquals(CallType.entries, ids.map { dao.getById(it)!!.callType })
+        assertEquals(CallType.entries, notes.map { dao.getById(it.id)!!.callType })
+    }
+
+    // --- No foreign key ----------------------------------------------------------------------
+
+    @Test
+    fun `a note may name an application the cache does not hold, or none`() = runTest {
+        val unknownApplication = TestData.callLog(applicationId = "application-not-cached")
+        val noApplication = TestData.callLog()
+
+        dao.insert(unknownApplication)
+        dao.insert(noApplication)
+
+        assertEquals("application-not-cached", dao.getById(unknownApplication.id)!!.applicationId)
+        assertEquals(CallLogEntity.NO_APPLICATION, dao.getById(noApplication.id)!!.applicationId)
+    }
+
+    // --- Lists -------------------------------------------------------------------------------
+
+    @Test
+    fun `notes for an application are newest call first and exclude other applications`() = runTest {
+        val early = TestData.callLog("application-1", startedAt = Instant.parse("2026-11-03T22:00:00Z"))
+        val late = TestData.callLog("application-1", startedAt = Instant.parse("2026-11-10T23:15:00Z"))
+        val middle = TestData.callLog("application-1", startedAt = Instant.parse("2026-11-05T01:00:00Z"))
+        listOf(early, late, middle, TestData.callLog("application-2")).forEach { dao.insert(it) }
+
+        assertEquals(listOf(late, middle, early).map { it.id }, dao.observeForApplication("application-1").first().map { it.id })
     }
 
     @Test
-    fun `a call log for an application that does not exist is rejected`() = runTest {
-        val error = runCatching { dao.insert(TestData.callLog(applicationId = 999)) }.exceptionOrNull()
+    fun `observeAll includes notes linked to no application and refused notes, newest call first`() = runTest {
+        val linked = TestData.callLog("application-1", startedAt = Instant.parse("2026-11-03T22:00:00Z"))
+        val unlinked = TestData.callLog(e164 = null, startedAt = Instant.parse("2026-11-04T22:00:00Z"))
+        val refused = TestData.callLog(startedAt = Instant.parse("2026-11-05T22:00:00Z")).copy(refused = true)
+        listOf(linked, unlinked, refused).forEach { dao.insert(it) }
 
-        assertTrue("expected a foreign key failure but got $error", error is SQLiteConstraintException)
+        assertEquals(listOf(refused, unlinked, linked).map { it.id }, dao.observeAll().first().map { it.id })
+    }
+
+    // --- Delivery state ----------------------------------------------------------------------
+
+    @Test
+    fun `getDeliverable lists every note not refused, oldest call first`() = runTest {
+        val newer = TestData.callLog(startedAt = Instant.parse("2026-11-05T22:00:00Z"))
+        val older = TestData.callLog(startedAt = Instant.parse("2026-11-03T22:00:00Z"))
+        val refused = TestData.callLog(startedAt = Instant.parse("2026-11-01T22:00:00Z")).copy(refused = true)
+        listOf(newer, older, refused).forEach { dao.insert(it) }
+
+        assertEquals(listOf(older.id, newer.id), dao.getDeliverable().map { it.id })
     }
 
     @Test
-    fun `logs for an application are newest first and exclude other applications`() = runTest {
-        val applicationId = newApplication()
-        val otherApplicationId = newApplication()
-        val early = dao.insert(TestData.callLog(applicationId, startedAt = Instant.parse("2026-11-03T22:00:00Z")))
-        val late = dao.insert(TestData.callLog(applicationId, startedAt = Instant.parse("2026-11-10T23:15:00Z")))
-        val middle = dao.insert(TestData.callLog(applicationId, startedAt = Instant.parse("2026-11-05T01:00:00Z")))
-        dao.insert(TestData.callLog(otherApplicationId))
+    fun `recordAttempt counts attempts and keeps the last time, changing nothing else`() = runTest {
+        val note = TestData.callLog().copy(outcome = "Booked a screen").also { dao.insert(it) }
 
-        assertEquals(listOf(late, middle, early), dao.observeForApplication(applicationId).first().map { it.id })
-    }
+        assertEquals(1, dao.recordAttempt(note.id, Instant.parse("2026-11-11T00:00:00Z")))
+        assertEquals(1, dao.recordAttempt(note.id, Instant.parse("2026-11-11T00:05:00Z")))
 
-    @Test
-    fun `observeAll includes logs not linked to an application, newest first`() = runTest {
-        val applicationId = newApplication()
-        val linked = dao.insert(TestData.callLog(applicationId, startedAt = Instant.parse("2026-11-03T22:00:00Z")))
-        val unlinked = dao.insert(
-            TestData.callLog(applicationId = null, e164 = null, startedAt = Instant.parse("2026-11-04T22:00:00Z")),
+        assertEquals(
+            note.copy(attemptCount = 2, lastAttemptAt = Instant.parse("2026-11-11T00:05:00Z")),
+            dao.getById(note.id),
         )
-
-        assertEquals(listOf(unlinked, linked), dao.observeAll().first().map { it.id })
     }
 
     @Test
-    fun `update links a log to an application after the fact`() = runTest {
-        val id = dao.insert(TestData.callLog(applicationId = null))
-        val applicationId = newApplication()
-        val linked = dao.getById(id)!!.copy(applicationId = applicationId, outcome = "Booked a screen")
+    fun `a delivery update does not overwrite an edit made to the note's fields meanwhile`() = runTest {
+        val note = TestData.callLog().also { dao.insert(it) }
+        // The sender read the note before the user edited it; it then records its attempt.
+        dao.update(note.copy(outcome = "Edited after the send started"))
 
-        assertEquals(1, dao.update(linked))
-        assertEquals(linked, dao.getById(id))
+        dao.recordAttempt(note.id, Instant.parse("2026-11-11T00:00:00Z"))
+        dao.markRefused(note.id)
+
+        val after = dao.getById(note.id)!!
+        assertEquals("Edited after the send started", after.outcome)
+        assertEquals(1, after.attemptCount)
+        assertEquals(true, after.refused)
     }
 
     @Test
-    fun `delete removes the log`() = runTest {
-        val id = dao.insert(TestData.callLog(applicationId = null))
+    fun `a refused note is kept and leaves the deliverable list`() = runTest {
+        val note = TestData.callLog().also { dao.insert(it) }
 
-        assertEquals(1, dao.delete(dao.getById(id)!!))
-        assertNull(dao.getById(id))
+        assertEquals(1, dao.markRefused(note.id))
+
+        assertEquals(true, dao.getById(note.id)!!.refused)
+        assertEquals(emptyList<CallLogEntity>(), dao.getDeliverable())
+        assertEquals(listOf(note.id), dao.observeAll().first().map { it.id })
+    }
+
+    @Test
+    fun `an accepted note is deleted from the phone`() = runTest {
+        val accepted = TestData.callLog().also { dao.insert(it) }
+        val waiting = TestData.callLog().also { dao.insert(it) }
+
+        assertEquals(1, dao.deleteById(accepted.id))
+
+        assertNull(dao.getById(accepted.id))
+        assertEquals(listOf(waiting.id), dao.getDeliverable().map { it.id })
     }
 }

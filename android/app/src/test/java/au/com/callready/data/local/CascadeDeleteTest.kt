@@ -1,6 +1,7 @@
 package au.com.callready.data.local
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import au.com.callready.data.local.entity.CallLogEntity
 import au.com.callready.testing.InMemoryDatabaseRule
 import au.com.callready.testing.TestData
 import kotlinx.coroutines.test.runTest
@@ -11,7 +12,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** What deleting an application does to the rows that point at it. */
+/** What deleting a cached application does to the rows that hang off it, and to the outbox. */
 @RunWith(AndroidJUnit4::class)
 class CascadeDeleteTest {
 
@@ -20,52 +21,59 @@ class CascadeDeleteTest {
 
     private val database get() = db.database
 
-    /** Ids of an application and one of every child row. */
+    /** Ids of an application, one of every cached child row, and an outbox note naming it. */
     private data class Graph(
-        val applicationId: Long,
-        val contactId: Long,
-        val phoneNumberId: Long,
-        val callLogId: Long,
+        val applicationId: String,
+        val contactId: String,
+        val phoneNumberId: String,
+        val note: CallLogEntity,
     )
 
     private suspend fun insertGraph(e164: String): Graph {
-        val applicationId = database.applicationDao().insert(TestData.application())
-        val contactId = database.contactDao().insert(TestData.contact(applicationId))
-        val phoneNumberId = database.phoneNumberDao().insert(TestData.phoneNumber(contactId, e164))
-        database.snapshotDao().upsert(TestData.snapshot(applicationId))
-        database.prepCardDao().upsert(TestData.prepCard(applicationId))
-        database.matchScoreDao().upsert(TestData.matchScore(applicationId))
-        val callLogId = database.callLogDao().insert(TestData.callLog(applicationId, e164 = e164))
-        return Graph(applicationId, contactId, phoneNumberId, callLogId)
+        val application = TestData.application().also { database.applicationDao().insert(it) }
+        val contact = TestData.contact(application.id).also { database.contactDao().insert(it) }
+        val number = TestData.phoneNumber(contact.id, e164).also { database.phoneNumberDao().insertAll(listOf(it)) }
+        database.prepCardDao().upsert(TestData.prepCard(application.id))
+        database.linkedDocumentDao().insertAll(listOf(TestData.linkedDocument(application.id)))
+        database.linkedMeetingDao().insertAll(listOf(TestData.linkedMeeting(application.id)))
+        val note = TestData.callLog(application.id, e164 = e164).also { database.callLogDao().insert(it) }
+        return Graph(application.id, contact.id, number.id, note)
     }
 
     @Test
-    fun `deleting an application deletes its contacts, numbers, snapshot, prep card and match score`() = runTest {
+    fun `deleting an application deletes its contacts, numbers, prep card and linked titles`() = runTest {
         val doomed = insertGraph(TestData.MOBILE_1)
 
-        database.applicationDao().delete(database.applicationDao().getById(doomed.applicationId)!!)
+        database.applicationDao().deleteById(doomed.applicationId)
 
         assertNull(database.applicationDao().getById(doomed.applicationId))
         assertNull(database.contactDao().getById(doomed.contactId))
         assertNull(database.phoneNumberDao().getById(doomed.phoneNumberId))
-        assertNull(database.snapshotDao().getForApplication(doomed.applicationId))
         assertNull(database.prepCardDao().getForApplication(doomed.applicationId))
-        assertNull(database.matchScoreDao().getForApplication(doomed.applicationId))
+        assertEquals(emptyList<Any>(), database.linkedDocumentDao().getForApplication(doomed.applicationId))
+        assertEquals(emptyList<Any>(), database.linkedMeetingDao().getForApplication(doomed.applicationId))
         assertEquals(emptyList<Any>(), database.contactDao().findByE164(TestData.MOBILE_1))
     }
 
     @Test
-    fun `a call log survives its application's deletion with applicationId set to null`() = runTest {
+    fun `an outbox note survives its application's deletion from the cache, unchanged`() = runTest {
+        // C-12: no foreign key, so a sync that drops the application cannot detach or delete an unsent note.
         val doomed = insertGraph(TestData.MOBILE_1)
-        val before = database.callLogDao().getById(doomed.callLogId)!!
 
-        database.applicationDao().delete(database.applicationDao().getById(doomed.applicationId)!!)
+        database.applicationDao().deleteById(doomed.applicationId)
 
-        val after = database.callLogDao().getById(doomed.callLogId)
-        assertNotNull(after)
-        assertNull(after!!.applicationId)
-        // Everything else about the call is kept.
-        assertEquals(before.copy(applicationId = null), after)
+        assertEquals(doomed.note, database.callLogDao().getById(doomed.note.id))
+        assertEquals(doomed.applicationId, database.callLogDao().getById(doomed.note.id)!!.applicationId)
+    }
+
+    @Test
+    fun `an outbox note survives sign-out's delete of every synced application`() = runTest {
+        val graph = insertGraph(TestData.MOBILE_1)
+
+        database.applicationDao().deleteAllSynced()
+
+        assertNull(database.applicationDao().getById(graph.applicationId))
+        assertEquals(graph.note, database.callLogDao().getById(graph.note.id))
     }
 
     @Test
@@ -73,14 +81,25 @@ class CascadeDeleteTest {
         val doomed = insertGraph(TestData.MOBILE_1)
         val kept = insertGraph(TestData.MOBILE_2)
 
-        database.applicationDao().delete(database.applicationDao().getById(doomed.applicationId)!!)
+        database.applicationDao().deleteById(doomed.applicationId)
 
         assertNotNull(database.applicationDao().getById(kept.applicationId))
         assertNotNull(database.contactDao().getById(kept.contactId))
         assertNotNull(database.phoneNumberDao().getById(kept.phoneNumberId))
-        assertNotNull(database.snapshotDao().getForApplication(kept.applicationId))
         assertNotNull(database.prepCardDao().getForApplication(kept.applicationId))
-        assertNotNull(database.matchScoreDao().getForApplication(kept.applicationId))
-        assertEquals(kept.applicationId, database.callLogDao().getById(kept.callLogId)!!.applicationId)
+        assertEquals(1, database.linkedDocumentDao().getForApplication(kept.applicationId).size)
+        assertEquals(1, database.linkedMeetingDao().getForApplication(kept.applicationId).size)
+        assertEquals(kept.note, database.callLogDao().getById(kept.note.id))
+    }
+
+    @Test
+    fun `deleting a contact deletes its numbers and nothing else`() = runTest {
+        val graph = insertGraph(TestData.MOBILE_1)
+
+        database.contactDao().deleteById(graph.contactId)
+
+        assertNull(database.phoneNumberDao().getById(graph.phoneNumberId))
+        assertNotNull(database.applicationDao().getById(graph.applicationId))
+        assertNotNull(database.prepCardDao().getForApplication(graph.applicationId))
     }
 }

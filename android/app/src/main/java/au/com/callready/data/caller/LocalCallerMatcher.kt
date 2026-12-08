@@ -1,6 +1,7 @@
 package au.com.callready.data.caller
 
 import android.util.Log
+import au.com.callready.data.local.ReadTransactionRunner
 import au.com.callready.data.local.dao.ApplicationDao
 import au.com.callready.data.local.dao.ContactDao
 import au.com.callready.data.phone.PhoneNumberNormaliser
@@ -11,48 +12,86 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 /**
- * [CallerMatcher] backed by the local Room database. At most two queries, in this order:
+ * [CallerMatcher] backed by the local Room cache. No network. At most two queries, in this order:
  *
  * 1. [ContactDao.findByE164], only when the number normalises. Its first row is the answer
  *    (the query already orders live applications first, then the most recent).
  * 2. [ApplicationDao.countLive], only when no saved contact matched. A withheld or unreadable
- *    number skips step 1 and comes straight here, because SPEC section 5 says withheld numbers
+ *    number skips step 1 and comes straight here, because SPEC section 6 says withheld numbers
  *    must not be skipped while applications are live.
  *
- * Everything, including libphonenumber, runs on [ioDispatcher] (Dispatchers.IO in the app):
- * libphonenumber must not run on the main thread, and its first use reads metadata from the APK.
+ * Both steps run inside one read transaction ([ReadTransactionRunner]), so a sync that commits
+ * while a call is being matched is seen wholly or not at all (C-12, "The cache"). Without it, a
+ * number that the sync saved on a non-live application, in the same commit that ended every live
+ * one, could be missed by step 1 and then counted by step 2 against the new state: no alert,
+ * though either state alone gives one.
+ *
+ * Threads: normalising runs on [ioDispatcher] (Dispatchers.IO in the app), because libphonenumber
+ * must not run on the main thread and its first use reads metadata from the APK. The two queries
+ * run in Room's read transaction, which Room confines to one thread taken from its query
+ * dispatcher, Dispatchers.IO by default. RoomReadTransactionRunner says when that transaction can
+ * wait for a sync: on a write-ahead-logging database, the usual case, it does not.
  *
  * Failure, step by step:
- * - If step 1 fails (normalising, the query, or mapping a row, for example a stored status this
- *   app version does not recognise), it is treated like "no saved contact" and step 2 still runs.
- *   One unreadable row must not silence every call whose lookup reaches it, and an unreadable
- *   number already goes to step 2 anyway.
+ * - If normalising fails, the number is treated as unreadable and step 2 still runs.
+ * - If step 1 fails (the query, or mapping a row), it is treated like "no saved contact" and step
+ *   2 still runs. One unreadable row must not silence every call whose lookup reaches it.
  * - Only a failure of step 2 itself gives [CallerMatch.Silent].
- * Each failure is logged by exception class name only (see [logFailure]). The service will already
- * have allowed the call, so the worst case is a missed notification, never a blocked or delayed call.
+ * - The transaction itself (C-12 left this to S4-1): if it cannot be begun, no step has run, so
+ *   both steps run once more without it, with the same handling: a rare mixed read is better than
+ *   a certain silence. If it fails only when ending, after both steps ran, their answer stands:
+ *   the reads were made inside the transaction.
+ * So [match] never throws, and still runs at most two queries. Each failure is logged by exception
+ * class name only (see [logFailure]). The screening service will already have allowed the call, so
+ * the worst case is a missed or late notification, never a blocked or delayed call.
  */
 class LocalCallerMatcher @Inject constructor(
     private val normaliser: PhoneNumberNormaliser,
     private val contactDao: ContactDao,
     private val applicationDao: ApplicationDao,
+    private val readTransaction: ReadTransactionRunner,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : CallerMatcher {
 
     override suspend fun match(rawNumber: String?): CallerMatch = withContext(ioDispatcher) {
-        // Step 1: saved contact. Kept if normalising worked, so step 2 can still report it.
-        var e164: String? = null
+        val e164 = normalise(rawNumber)
+        var answer: CallerMatch? = null
         try {
-            e164 = normaliser.normalise(rawNumber)
-            val saved = e164?.let { findSavedContact(it) }
-            if (saved != null) return@withContext saved
+            readTransaction.inReadTransaction { answer = lookUp(e164) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logFailure("Contact lookup failed; checking live applications instead", e)
+            logFailure("Read transaction failed; the lookup's answer stands or runs without it", e)
+        }
+        answer ?: lookUp(e164)
+    }
+
+    /** The normalised number, or null when it is withheld, unreadable, or normalising failed. */
+    private fun normalise(rawNumber: String?): String? = try {
+        normaliser.normalise(rawNumber)
+    } catch (e: Exception) {
+        logFailure("Number could not be read; checking live applications instead", e)
+        null
+    }
+
+    /** Steps 1 and 2. Throws nothing but cancellation. */
+    private suspend fun lookUp(e164: String?): CallerMatch {
+        // Step 1: saved contact.
+        if (e164 != null) {
+            try {
+                val best = contactDao.findByE164(e164).firstOrNull()
+                if (best != null) {
+                    return CallerMatch.SavedContact(contact = best.contact, application = best.application, e164 = e164)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logFailure("Contact lookup failed; checking live applications instead", e)
+            }
         }
 
         // Step 2: live count.
-        try {
+        return try {
             val liveCount = applicationDao.countLive()
             if (liveCount > 0) CallerMatch.PossibleRecruiter(liveCount, e164) else CallerMatch.Silent
         } catch (e: CancellationException) {
@@ -62,11 +101,6 @@ class LocalCallerMatcher @Inject constructor(
             CallerMatch.Silent
         }
     }
-
-    private suspend fun findSavedContact(e164: String): CallerMatch.SavedContact? =
-        contactDao.findByE164(e164).firstOrNull()?.let { best ->
-            CallerMatch.SavedContact(contact = best.contact, application = best.application, e164 = e164)
-        }
 
     /**
      * Logs the exception's class name only. Its message, cause chain and stack trace are left out

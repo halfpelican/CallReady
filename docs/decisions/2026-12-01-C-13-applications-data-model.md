@@ -27,7 +27,7 @@ S2-1 adds `backend/apps/applications/` with four tables: `applications`, `contac
 
 - **A number that is possible but not valid is accepted,** on the server and on the phone alike. A mobile typed three digits short is stored in that short form. The phone's normaliser checks only that a number is possible, and the server must give the same answers. S2-2 may warn about such a number in the web app without refusing it.
 - **Letters typed after a number are read as digits,** on both sides, as on a phone keypad. "0491 570 156 mob" is stored with three extra digits. The stored number is then wrong and will never match a call. That was how S2-1 left it. S2-2 closed it on the server, which now refuses such a number: see "Addition, S2-2" below. The phone's normaliser is unchanged.
-- **The fixed lists are not enforced by the database,** which is the platform's convention. A status or source outside its list, written through the model without validation, is stored, and the phone fails on a value it does not know. S2-2's serializers and S2-6's loader validate both.
+- **The fixed lists are not enforced by the database,** which is the platform's convention. A status or source outside its list, written through the model without validation, is stored, and the phone fails on a value it does not know. [8 December 2026, S4-1: no longer. The phone reads a status it does not know as no status, which is not live, and a source it does not know as `other` (C-12, "Addition, S4-1").] S2-2's serializers and S2-6's loader validate both.
 
 ## Addition, S2-2: the routes
 

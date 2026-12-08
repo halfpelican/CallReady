@@ -15,14 +15,14 @@ import org.junit.Test
 class CallerMatchTest {
 
     private val contact = ContactEntity(
-        id = 41,
-        applicationId = 7,
+        id = "contact-41",
+        applicationId = "application-7",
         name = "Demo Recruiter",
         organisation = "Example Careers Pty Ltd",
         role = "Campus Recruiter",
         email = "careers@example.com",
     )
-    private val application = TestData.applicationWithEveryField().copy(id = 7)
+    private val application = TestData.applicationWithEveryField().copy(id = "application-7")
     private val number = TestData.MOBILE_1
 
     /** Every personal or application-content value an outcome could carry. */
@@ -45,8 +45,18 @@ class CallerMatchTest {
         val text = CallerMatch.SavedContact(contact, application, number).toString()
 
         assertRedacted(text)
-        assertEquals("SavedContact(contactId=41, applicationId=7, status=Interview)", text)
+        assertEquals("SavedContact(contactId=contact-41, applicationId=application-7, status=Interview)", text)
         assertEquals(ApplicationStatus.INTERVIEW, application.status)
+    }
+
+    @Test
+    fun `a saved contact on an application whose status this phone does not know shows it as unknown`() {
+        val unknown = application.copy(status = ApplicationStatus.UNKNOWN_READS_AS)
+
+        val text = CallerMatch.SavedContact(contact, unknown, number).toString()
+
+        assertRedacted(text)
+        assertEquals("SavedContact(contactId=contact-41, applicationId=application-7, status=unknown)", text)
     }
 
     @Test
