@@ -22,7 +22,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../src/App.jsx'
 import { dashboardPathForRole, ROLES, TEXT } from '../src/constants.js'
-import { serveApi } from './fakeApi.js'
+import { REGISTRATION_CLOSED_POLICY, serveApi } from './fakeApi.js'
 
 const EMPLOYEE = {
   id: 'user-employee',
@@ -86,6 +86,8 @@ describe('FR-04: the Logout control and where it leads', () => {
       'GET /api/auth/me': { body: user },
       'GET /api/dashboard': { body: EMPTY_DASHBOARD },
       'POST /api/auth/logout': { status: 200 },
+      // Signed out, the page asks the policy once (CR-07). Registration closed.
+      ...REGISTRATION_CLOSED_POLICY,
     })
     renderApp(dashboardPathForRole(user.role))
     await screen.findByRole('heading', { level: 1, name: TEXT.dashboardHeading })
@@ -110,6 +112,9 @@ describe('FR-04: the Logout control and where it leads', () => {
       'GET /api/auth/me': { body: EMPLOYEE },
       'GET /api/dashboard': { body: EMPTY_DASHBOARD },
       'POST /api/auth/logout': { status: 500, body: { detail: 'Internal server error: Traceback (most recent call last)' } },
+      // A failed logout clears the user here too (src/auth/AuthProvider.jsx), so the page
+      // asks the policy once (CR-07).
+      ...REGISTRATION_CLOSED_POLICY,
     })
     renderApp('/dashboard')
     await screen.findByRole('heading', { level: 1, name: TEXT.dashboardHeading })

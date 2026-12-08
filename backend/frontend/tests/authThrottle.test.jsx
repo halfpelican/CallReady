@@ -12,7 +12,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../src/App.jsx'
 import { TEXT } from '../src/constants.js'
-import { serveApi } from './fakeApi.js'
+import { REGISTRATION_CLOSED_POLICY, REGISTRATION_OPEN_POLICY, serveApi } from './fakeApi.js'
 
 /** The text D-26's throttle has shown since Stage 2. Written out, so a change to it fails here. */
 const AUTH_THROTTLED = 'Too many attempts. Please wait a minute and try again.'
@@ -36,7 +36,7 @@ function renderApp(path) {
 
 describe("D-26: the auth throttle's 429 keeps its text", () => {
   it('shows login\'s fixed text for a 429 on sign-in, not a D-79 sentence and not the backend\'s', async () => {
-    serveApi({ ...SIGNED_OUT, 'POST /api/auth/login': THROTTLED })
+    serveApi({ ...SIGNED_OUT, ...REGISTRATION_CLOSED_POLICY, 'POST /api/auth/login': THROTTLED })
     renderApp('/login')
 
     fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'erin@example.com' } })
@@ -51,7 +51,8 @@ describe("D-26: the auth throttle's 429 keeps its text", () => {
   })
 
   it('shows the same text for a 429 on registration', async () => {
-    serveApi({ ...SIGNED_OUT, 'POST /api/auth/register': THROTTLED })
+    // Registration open (CR-07), so the page offers its form; its first field is waited for.
+    serveApi({ ...SIGNED_OUT, ...REGISTRATION_OPEN_POLICY, 'POST /api/auth/register': THROTTLED })
     renderApp('/register')
 
     fireEvent.change(await screen.findByLabelText('Full name'), { target: { value: 'Erin Employee' } })

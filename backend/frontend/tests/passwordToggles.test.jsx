@@ -19,7 +19,7 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { PROFILE_TEXT } from '../src/constants.js'
-import { serveApi } from './fakeApi.js'
+import { REGISTRATION_CLOSED_POLICY, REGISTRATION_OPEN_POLICY, serveApi } from './fakeApi.js'
 import { BOTH_ROLES, primaryNavigationFor, renderApp, serveSignedIn } from './routeWalk.jsx'
 
 const NOT_SIGNED_IN = { status: 401, body: { detail: 'Authentication credentials were not provided.' } }
@@ -29,19 +29,24 @@ const SCREENS = [
   {
     what: 'sign-in, to a visitor',
     path: '/login',
-    serve: () => serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN }),
+    serve: () => serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_CLOSED_POLICY }),
     settled: () => screen.findByRole('heading', { level: 1, name: 'Sign in' }),
   },
   {
+    // Registration open (CR-07): the page shows its heading while it checks, and its form
+    // only once the policy has said open, so the form is what is waited for.
     what: 'registration, to a visitor',
     path: '/register',
-    serve: () => serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN }),
-    settled: () => screen.findByRole('heading', { level: 1, name: 'Create an account' }),
+    serve: () => serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_OPEN_POLICY }),
+    settled: async () => {
+      await screen.findByRole('heading', { level: 1, name: 'Create an account' })
+      await screen.findByLabelText('Confirm password')
+    },
   },
   {
     what: 'the reset page, from its link',
     path: '/reset-password?uid=MQ&token=cz5ooz-0a1',
-    serve: () => serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN }),
+    serve: () => serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_CLOSED_POLICY }),
     settled: () => screen.findByLabelText('New password'),
   },
   ...BOTH_ROLES.map((user) => ({

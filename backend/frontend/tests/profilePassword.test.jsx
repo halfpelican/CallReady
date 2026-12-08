@@ -44,7 +44,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { LOGOUT_WAIT_LIMIT_MS, PROFILE_TEXT, TEXT, VALIDATION } from '../src/constants.js'
-import { heldResponse } from './fakeApi.js'
+import { heldResponse, REGISTRATION_CLOSED_POLICY } from './fakeApi.js'
 import { BOTH_ROLES, EMPLOYEE, renderApp, requested, serveSignedIn } from './routeWalk.jsx'
 
 const CURRENT = 'Old-password-1'
@@ -73,7 +73,10 @@ function fillValid() {
 }
 
 async function openProfile(user = EMPLOYEE, routes = {}) {
-  const answered = serveSignedIn(user, routes)
+  // Served for the tests that end signed out, after a logout or an ended session: the page
+  // then asks the policy once (CR-07). Never asked while signed in, so the request lists of
+  // the tests that stay signed in are unchanged.
+  const answered = serveSignedIn(user, { ...REGISTRATION_CLOSED_POLICY, ...routes })
   const probe = renderApp('/profile')
   await screen.findByRole('heading', { level: 1, name: PROFILE_TEXT.heading })
   return { answered, probe }

@@ -43,7 +43,7 @@ import {
   sortLinkedMeetings,
 } from '../src/utils/applications.js'
 import { formatDate } from '../src/utils/dates.js'
-import { heldResponse, serveApi } from './fakeApi.js'
+import { heldResponse, REGISTRATION_CLOSED_POLICY, serveApi } from './fakeApi.js'
 
 const NOT_SIGNED_IN = { status: 401, body: { detail: 'Authentication credentials were not provided.' } }
 
@@ -581,6 +581,8 @@ describe('CR-02 / S7-1d Step 1: Documents section (existing-item link & unlink)'
       },
       'POST /api/applications/app-1/documents': () => linkReply(),
       'DELETE /api/applications/app-1/documents/doc-linked': () => unlinkReply(),
+      // Signed out by the 401 at the end, the page asks the policy once (CR-07).
+      ...REGISTRATION_CLOSED_POLICY,
     })
 
     renderDetail({ pathname: '/applications/app-1', state: { from: '?status=Draft' } })
@@ -790,6 +792,7 @@ describe('CR-02 / S7-1d Step 1: Documents section (existing-item link & unlink)'
         body: makeDetail({ status: 'Draft', documents: [makeLinkedDocument()] }),
       },
       'DELETE /api/applications/app-1/documents/doc-1': NOT_SIGNED_IN,
+      ...REGISTRATION_CLOSED_POLICY,
     })
 
     renderDetail('/applications/app-1')
@@ -980,6 +983,8 @@ describe('CR-02 / S7-1d Step 1: Calls and interviews section (existing-item link
       },
       'POST /api/applications/app-1/meetings': () => linkReply(),
       'DELETE /api/applications/app-1/meetings/mtg-linked': () => unlinkReply(),
+      // Signed out by the 401 at the end, the page asks the policy once (CR-07).
+      ...REGISTRATION_CLOSED_POLICY,
     })
 
     renderDetail({ pathname: '/applications/app-1', state: { from: '?status=Applied' } })
@@ -1163,6 +1168,7 @@ describe('CR-02 / S7-1d Step 1: Calls and interviews section (existing-item link
         body: makeDetail({ status: 'Draft', meetings: [makeLinkedMeeting()] }),
       },
       'DELETE /api/applications/app-1/meetings/mtg-1': NOT_SIGNED_IN,
+      ...REGISTRATION_CLOSED_POLICY,
     })
 
     renderDetail('/applications/app-1')
@@ -1682,6 +1688,8 @@ describe('CR-02 / S7-1d Step 2: Documents upload, paste and smart default kind',
       'GET /api/documents': { body: [] },
       'POST /api/documents': () => uploadReply(),
       'POST /api/applications/app-1/documents': () => linkReply(),
+      // Signed out by the 401 at the end, the page asks the policy once (CR-07).
+      ...REGISTRATION_CLOSED_POLICY,
     })
 
     renderDetail({ pathname: '/applications/app-1', state: { from: '?status=Draft' } })
@@ -3064,11 +3072,13 @@ describe('CR-02 / S7-1d Step 2: Mark as applied 3-step workflow and refusals', (
   })
 
   it('redirects to /login on 401 during Call 1, Call 2 or Call 3 in Mark as applied', async () => {
-    // Call 1 401
+    // Call 1 401. Each of the three ends signed out, so each serves the policy the page
+    // then asks once (CR-07).
     serveApi({
       'GET /api/auth/me': { body: EMPLOYEE },
       'GET /api/applications/app-1': { body: makeDetail({ status: 'Draft' }) },
       'POST /api/documents': NOT_SIGNED_IN,
+      ...REGISTRATION_CLOSED_POLICY,
     })
     renderDetail('/applications/app-1')
     const status1 = await waitFor(() => sectionNamed(TEXT.applicationStatusHeading))
@@ -3088,6 +3098,7 @@ describe('CR-02 / S7-1d Step 2: Mark as applied 3-step workflow and refusals', (
         body: [makeDocumentItem({ doc_id: 'doc-ad', title: 'Ad Doc', status: DOCUMENT_STATUS.indexed })],
       },
       'POST /api/applications/app-1/documents': NOT_SIGNED_IN,
+      ...REGISTRATION_CLOSED_POLICY,
     })
     renderDetail('/applications/app-1')
     const status2 = await waitFor(() => sectionNamed(TEXT.applicationStatusHeading))
@@ -3109,6 +3120,7 @@ describe('CR-02 / S7-1d Step 2: Mark as applied 3-step workflow and refusals', (
         }),
       },
       'POST /api/applications/app-1/status': NOT_SIGNED_IN,
+      ...REGISTRATION_CLOSED_POLICY,
     })
     renderDetail('/applications/app-1')
     const status3 = await waitFor(() => sectionNamed(TEXT.applicationStatusHeading))

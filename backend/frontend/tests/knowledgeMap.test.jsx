@@ -72,7 +72,7 @@ import {
   TEXT,
 } from '../src/constants.js'
 import { formatDate } from '../src/utils/dates.js'
-import { heldResponse, serveApi } from './fakeApi.js'
+import { heldResponse, REGISTRATION_CLOSED_POLICY, serveApi } from './fakeApi.js'
 import { pressTab, tabTo } from './keyboard.js'
 import { colourTokensIn, resolve, rulesMatching } from './stylesheets.js'
 
@@ -1993,6 +1993,8 @@ describe.each(BOTH_ROLES)('FR-20 knowledge map, as an $role', (user) => {
           return { body: user }
         },
         'GET /api/knowledge-map': mapRoute({ '': OVERVIEW }),
+        // Signed out at first, the page asks the policy once (CR-07).
+        ...REGISTRATION_CLOSED_POLICY,
       })
       renderMap('/knowledge-map')
 
@@ -3915,6 +3917,8 @@ describe.each(BOTH_ROLES)('the knowledge map’s second view, claims and passage
         },
         'GET /api/knowledge-map': mapRoute({ '': OVERVIEW }),
         'GET /api/knowledge-map/evidence': mapRoute({ '': EVIDENCE }),
+        // Signed out at first, the page asks the policy once (CR-07).
+        ...REGISTRATION_CLOSED_POLICY,
       })
       renderMap(EVIDENCE_PATH)
 

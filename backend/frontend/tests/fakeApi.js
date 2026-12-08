@@ -218,6 +218,44 @@ export const TOPIC_ALREADY_OFFERED_MESSAGE = serverText('TOPIC_ALREADY_OFFERED_M
  */
 export const SUMMARY_TOO_SHORT_MESSAGE = serverText('SUMMARY_TOO_SHORT_MESSAGE', ['apps', 'api', 'views.py'])
 
+/* ---- CR-07: whether the server takes new accounts (C-06, S3-3) -------------- */
+
+/**
+ * `GET /api/auth/lockout-policy`'s reply, at the server's defaults unless `overrides` says
+ * otherwise (docs/api-contract.md, "7 December 2026 (S3-3)"): FR-03's two numbers and
+ * `registration_open`, false by default as the server's setting is (C-06).
+ *
+ * @param {object} [overrides]
+ */
+export function lockoutPolicy(overrides = {}) {
+  return { lockout_threshold: 5, lockout_duration_seconds: 900, registration_open: false, ...overrides }
+}
+
+/**
+ * The route, saying registration is closed. Every page asks it once when the session check
+ * finds nobody signed in (src/auth/RegistrationProvider.jsx), so a test that has a visitor
+ * signed out, from the start or after a logout or an expired session, serves this or the next.
+ */
+export const REGISTRATION_CLOSED_POLICY = { 'GET /api/auth/lockout-policy': { body: lockoutPolicy() } }
+
+/** The same route saying registration is open, for a test that expects a link to /register or its form. */
+export const REGISTRATION_OPEN_POLICY = {
+  'GET /api/auth/lockout-policy': { body: lockoutPolicy({ registration_open: true }) },
+}
+
+/** The server's sentence on the register route's 403 while registration is closed. The page never shows it. */
+export const REGISTRATION_CLOSED_MESSAGE = serverText('REGISTRATION_CLOSED_MESSAGE')
+
+/**
+ * `POST /api/auth/register`'s 403 while registration is closed, as the server sends it: its
+ * sentence and its code, both read from apps/core/constants.py, so a client copy of the code
+ * that drifts from the server's fails the register page's test as well as the server's.
+ */
+export const REGISTRATION_CLOSED_REPLY = {
+  status: 403,
+  body: { detail: REGISTRATION_CLOSED_MESSAGE, code: serverText('REGISTRATION_CLOSED_CODE') },
+}
+
 /* ---- FR-16: the summary state, in the contract's shapes ------------------- */
 
 /**

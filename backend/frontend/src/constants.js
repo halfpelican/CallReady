@@ -31,9 +31,11 @@ export function dashboardPathForRole(role) {
 
 /*
  * FR-03's lockout policy, the failures that lock an account and how long the lock lasts, is
- * not copied here. Since D-130 decision 7 it is the server's .env, and the sign-in page fetches
- * it from GET /api/auth/lockout-policy (src/api/auth.js getLockoutPolicy), so a change needs no
- * rebuild. apps/api/tests/test_front_end_constants_agreement.py fails if a copy comes back.
+ * not copied here. Since D-130 decision 7 it is the server's .env, read from GET
+ * /api/auth/lockout-policy (src/api/auth.js getLockoutPolicy), so a change needs no rebuild.
+ * Since CR-07 (S7-1g) src/auth/RegistrationProvider.jsx makes that request, once nobody is found
+ * signed in, and the sign-in page reads the policy from its reply.
+ * apps/api/tests/test_front_end_constants_agreement.py fails if a copy comes back.
  */
 
 /**
@@ -43,6 +45,16 @@ export function dashboardPathForRole(role) {
  * decision 2, D-130). The page's own rule, with no counterpart on the server.
  */
 export const LOCKOUT_WARNING_REMAINING = 2
+
+/**
+ * The `code` on `POST /api/auth/register`'s 403 while the server takes no new accounts (CR-07,
+ * C-06, S3-3): `{"detail": "...", "code": "registration_closed"}`. The register page tells it
+ * from any other 403 by this alone and then shows its own closed notice; `detail` is never read
+ * or shown (docs/api-contract.md, "7 December 2026 (S3-3)"). Mirrors apps/core/constants.py
+ * REGISTRATION_CLOSED_CODE, and apps/api/tests/test_front_end_constants_agreement.py fails when
+ * the two drift.
+ */
+export const REGISTRATION_CLOSED_CODE = 'registration_closed'
 
 /** A lock's length in words, rounded up to whole minutes, for the sentence that names it. */
 function durationInWords(seconds) {
@@ -2583,4 +2595,21 @@ export const TEXT = {
   deviceAccountChanged:
     "You are now signed in as a different account, so this list shows that account's devices. Nothing was changed.",
   deviceRevokeRateLimited: (when) => `Too many device changes in a short time. Please try again ${when}.`,
+
+  /* ---- CR-07 (S7-1g): the register page while the server takes no new accounts (C-06) ---- */
+  // Benjamin approves this wording; each sentence is one entry so it can change on its own. A
+  // visitor need not know the server has a setting for this, so the page says what is true for
+  // them and what they can do instead. The server's own sentence on its 403 is never shown.
+  // The closed notice, in place of the form: its heading is the page's level-1 heading, and the
+  // page's "Already have an account? Sign in" line stays under it as the way forward.
+  registrationClosedHeading: 'You cannot create an account here',
+  registrationClosedBody: 'Accounts on this server are created by its administrator.',
+  // While GET /api/auth/lockout-policy has not answered: a polite status, and no form.
+  registrationChecking: 'Checking whether you can create an account…',
+  // When that read fails. It says the page does not know, and never that accounts are closed.
+  // The retry asks again. Its label is the other pages' "Try again", held here as its own entry
+  // so that this page's can change without theirs.
+  registrationCheckFailedTitle: 'Could not check whether you can create an account',
+  registrationCheckFailed: 'Something went wrong while checking. Try again, or come back later.',
+  registrationCheckRetry: 'Try again',
 }

@@ -14,7 +14,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../src/App.jsx'
-import { serveApi } from './fakeApi.js'
+import { REGISTRATION_OPEN_POLICY, serveApi } from './fakeApi.js'
 import { describe as name, resolve, rulesMatching } from './stylesheets.js'
 
 const NOT_SIGNED_IN = { status: 401, body: { detail: 'Authentication credentials were not provided.' } }
@@ -36,7 +36,8 @@ function clipsSideways(declared) {
 
 describe('SC 1.4.10: the landing page’s decorative shapes never widen the page', () => {
   it('positions each shape absolutely inside an ancestor that clips sideways overflow', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    // Registration open (CR-07), so the page's register link is there to be waited for.
+    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_OPEN_POLICY })
     render(
       <MemoryRouter initialEntries={['/']}>
         <App />

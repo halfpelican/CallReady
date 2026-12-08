@@ -24,7 +24,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../src/App.jsx'
 import { ROLES, TEXT } from '../src/constants.js'
-import { heldResponse, serveApi } from './fakeApi.js'
+import { heldResponse, lockoutPolicy, REGISTRATION_CLOSED_POLICY, serveApi } from './fakeApi.js'
 
 const EMPLOYEE = {
   id: 'user-employee',
@@ -113,8 +113,9 @@ describe('FR-02: a locked account is told so, distinctly', () => {
         attempt += 1
         return attempt === 1 ? { status: 401, body: { detail: INVALID_CREDENTIALS } } : LOCKED
       },
-      // FR-03: after a failed attempt the page asks for the running lockout policy (D-130).
-      'GET /api/auth/lockout-policy': { body: { lockout_threshold: 5, lockout_duration_seconds: 900 } },
+      // Asked once nobody is found signed in, for CR-07's "Create one"; FR-03 reads the
+      // running lockout policy from the same reply (D-130). Registration closed.
+      'GET /api/auth/lockout-policy': { body: lockoutPolicy() },
     })
     renderApp('/login')
 
@@ -152,6 +153,7 @@ describe('FR-02: a locked account is told so, distinctly', () => {
         return { body: user }
       },
       'GET /api/dashboard': { body: EMPTY_DASHBOARD },
+      ...REGISTRATION_CLOSED_POLICY,
     })
     renderApp('/login')
 
@@ -172,8 +174,9 @@ describe("FR-02: on submit, the 'Login' button disables and shows a loading indi
     const answered = serveApi({
       'GET /api/auth/me': NOT_SIGNED_IN,
       'POST /api/auth/login': attempt.route,
-      // FR-03: after the failed attempt the page asks for the running lockout policy (D-130).
-      'GET /api/auth/lockout-policy': { body: { lockout_threshold: 5, lockout_duration_seconds: 900 } },
+      // Asked once nobody is found signed in, for CR-07's "Create one"; FR-03 reads the
+      // running lockout policy from the same reply (D-130). Registration closed.
+      'GET /api/auth/lockout-policy': { body: lockoutPolicy() },
     })
     renderApp('/login')
 
@@ -210,7 +213,7 @@ describe("FR-02: on submit, the 'Login' button disables and shows a loading indi
 
 describe("FR-02: the 'Show password' toggle", () => {
   it('starts hidden, reveals what was typed on press and re-hides it, holding the value and carrying the state in aria-pressed', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_CLOSED_POLICY })
     renderApp('/login')
 
     const password = await screen.findByLabelText('Password')

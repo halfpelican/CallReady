@@ -33,7 +33,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App.jsx'
 import { TEXT } from '../src/constants.js'
-import { serveApi } from './fakeApi.js'
+import { lockoutPolicy, serveApi } from './fakeApi.js'
 
 const JANE = 'jane@example.com'
 const SAM = 'sam@example.com'
@@ -65,8 +65,11 @@ function serverLock(retryAfter) {
   }
 }
 
-/** GET /api/auth/lockout-policy at the server's defaults: five failures, 15 minutes (D-130 decision 7). */
-const DEFAULT_POLICY = { lockout_threshold: 5, lockout_duration_seconds: 900 }
+/**
+ * GET /api/auth/lockout-policy at the server's defaults: five failures, 15 minutes (D-130
+ * decision 7), and since CR-07's S3-3 registration closed, which this file does not read.
+ */
+const DEFAULT_POLICY = lockoutPolicy()
 
 /** The page's own lock message for the served default policy's 15 minutes. */
 const MAY_BE_LOCKED = TEXT.accountMayBeLocked(DEFAULT_POLICY.lockout_duration_seconds)
@@ -393,7 +396,7 @@ describe("FR-03: the server's lock, a 403 account_locked with retry_after", () =
     await attempt(JANE, RIGHT_PASSWORD)
 
     // Never sooner than the lock could end: no lock outlasts the policy's duration, which
-    // the page asks for after this first failed attempt.
+    // the page has from the read it shares with CR-07's "Create one" link.
     await screen.findByRole('timer')
     expectLocked('Try again in 15:00')
     expect(banner().textContent).toContain(TEXT.accountLocked)
@@ -447,20 +450,30 @@ describe("FR-03: a lock released while the page is open", () => {
 })
 
 describe("FR-03: the policy is the server's, fetched at run time (D-130 decision 7)", () => {
-  it('asks for the policy once, after the first failed attempt, and not before', async () => {
-    const { answered } = serveSignIn()
+  // Until CR-07 (S7-1g) this test was "asks for the policy once, after the first failed
+  // attempt, and not before", and held the reads at none until a failure. The same reply
+  // now says whether registration is open, which the page needs as it opens for its
+  // "Create one" link, so the read is made on arrival and shared: still once in all.
+  it('asks for the policy once, as the page opens, and not again after failed attempts', async () => {
+    const { answered, replies } = serveSignIn()
+    // Registration open, so "Create one" shows once the read made on arrival has answered.
+    // The link is what is waited for: this file fakes setInterval, so a wait can only notice
+    // a change to the page, not a request.
+    replies.policy = { body: lockoutPolicy({ registration_open: true }) }
     const policyReads = () => answered.filter((request) => request.path === '/api/auth/lockout-policy')
 
-    await screen.findByLabelText('Email')
-    expect(policyReads()).toHaveLength(0)
+    await screen.findByRole('link', { name: 'Create one' })
+    expect(policyReads()).toHaveLength(1)
 
+    // The warning after the fourth failure is the shared policy's threshold at work.
     for (let failure = 1; failure <= 4; failure += 1) await attempt(JANE)
+    expectWarning(ONE_REMAINING)
     expect(policyReads()).toHaveLength(1)
   })
 
   it('warns, locks and counts down by the policy the server sends, here three failures and ten minutes', async () => {
     const { replies } = serveSignIn()
-    replies.policy = { body: { lockout_threshold: 3, lockout_duration_seconds: 600 } }
+    replies.policy = { body: lockoutPolicy({ lockout_threshold: 3, lockout_duration_seconds: 600 }) }
 
     await attempt(JANE)
     await screen.findByText(TWO_REMAINING)
@@ -488,8 +501,9 @@ describe("FR-03: the policy is the server's, fetched at run time (D-130 decision
     }
     expectNotLocked()
     expect(banner().textContent).toContain(INVALID_CREDENTIALS)
-    // A refused policy is asked for again at the next failure.
-    expect(answered.filter((request) => request.path === '/api/auth/lockout-policy').length).toBeGreaterThan(1)
+    // The read on arrival is refused, and a refused policy is asked for again at the next
+    // failure: more than two reads means at least two failures asked again, as before S7-1g.
+    expect(answered.filter((request) => request.path === '/api/auth/lockout-policy').length).toBeGreaterThan(2)
 
     replies.next = serverLock(120)
     await attempt(SAM, RIGHT_PASSWORD)

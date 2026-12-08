@@ -17,7 +17,7 @@ import { APP_TITLE, dashboardPathForRole, ROLES, TEXT } from '../src/constants.j
 import Dashboard from '../src/pages/Dashboard.jsx'
 import { formatDate } from '../src/utils/dates.js'
 import { threadInSearch } from '../src/utils/threadAddress.js'
-import { serveApi } from './fakeApi.js'
+import { REGISTRATION_OPEN_POLICY, serveApi } from './fakeApi.js'
 import { stopName, tabbable } from './keyboard.js'
 
 const EMPLOYEE = {
@@ -226,13 +226,17 @@ describe('FR-14: the landing page after login', () => {
   })
 
   it('offers an anonymous visitor sign-in and registration at /, without a placeholder', async () => {
-    const answered = serveApi({ 'GET /api/auth/me': { status: 401, body: { detail: 'Not signed in.' } } })
+    // Registration open (CR-07): the register link shows once the policy has answered.
+    const answered = serveApi({
+      'GET /api/auth/me': { status: 401, body: { detail: 'Not signed in.' } },
+      ...REGISTRATION_OPEN_POLICY,
+    })
     renderApp('/')
 
     expect(await screen.findByRole('heading', { level: 1, name: TEXT.homeHeading })).toBeTruthy()
     // PR #119 made the sentence's lowercase "create an account" link a button-styled
     // link reading "Create an account". The name is still matched exactly.
-    expect(screen.getByRole('link', { name: TEXT.homeRegister }).getAttribute('href')).toBe('/register')
+    expect((await screen.findByRole('link', { name: TEXT.homeRegister })).getAttribute('href')).toBe('/register')
     expect(document.body.textContent).not.toMatch(/under construction|alpha build/i)
     // No dashboard request for a visitor with no session.
     expect(dashboardQueries(answered)).toEqual([])
@@ -240,11 +244,15 @@ describe('FR-14: the landing page after login', () => {
 })
 
 describe('FR-01 / FR-02: the home page a visitor sees, as PR #119 designed it', () => {
-  /** The home page for a visitor with no session, once its heading is there; returns the main landmark. */
+  /**
+   * The home page for a visitor with no session, once its heading is there and, registration
+   * being open (CR-07), its register link too; returns the main landmark.
+   */
   async function visitHome() {
-    serveApi({ 'GET /api/auth/me': { status: 401, body: { detail: 'Not signed in.' } } })
+    serveApi({ 'GET /api/auth/me': { status: 401, body: { detail: 'Not signed in.' } }, ...REGISTRATION_OPEN_POLICY })
     renderApp('/')
     await screen.findByRole('heading', { level: 1, name: TEXT.homeHeading })
+    await screen.findByRole('link', { name: TEXT.homeRegister })
     return screen.getByRole('main')
   }
 

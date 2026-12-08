@@ -36,7 +36,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../src/App.jsx'
 import { PROFILE_TEXT, ROLES, TEXT } from '../src/constants.js'
-import { heldResponse, serveApi } from './fakeApi.js'
+import { heldResponse, REGISTRATION_CLOSED_POLICY, REGISTRATION_OPEN_POLICY, serveApi } from './fakeApi.js'
 import { BOTH_ROLES, renderApp, serveSignedIn } from './routeWalk.jsx'
 import {
   colourTokensIn,
@@ -175,7 +175,7 @@ const SCREENS = [
   {
     what: 'sign-in, to a visitor not signed in',
     path: '/login',
-    serve: () => serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN }),
+    serve: () => serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_CLOSED_POLICY }),
     settled: () => screen.findByRole('heading', { level: 1, name: 'Sign in' }),
   },
   ...BOTH_ROLES.flatMap((user) => [
@@ -234,7 +234,11 @@ describe('FEA-8: a disabled primary button neither lifts nor darkens on hover, o
       // Sign in, while a sign-in is in flight.
       what: 'sign-in, while signing in',
       async open() {
-        serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, 'POST /api/auth/login': heldResponse().route })
+        serveApi({
+          'GET /api/auth/me': NOT_SIGNED_IN,
+          ...REGISTRATION_CLOSED_POLICY,
+          'POST /api/auth/login': heldResponse().route,
+        })
         renderApp('/login')
         fireEvent.change(await screen.findByLabelText('Email'), { target: { value: EMPLOYEE.email } })
         fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Correct-Horse-1' } })
@@ -339,12 +343,13 @@ describe('#119’s look stays on the home page’s two calls to action, and wins
   }
 
   it('gives "Sign in" #119’s large primary look and its lift on hover, and "Create an account" its outline look, to a visitor not signed in', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    // Registration open (CR-07): "Create an account" shows once the policy has answered.
+    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_OPEN_POLICY })
     renderApp('/')
     await screen.findByRole('heading', { level: 1, name: TEXT.homeHeading })
     const actions = within(screen.getByRole('main'))
+    const register = await actions.findByRole('link', { name: TEXT.homeRegister })
     const signIn = actions.getByRole('link', { name: TEXT.homeSignIn })
-    const register = actions.getByRole('link', { name: TEXT.homeRegister })
 
     for (const link of [signIn, register]) {
       const rules = rulesMatching(link)

@@ -14973,6 +14973,10 @@ He chose `.env`.
     and the old bundle carried both values.
 - **The page.**
   - The sign-in page asks for the policy once, after its first failed attempt, and keeps no copy.
+    [CallReady, 8 December 2026, S7-1g: the web app now asks once per load, when it first finds nobody
+    signed in, on any page,
+    because the same reply carries `registration_open` (C-06, "Addition, S7-1g"); the sign-in page
+    uses that reply and no longer waits for a failed attempt.]
     `frontend/src/constants.js` lost `LOCKOUT_THRESHOLD` and `LOCKOUT_DURATION_SECONDS`, and
     `test_front_end_constants_agreement.py` now fails if a copy comes back.
   - Until the policy arrives, the page counts but shows no warning and no lock of its own. If the
@@ -14980,6 +14984,10 @@ He chose `.env`.
   - The server's `403` is counted down from its `retry_after` regardless, or from the policy's
     duration where it gave none.
   - The page asks only after a failure, so screens that never fail a sign-in make no extra request.
+    [CallReady, 8 December 2026, S7-1g: no longer so. Each load of the web app with nobody signed in
+    makes one request to this route, which is open and not throttled, and asks again only when the
+    user acts (the register page's "Try again", or a failed sign-in when no usable reply has arrived
+    yet); a signed-in user makes none.]
 - **What it costs, stated:**
   - **A change takes effect after a server restart,** since settings are read when the process
     starts. No front-end rebuild is needed.

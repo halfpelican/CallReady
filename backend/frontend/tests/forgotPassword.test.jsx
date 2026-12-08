@@ -24,10 +24,13 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../src/App.jsx'
 import { APP_TITLE, SIGN_IN_TEXT, VALIDATION } from '../src/constants.js'
-import { heldResponse, serveApi } from './fakeApi.js'
+import { heldResponse, REGISTRATION_CLOSED_POLICY, serveApi } from './fakeApi.js'
 import { stopName, tabThrough } from './keyboard.js'
 
 const NOT_SIGNED_IN = { status: 401, body: { detail: 'Authentication credentials were not provided.' } }
+
+/** A visitor: no session, and the policy route every signed-out page asks once (CR-07), registration closed. */
+const VISITOR = { 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_CLOSED_POLICY }
 
 /** The contract's one 200 (docs/api-contract.md, "Resetting a forgotten password"), written out. */
 const REQUESTED = {
@@ -61,7 +64,7 @@ function renderApp(path = '/forgot-password') {
 
 /** Signed out, with the reset route answering as `reply` says. */
 function serveForgot(reply) {
-  return serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, 'POST /api/auth/password-reset': reply })
+  return serveApi({ ...VISITOR, 'POST /api/auth/password-reset': reply })
 }
 
 async function requestLink(address) {
@@ -154,7 +157,7 @@ describe('D-137: no success before the server has answered', () => {
 
   it('refuses an empty address under the field, sending nothing', async () => {
     // Nothing answers the reset route: a request would fail the test (tests/setup.js).
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    serveApi(VISITOR)
     renderApp()
 
     await requestLink('   ')
@@ -222,7 +225,7 @@ describe('D-137: the page around the form', () => {
   })
 
   it('names the tab, and is reached from the sign-in page\'s "Forgot password?" link', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    serveApi(VISITOR)
     renderApp('/login')
 
     fireEvent.click(await screen.findByRole('link', { name: 'Forgot password?' }))
@@ -233,7 +236,7 @@ describe('D-137: the page around the form', () => {
   })
 
   it('takes the keyboard through the address, the button and the way back to sign in, in that order', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    serveApi(VISITOR)
     renderApp()
     await screen.findByLabelText('Email address')
 

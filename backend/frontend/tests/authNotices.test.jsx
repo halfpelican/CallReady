@@ -24,7 +24,9 @@
  * than 200, and a signed-in user opening /login.
  *
  * The whole application is rendered with the real auth provider and the real guards,
- * at a guarded route, and every request is answered through tests/fakeApi.js.
+ * at a guarded route, and every request is answered through tests/fakeApi.js. Each path
+ * that ends signed out also serves the policy every signed-out page asks once (CR-07),
+ * registration closed.
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useLayoutEffect } from 'react'
@@ -32,7 +34,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../src/App.jsx'
 import { dashboardPathForRole, ROLES, TEXT } from '../src/constants.js'
-import { serveApi } from './fakeApi.js'
+import { REGISTRATION_CLOSED_POLICY, serveApi } from './fakeApi.js'
 
 const EMPLOYEE = {
   id: 'user-employee',
@@ -107,6 +109,7 @@ describe('FR-04: logging out from a guarded route', () => {
         'GET /api/auth/me': { body: user },
         'GET /api/dashboard': { body: EMPTY_DASHBOARD },
         'POST /api/auth/logout': { status: 200 },
+        ...REGISTRATION_CLOSED_POLICY,
       })
       renderApp(dashboardPathForRole(user.role))
       await screen.findByRole('heading', { level: 1, name: TEXT.dashboardHeading })
@@ -126,6 +129,7 @@ describe('FR-04: logging out from a guarded route', () => {
       'GET /api/auth/me': { body: EMPLOYEE },
       'GET /api/dashboard': { body: EMPTY_DASHBOARD },
       'POST /api/auth/logout': { status: 200 },
+      ...REGISTRATION_CLOSED_POLICY,
     })
     renderApp('/dashboard')
     await screen.findByRole('heading', { level: 1, name: TEXT.dashboardHeading })
@@ -149,6 +153,7 @@ describe('a session that expires on a guarded route', () => {
       'GET /api/dashboard': { body: EMPTY_DASHBOARD },
       // The session has gone on the server since the dashboard loaded.
       'GET /api/documents/browse': NOT_SIGNED_IN,
+      ...REGISTRATION_CLOSED_POLICY,
     })
     renderApp('/dashboard')
     await screen.findByRole('heading', { level: 1, name: TEXT.dashboardHeading })
@@ -177,6 +182,7 @@ describe('signing in after being sent to sign in from a guarded route', () => {
       'GET /api/dashboard': { body: EMPTY_DASHBOARD },
       'GET /api/meetings': { body: [] },
       'GET /api/users/directory': { body: [] },
+      ...REGISTRATION_CLOSED_POLICY,
     })
     renderApp('/meetings')
 
@@ -201,6 +207,8 @@ describe('FR-04: a logout the server answers with something other than 200', () 
       'GET /api/auth/me': { body: EMPLOYEE },
       'GET /api/dashboard': { body: EMPTY_DASHBOARD },
       'POST /api/auth/logout': { status: 500, body: { detail: 'Internal server error' } },
+      // A failed logout clears the user here too (src/auth/AuthProvider.jsx).
+      ...REGISTRATION_CLOSED_POLICY,
     })
     renderApp('/dashboard')
     await screen.findByRole('heading', { level: 1, name: TEXT.dashboardHeading })
@@ -220,6 +228,7 @@ describe('FR-04: a logout the server answers with something other than 200', () 
       'GET /api/dashboard': { body: EMPTY_DASHBOARD },
       // The session had already gone on the server when Log out was pressed.
       'POST /api/auth/logout': NOT_SIGNED_IN,
+      ...REGISTRATION_CLOSED_POLICY,
     })
     renderApp('/dashboard')
     await screen.findByRole('heading', { level: 1, name: TEXT.dashboardHeading })

@@ -13,6 +13,10 @@
  * server's own checks (the 400 and 409 it answers, bcrypt, the default role) are
  * pytest's; that the client's password rules equal the server's is
  * apps/accounts/tests/test_password_policy_agreement.py.
+ *
+ * Since CR-07 (S7-1g) the form is offered only while the server says registration is open,
+ * so every test here is served a policy that says so. The page's other states, and the three
+ * links to it, are tests/registrationSwitch.test.jsx's.
  */
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useLayoutEffect } from 'react'
@@ -20,10 +24,16 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../src/App.jsx'
 import { ROLES, TEXT } from '../src/constants.js'
-import { serveApi } from './fakeApi.js'
+import { REGISTRATION_OPEN_POLICY, serveApi } from './fakeApi.js'
 
-/** No session: `GET /api/auth/me` answers 401, as for any visitor. */
-const SIGNED_OUT = { 'GET /api/auth/me': { status: 401, body: { detail: 'Authentication credentials were not provided.' } } }
+/**
+ * No session: `GET /api/auth/me` answers 401, as for any visitor. The policy route says
+ * registration is open (CR-07), so the page offers its form.
+ */
+const SIGNED_OUT = {
+  'GET /api/auth/me': { status: 401, body: { detail: 'Authentication credentials were not provided.' } },
+  ...REGISTRATION_OPEN_POLICY,
+}
 
 const VALID = {
   name: 'Jane Doe',

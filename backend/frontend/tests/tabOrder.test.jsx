@@ -21,7 +21,15 @@ import App from '../src/App.jsx'
 import { ROLES, TEXT } from '../src/constants.js'
 // D-137: the Profile page's names, for its case, and the reset page's.
 import { PROFILE_TEXT, SIGN_IN_TEXT } from '../src/constants.js'
-import { actionItem, readySummary, serveApi, summaryRoute, summaryState } from './fakeApi.js'
+import {
+  actionItem,
+  readySummary,
+  REGISTRATION_CLOSED_POLICY,
+  REGISTRATION_OPEN_POLICY,
+  serveApi,
+  summaryRoute,
+  summaryState,
+} from './fakeApi.js'
 import { pressTab, stopName, tabThrough } from './keyboard.js'
 import { hidingCauses } from './stylesheets.js'
 
@@ -129,7 +137,8 @@ function expectOrder(stops, entries) {
 
 describe('tab order, screen by screen', () => {
   it('sign-in: skip link, navigation, then the form in reading order', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    // Registration closed (CR-07), so no link to /register appears while the page is walked.
+    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_CLOSED_POLICY })
     renderApp('/login')
     await screen.findByRole('heading', { name: 'Sign in' })
 
@@ -153,13 +162,15 @@ describe('tab order, screen by screen', () => {
   // PR #119's home page, to a visitor with no session (FR-01, FR-02). "Sign in" names
   // the navigation's link and the page's own, so both go in as elements.
   it('home, for a visitor not signed in: skip link, navigation, then the two calls to action, and nothing in the illustration', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    // Registration open (CR-07): both links to /register show once the policy has answered,
+    // which is waited for before the walk.
+    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_OPEN_POLICY })
     renderApp('/')
     await screen.findByRole('heading', { level: 1, name: TEXT.homeHeading })
     const nav = screen.getByRole('navigation', { name: 'Primary' })
     const main = screen.getByRole('main')
+    const register = await within(main).findByRole('link', { name: TEXT.homeRegister })
     const signIn = within(main).getByRole('link', { name: TEXT.homeSignIn })
-    const register = within(main).getByRole('link', { name: TEXT.homeRegister })
 
     const stops = walk()
     expectOrder(stops, [
@@ -183,6 +194,19 @@ describe('tab order, screen by screen', () => {
   // names the navigation's link and each page's own, so those go in as elements, and
   // each case also lists the page's own stops exactly, in order.
   describe('the account-recovery pages (D-137)', () => {
+    /** Signed out, with registration open (CR-07), and the other `routes` served. */
+    function serveVisitor(routes = {}) {
+      return serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_OPEN_POLICY, ...routes })
+    }
+
+    /**
+     * Waits for the navigation's Register link, which shows once the policy has answered, so
+     * that no stop appears during the walk.
+     */
+    async function navigationSettled() {
+      await within(screen.getByRole('navigation', { name: 'Primary' })).findByRole('link', { name: 'Register' })
+    }
+
     /** The navigation's stops for a visitor, then the page's: `inMain` exactly, in order. */
     function expectRecoveryOrder(stops, inMain) {
       const nav = screen.getByRole('navigation', { name: 'Primary' })
@@ -198,16 +222,16 @@ describe('tab order, screen by screen', () => {
     }
 
     it('forgot password: skip link, navigation, the address, the button, then the way back to sign in', async () => {
-      serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+      serveVisitor()
       renderApp('/forgot-password')
       await screen.findByRole('heading', { level: 1, name: 'Forgot password' })
+      await navigationSettled()
 
       expectRecoveryOrder(walk(), ['Email address', 'Send reset instructions', 'Sign in'])
     })
 
     it('forgot password, once sent: the way back to sign in is the page’s one stop', async () => {
-      serveApi({
-        'GET /api/auth/me': NOT_SIGNED_IN,
+      serveVisitor({
         'POST /api/auth/password-reset': {
           body: {
             detail:
@@ -219,14 +243,16 @@ describe('tab order, screen by screen', () => {
       fireEvent.change(await screen.findByLabelText('Email address'), { target: { value: EMPLOYEE.email } })
       fireEvent.click(screen.getByRole('button', { name: 'Send reset instructions' }))
       await screen.findByText('Check your email')
+      await navigationSettled()
 
       expectRecoveryOrder(walk(), ['Sign in'])
     })
 
     it('reset password, from its link: both fields and their toggles, the button, then the way back to sign in', async () => {
-      serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+      serveVisitor()
       renderApp('/reset-password?uid=MQ&token=cz5ooz-0a1')
       await screen.findByRole('heading', { level: 1, name: 'Reset password' })
+      await navigationSettled()
       // Reset password is disabled, and so not a stop, until both fields pass.
       fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'New-Horse-1!' } })
       fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'New-Horse-1!' } })
@@ -243,10 +269,11 @@ describe('tab order, screen by screen', () => {
     })
 
     it('reset password, with a link that does not work: the way to ask for a new one is the page’s one stop', async () => {
-      serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+      serveVisitor()
       renderApp('/reset-password')
       await screen.findByRole('heading', { level: 1, name: 'Reset password' })
       await screen.findByRole('link', { name: SIGN_IN_TEXT.resetAskAgain })
+      await navigationSettled()
 
       expectRecoveryOrder(walk(), [SIGN_IN_TEXT.resetAskAgain])
     })
@@ -607,7 +634,8 @@ describe('tab order, screen by screen', () => {
   })
 
   it('shift+tab walks the same stops in reverse', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    // Registration closed (CR-07), so no link to /register appears between the two walks.
+    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_CLOSED_POLICY })
     renderApp('/login')
     await screen.findByRole('heading', { name: 'Sign in' })
 

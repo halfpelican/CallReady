@@ -24,7 +24,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../src/App.jsx'
 import { ROLES } from '../src/constants.js'
-import { serveApi } from './fakeApi.js'
+import { REGISTRATION_CLOSED_POLICY, serveApi } from './fakeApi.js'
 
 const EMPLOYEE = {
   id: 'user-employee',
@@ -116,7 +116,10 @@ describe('FR-05, FR-06: the role management screen is an Administrator\'s only',
 
   it('sends a visitor with no session to sign in, not to the 403 page', async () => {
     // No session is the server's 401, not its 403, and the screen keeps the same split.
-    serveApi({ 'GET /api/auth/me': { status: 401, body: { detail: 'Authentication credentials were not provided.' } } })
+    serveApi({
+      'GET /api/auth/me': { status: 401, body: { detail: 'Authentication credentials were not provided.' } },
+      ...REGISTRATION_CLOSED_POLICY,
+    })
     renderApp('/admin/roles')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()

@@ -1,8 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
-import { ACCOUNT_LOCKED_CODE, getLockoutPolicy } from '../api/auth.js'
+import { ACCOUNT_LOCKED_CODE } from '../api/auth.js'
 import { ApiError, LOGIN_FAILED_MESSAGE } from '../api/client.js'
+import { REGISTRATION } from '../auth/registrationContext.js'
 import useAuth from '../auth/useAuth.js'
+import useRegistration from '../auth/useRegistration.js'
 import Button from '../components/Button.jsx'
 import Notice from '../components/Notice.jsx'
 import PasswordInput from '../components/PasswordInput.jsx'
@@ -55,7 +57,9 @@ function retryAfterFrom(details) {
 
 /**
  * The running lockout policy from GET /api/auth/lockout-policy (D-130 decision 7):
- * `{threshold, durationSeconds}`, or null where the reply is not one.
+ * `{threshold, durationSeconds}`, or null where the reply holds no usable pair. The reply
+ * also carries `registration_open` since CR-07's S3-3; src/auth/RegistrationProvider.jsx
+ * reads that, and this reads only the two numbers.
  */
 function policyFrom(body) {
   const threshold = body && typeof body === 'object' ? body.lockout_threshold : undefined
@@ -70,8 +74,10 @@ function policyFrom(body) {
  * address -> { failures, lastFailureAt, serverLockAt, serverLockSeconds }, times in
  * milliseconds or null. It lives in component state for the screen's life and in no
  * storage of any kind. Nothing in it comes from the server except the right-password
- * 403 and its `retry_after`. The policy it is read against comes from the server too,
- * the same two numbers for every caller (D-130 decision 7).
+ * 403 and its `retry_after`. The policy it is read against comes from the server too:
+ * the two numbers of a reply that is the same for every caller (D-130 decision 7), which
+ * since CR-07's S3-3 also says whether registration is open, a setting and not an
+ * account's state.
  */
 
 /**
@@ -257,11 +263,16 @@ export function LoginForm({
  * FR-03 (D-130). The page counts consecutive 401s for each address, as typed and
  * normalised, in memory only. A 400, a 429 or a network failure does not count; a
  * 403 or a success clears the count. The threshold and the duration it reads the
- * count against are the server's running policy (decision 7), asked for once, after
- * the first failed attempt, from GET /api/auth/lockout-policy. Until it arrives the
- * page counts but shows no warning and no lock of its own, and if it never arrives
- * the page shows neither. Once LOCKOUT_WARNING_REMAINING or fewer attempts remain,
- * the warning shows; at the threshold the address enters the page's locked state,
+ * count against are the server's running policy (decision 7), from the reply to GET
+ * /api/auth/lockout-policy that src/auth/RegistrationProvider.jsx asks for once nobody
+ * is found signed in. Since CR-07 that read happens as the page opens, for the "Create
+ * one" link, and the page shares it rather than asking again; until S7-1g it was asked
+ * for after the first failed attempt. If a sign-in fails before a usable policy has
+ * arrived, the page asks again then, sharing a read still in flight, and a refusal lets
+ * the next failure ask again. Until it arrives the page counts but shows no warning and
+ * no lock of its own, and if it never arrives the page shows neither. Once
+ * LOCKOUT_WARNING_REMAINING or fewer attempts remain, the warning shows; at the
+ * threshold the address enters the page's locked state,
  * with a message true of any address and a countdown from the policy's duration. A
  * 403 enters the server's locked state, counted down from its `retry_after`, or from
  * the policy's duration where it gave none. While a countdown runs for the address
@@ -274,6 +285,10 @@ export function LoginForm({
  * D-137's "Remember me" is a controlled checkbox, unticked to begin with. Ticked, the
  * attempt sends `remember: true`; unticked, it sends no `remember`, which the contract
  * reads as false. A failed attempt keeps the box as it was, as it keeps the address.
+ *
+ * CR-07 (C-06): "No account yet? Create one" is offered only once the same reply has said
+ * `registration_open: true`. It is not shown while the reply is awaited, when it says
+ * anything else, or when it could not be had.
  *
  * On success the user goes to the page they were sent here from, else to their
  * role's dashboard.
@@ -294,9 +309,12 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false)
   // FR-03: the page's own record of each address (the note above `serverLockEnd`).
   const [records, setRecords] = useState({})
-  // FR-03's running policy, or null until it has arrived (decision 7).
-  const [policy, setPolicy] = useState(null)
-  // Whether the policy has been asked for and not refused, so it is asked for once.
+  // CR-07's answer, which decides "Create one", and the reply it came in, which holds
+  // FR-03's policy; `checkPolicy` asks for that reply again (src/auth/RegistrationProvider.jsx).
+  const { status: registration, policy: policyReply, check: checkPolicy } = useRegistration()
+  // FR-03's running policy, or null until a usable one has arrived (decision 7).
+  const policy = useMemo(() => policyFrom(policyReply), [policyReply])
+  // Whether the page has asked again and not been refused, so it asks once.
   const policyAsked = useRef(false)
   // The clock the countdown is read from. It is set whenever a lock begins and
   // moved on once a second while any lock runs.
@@ -340,23 +358,22 @@ export default function Login() {
   if (lockedByServer) lockMessage = TEXT.accountLocked
   else if (locked) lockMessage = TEXT.accountMayBeLocked(policy.durationSeconds)
 
-  /** Asks for the running policy once (decision 7). A refusal lets the next failure ask again. */
+  /**
+   * After a failure, asks for the running policy (decision 7) if no usable one has arrived:
+   * the read made as the page opened is still in flight, which this shares rather than
+   * repeats, or it failed, or it held no usable numbers. A refusal lets the next failure
+   * ask again. The policy itself arrives through `policyReply`.
+   */
   function requestPolicy() {
     if (policy !== null || policyAsked.current) return
     policyAsked.current = true
-    getLockoutPolicy()
-      .then((body) => {
-        const loaded = policyFrom(body)
-        if (loaded === null) {
-          policyAsked.current = false
-          return
-        }
-        setNow(Date.now())
-        setPolicy(loaded)
-      })
-      .catch(() => {
+    checkPolicy().then((reply) => {
+      if (policyFrom(reply) === null) {
         policyAsked.current = false
-      })
+        return
+      }
+      setNow(Date.now())
+    })
   }
 
   function handleChange(event) {
@@ -427,9 +444,12 @@ export default function Login() {
         onChange={handleChange}
         onSubmit={handleSubmit}
       />
-      <p className="auth-page__alt">
-        No account yet? <Link to="/register">Create one</Link>
-      </p>
+      {/* CR-07 (C-06): only once the server has said it takes new accounts. */}
+      {registration === REGISTRATION.open ? (
+        <p className="auth-page__alt">
+          No account yet? <Link to="/register">Create one</Link>
+        </p>
+      ) : null}
     </div>
   )
 }

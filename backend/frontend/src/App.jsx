@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { NavLink, Outlet, Route, Routes } from 'react-router-dom'
 import AuthProvider from './auth/AuthProvider.jsx'
+import RegistrationProvider from './auth/RegistrationProvider.jsx'
+import { REGISTRATION } from './auth/registrationContext.js'
 import RequireAuth from './auth/RequireAuth.jsx'
 import RequireRole from './auth/RequireRole.jsx'
 import useAuth from './auth/useAuth.js'
+import useRegistration from './auth/useRegistration.js'
 // D-137: the navigation's link to #119's Profile page carries the user's picture.
 import Avatar from './components/Avatar.jsx'
 import { PROFILE_TEXT } from './constants.js'
@@ -44,6 +47,7 @@ import './App.css'
  */
 function PrimaryNav({ onLogoutError }) {
   const { user, loading, logout } = useAuth()
+  const { status: registration } = useRegistration()
   const [signingOut, setSigningOut] = useState(false)
 
   async function handleLogout() {
@@ -140,7 +144,11 @@ function PrimaryNav({ onLogoutError }) {
       ) : (
         <>
           <NavLink to="/login">Sign in</NavLink>
-          <NavLink to="/register">Register</NavLink>
+          {/* CR-07 (C-06): only once the server has said it takes new accounts. Not while
+              the answer is awaited, nor when it could not be had: closed is the server's
+              default, and a link that appears late is better than one that vanishes. The
+              register route refuses on the server regardless (invariant 4). */}
+          {registration === REGISTRATION.open ? <NavLink to="/register">Register</NavLink> : null}
         </>
       )}
     </nav>
@@ -196,57 +204,61 @@ export function Shell() {
 export default function App() {
   return (
     <AuthProvider>
-      <Routes>
-        <Route element={<Shell />}>
-          <Route index element={<Home />} />
-          <Route path="login" element={<Login />} />
-          <Route path="register" element={<Register />} />
-          <Route path="forgot-password" element={<ForgotPassword />} />
-          {/* D-137: the page the reset email links to. Public, as both reset routes are. */}
-          <Route path="reset-password" element={<ResetPassword />} />
-          <Route path="components" element={<ComponentSheet />} />
-          {/* FR-02 redirects to a role-specific dashboard, and both destinations
-              render FR-14's (D-70): whichever role signs in first lands on it. */}
-          <Route element={<RequireAuth />}>
-            <Route path="dashboard" element={<Dashboard />} />
-            <Route path="admin" element={<Dashboard />} />
-            <Route path="applications" element={<Applications />} />
-            <Route path="applications/:applicationId" element={<ApplicationDetail />} />
-            <Route path="profile" element={<Profile />} />
-            {/* FR-08 upload; FR-15's repository, with its filters and sort in
-                the query string; FR-09 transcript ingestion and the full stored
-                transcript. */}
-            <Route path="upload" element={<Upload />} />
-            <Route path="documents" element={<DocumentRepository />} />
-            {/* FR-15's detail view — metadata, extracted content, and deletion
-                for a role that may delete — and where a document citation lands
-                (FR-12, D-46). */}
-            <Route path="documents/:docId" element={<DocumentDetail />} />
-            <Route path="meetings" element={<Meetings />} />
-            <Route path="meetings/:meetingId" element={<MeetingDetail />} />
-            {/* Stage 4: FR-12's grouped keyword search, and FR-12's answer path,
-                which is also FR-13's conversational turn. */}
-            <Route path="search" element={<Search />} />
-            <Route path="ask" element={<Ask />} />
-            {/* FR-20's knowledge map, with NFR-17's table view (NIT3004, D-132).
-                Both roles, so RequireAuth alone; its selection is in the query
-                string. */}
-            <Route path="knowledge-map" element={<KnowledgeMap />} />
-            <Route path="devices" element={<Devices />} />
-          </Route>
-          {/* FR-06: where a guarded route sends an unauthorised navigation attempt. */}
-          <Route path="403" element={<AccessDenied />} />
-          <Route element={<RequireAuth />}>
-            <Route element={<RequireRole role={ROLES.administrator} />}>
-              <Route path="admin/roles" element={<RoleManagement />} />
-              {/* FR-19's knowledge-gap log (NIT3004, Objective 06). */}
-              <Route path="admin/knowledge-gaps" element={<KnowledgeGaps />} />
-              {/* FR-10's tag administration (NIT3004, D-119 finding 5). */}
-              <Route path="admin/tags" element={<Tags />} />
+      {/* CR-07: whether the server takes new accounts, asked once nobody is found signed in,
+          for the three links to /register and the page itself. */}
+      <RegistrationProvider>
+        <Routes>
+          <Route element={<Shell />}>
+            <Route index element={<Home />} />
+            <Route path="login" element={<Login />} />
+            <Route path="register" element={<Register />} />
+            <Route path="forgot-password" element={<ForgotPassword />} />
+            {/* D-137: the page the reset email links to. Public, as both reset routes are. */}
+            <Route path="reset-password" element={<ResetPassword />} />
+            <Route path="components" element={<ComponentSheet />} />
+            {/* FR-02 redirects to a role-specific dashboard, and both destinations
+                render FR-14's (D-70): whichever role signs in first lands on it. */}
+            <Route element={<RequireAuth />}>
+              <Route path="dashboard" element={<Dashboard />} />
+              <Route path="admin" element={<Dashboard />} />
+              <Route path="applications" element={<Applications />} />
+              <Route path="applications/:applicationId" element={<ApplicationDetail />} />
+              <Route path="profile" element={<Profile />} />
+              {/* FR-08 upload; FR-15's repository, with its filters and sort in
+                  the query string; FR-09 transcript ingestion and the full stored
+                  transcript. */}
+              <Route path="upload" element={<Upload />} />
+              <Route path="documents" element={<DocumentRepository />} />
+              {/* FR-15's detail view — metadata, extracted content, and deletion
+                  for a role that may delete — and where a document citation lands
+                  (FR-12, D-46). */}
+              <Route path="documents/:docId" element={<DocumentDetail />} />
+              <Route path="meetings" element={<Meetings />} />
+              <Route path="meetings/:meetingId" element={<MeetingDetail />} />
+              {/* Stage 4: FR-12's grouped keyword search, and FR-12's answer path,
+                  which is also FR-13's conversational turn. */}
+              <Route path="search" element={<Search />} />
+              <Route path="ask" element={<Ask />} />
+              {/* FR-20's knowledge map, with NFR-17's table view (NIT3004, D-132).
+                  Both roles, so RequireAuth alone; its selection is in the query
+                  string. */}
+              <Route path="knowledge-map" element={<KnowledgeMap />} />
+              <Route path="devices" element={<Devices />} />
+            </Route>
+            {/* FR-06: where a guarded route sends an unauthorised navigation attempt. */}
+            <Route path="403" element={<AccessDenied />} />
+            <Route element={<RequireAuth />}>
+              <Route element={<RequireRole role={ROLES.administrator} />}>
+                <Route path="admin/roles" element={<RoleManagement />} />
+                {/* FR-19's knowledge-gap log (NIT3004, Objective 06). */}
+                <Route path="admin/knowledge-gaps" element={<KnowledgeGaps />} />
+                {/* FR-10's tag administration (NIT3004, D-119 finding 5). */}
+                <Route path="admin/tags" element={<Tags />} />
+              </Route>
             </Route>
           </Route>
-        </Route>
-      </Routes>
+        </Routes>
+      </RegistrationProvider>
     </AuthProvider>
   )
 }

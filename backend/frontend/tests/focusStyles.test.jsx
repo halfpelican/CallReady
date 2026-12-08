@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest'
 import { TEXT } from '../src/constants.js'
 import App from '../src/App.jsx'
 import Ask from '../src/pages/Ask.jsx'
-import { answeredReply, CONVERSATION, serveApi } from './fakeApi.js'
+import { answeredReply, CONVERSATION, REGISTRATION_CLOSED_POLICY, serveApi } from './fakeApi.js'
 import { pressTab } from './keyboard.js'
 import { hidingCauses, resolve, styleRules } from './stylesheets.js'
 
@@ -64,7 +64,7 @@ describe('SC 2.4.7: one visible focus ring, from the stylesheet every element sh
 
 describe('the skip link: hidden until focused, then shown in place', () => {
   it('is clipped while unfocused, and nothing hides it the moment keyboard focus reaches it', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_CLOSED_POLICY })
     render(
       <MemoryRouter initialEntries={['/login']}>
         <App />
@@ -81,7 +81,7 @@ describe('the skip link: hidden until focused, then shown in place', () => {
   })
 
   it('moves focus to the main landmark when followed, so tabbing continues from the content', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_CLOSED_POLICY })
     render(
       <MemoryRouter initialEntries={['/login']}>
         <App />

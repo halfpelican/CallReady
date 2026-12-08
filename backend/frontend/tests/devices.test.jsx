@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 import App from '../src/App.jsx'
 import { DEVICE_USE_RECORD_HOURS, ROLES, TEXT } from '../src/constants.js'
 import { formatDateTime } from '../src/utils/dates.js'
-import { heldResponse, serveApi } from './fakeApi.js'
+import { heldResponse, REGISTRATION_CLOSED_POLICY, serveApi } from './fakeApi.js'
 import { hidingCauses, resolve, rulesMatching } from './stylesheets.js'
 
 const NOT_SIGNED_IN = { status: 401, body: { detail: 'Authentication credentials were not provided.' } }
@@ -117,7 +117,7 @@ describe('CR-06 / S7-1f: /devices list and revocation', () => {
     )
 
     it('redirects a signed-out visitor to /login', async () => {
-      serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+      serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_CLOSED_POLICY })
       renderDevices('/devices')
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
@@ -183,6 +183,8 @@ describe('CR-06 / S7-1f: /devices list and revocation', () => {
       serveApi({
         'GET /api/auth/me': { body: APPLICANT },
         'GET /api/devices': NOT_SIGNED_IN,
+        // Signed out, the page asks the policy once (CR-07).
+        ...REGISTRATION_CLOSED_POLICY,
       })
       renderDevices('/devices')
 
@@ -859,6 +861,8 @@ describe('CR-06 / S7-1f: /devices list and revocation', () => {
         'GET /api/auth/me': { body: APPLICANT },
         'GET /api/devices': { body: [device] },
         'DELETE /api/devices/dev-err': () => reply,
+        // Signed out by the 401 at the end, the page asks the policy once (CR-07).
+        ...REGISTRATION_CLOSED_POLICY,
       })
       renderDevices('/devices')
 

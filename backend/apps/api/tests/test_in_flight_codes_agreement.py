@@ -22,8 +22,9 @@ passes on a machine with nothing but Python.
 ``apps/api/application_views.py``, which lives apart from ``views.py`` so that a later merge of
 the platform's code does not meet CallReady's in the same file, and one from
 ``apps/applications/models.py``: ``JOB_AD_REQUIRED_CODE``, the code of the model's own refusal of
-Applied (CR-02, S2-3), which ``application_views.py`` imports and sends. ``SERVER_MODULES`` names
-those three, and no other module is searched. A code is found in the module whose own source
+Applied (CR-02, S2-3), which ``application_views.py`` imports and sends. Since S7-1g a fourth,
+``apps/core/constants.py``, holds ``REGISTRATION_CLOSED_CODE`` (below). ``SERVER_MODULES`` names
+those four, and no other module is searched. A code is found in the module whose own source
 assigns it at the top level, and in exactly one of them. None means the client copies a code the
 server does not define, or one renamed under it; two would let a screen equal one value while a
 route sends the other. A module that only imports a code does not hold it here, so to this test
@@ -112,6 +113,16 @@ constants are all in ``apps/api/application_views.py``.
   drifted copy says the call or interview could not be linked and to check the selection, and never
   says it is linked already, or to remove one to link another.
 
+**CR-07 (S7-1g, 8 December 2026) adds a 403, and a fourth server module.** ``REGISTRATION_CLOSED_CODE``,
+in ``frontend/src/constants.js``, is how the register page tells the 403 that ``POST /api/auth/register``
+answers while registration is closed from any other 403, and only then replaces its form with its own
+closed notice; it never reads the reply's ``detail``. A drifted copy reads the closed reply as an
+ordinary refusal: the form stays, and its banner says the user lacks permission. The server's constant
+is defined in ``apps/core/constants.py`` (S3-3), beside its sentence, and ``views.py`` only imports it,
+so that module is in ``SERVER_MODULES`` for it. The copy lives in ``constants.js`` and not in
+``api/auth.js`` because ``test_front_end_constants_agreement.py`` holds it there too, in its
+``STRINGS``. It is listed in ``CLIENT_COPIES`` for the reason ``ACCOUNT_LOCKED_CODE`` is.
+
 The slice's upload step reads ``INGESTION_IN_FLIGHT_CODE``, listed above, from ``api/ingestion.js``.
 The Documents section's upload and Mark as applied's tell the upload's in-flight 429 from the rate
 limit's by it (``utils/applications.js``, ``documentUploadFailure``), so it needed no new row.
@@ -145,6 +156,7 @@ from django.conf import settings
 
 from apps.api import application_views, views
 from apps.applications import models as application_models
+from apps.core import constants as core_constants
 
 FRONTEND_SOURCE = Path(settings.BASE_DIR) / "frontend" / "src"
 
@@ -154,6 +166,7 @@ SERVER_MODULES = [
     views,  # the platform's routes
     application_views,  # CallReady's application routes (CR-01, CR-02)
     application_models,  # CR-02's rule for Applied: JOB_AD_REQUIRED_CODE, which application_views imports
+    core_constants,  # CR-07's REGISTRATION_CLOSED_CODE (S3-3), which views.py imports
 ]
 
 # The client's copies the screens branch on, and the file each one is exported from. The server
@@ -191,6 +204,9 @@ CLIENT_COPIES = [
     ("MEETING_ALREADY_LINKED_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
     ("TOO_MANY_DOCUMENTS_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
     ("TOO_MANY_MEETINGS_CODE", FRONTEND_SOURCE / "api" / "applications.js"),
+    # CR-07 (S7-1g): the register page tells the register route's 403 while registration is closed
+    # from any other 403 by this, and only then shows its closed notice in place of the form.
+    ("REGISTRATION_CLOSED_CODE", FRONTEND_SOURCE / "constants.js"),
 ]
 
 # `export const NAME_CODE = '...'`, a single-quoted string on one line, as both files write it.

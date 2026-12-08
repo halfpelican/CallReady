@@ -29,7 +29,7 @@ import {
   sortStatusEvents,
 } from '../src/utils/applications.js'
 import { formatDate } from '../src/utils/dates.js'
-import { heldResponse, serveApi } from './fakeApi.js'
+import { heldResponse, REGISTRATION_CLOSED_POLICY, serveApi } from './fakeApi.js'
 
 const NOT_SIGNED_IN = { status: 401, body: { detail: 'Authentication credentials were not provided.' } }
 
@@ -251,7 +251,7 @@ describe('CR-08 / S7-1c: application detail helpers', () => {
 describe('CR-08 / S7-1c: /applications/:applicationId', () => {
   describe('access, states and back navigation', () => {
     it('redirects signed-out visitors to /login', async () => {
-      serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+      serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_CLOSED_POLICY })
       renderDetail('/applications/app-1')
       await waitFor(() => expect(LOCATION.current?.pathname).toBe('/login'))
     })
@@ -565,6 +565,8 @@ describe('CR-08 / S7-1c: /applications/:applicationId', () => {
         'GET /api/auth/me': { body: EMPLOYEE },
         'GET /api/applications/app-1': { body: makeDetail() },
         'PATCH /api/applications/app-1': () => patchReply(),
+        // Signed out by the 401 at the end, the page asks the policy once (CR-07).
+        ...REGISTRATION_CLOSED_POLICY,
       })
       renderDetail('/applications/app-1')
       fireEvent.click(await screen.findByRole('button', { name: TEXT.applicationEditOpen }))

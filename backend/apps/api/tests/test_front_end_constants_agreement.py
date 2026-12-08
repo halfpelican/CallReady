@@ -115,6 +115,15 @@ copies a value of ``apps/core/constants.py``:
   checks that the server's is one. It also checks that the ``devicesIntro`` line names the copy.
   That does not check what the sentence says; ``frontend/tests/devices.test.jsx`` renders the page
   and reads it.
+- ``REGISTRATION_CLOSED_CODE`` (since 8 December 2026, S7-1g, CR-07): the ``code`` on
+  ``POST /api/auth/register``'s 403 while registration is closed. The register page tells that 403
+  from any other by the code alone, and only then replaces its form with its own closed notice; it
+  never reads the reply's ``detail``. A drifted copy reads the closed reply as an ordinary refusal:
+  the form stays, and its banner says the user lacks permission, which neither explains nor offers
+  the way forward. Held as ``DEFAULT_CONTACT_NAME`` is. ``frontend/tests/registrationSwitch.test.jsx``
+  serves the 403 with the server's own code, read from ``apps/core/constants.py``, so the front-end
+  suite fails on a drift too. Whether registration is open is not copied: the page reads it from
+  ``GET /api/auth/lockout-policy``'s ``registration_open``.
 
 **What it does not hold.** ``TEXT.noAnswerFallback`` and ``TEXT.provenanceRemovedFallback``
 are held by the front-end suite, which reads ``apps/core/constants.py`` itself
@@ -231,6 +240,9 @@ STRINGS = [
     ("APPLICATION_DRAFT", "APPLICATION_DRAFT"),
     ("APPLICATION_APPLIED", "APPLICATION_APPLIED"),
     ("APPLICATION_DOCUMENT_JOB_AD", "APPLICATION_DOCUMENT_JOB_AD"),
+    # CR-07's register page (S7-1g): it tells the register route's 403 while registration is closed
+    # from any other 403 by this code alone, and then shows its own closed notice in place of the form.
+    ("REGISTRATION_CLOSED_CODE", "REGISTRATION_CLOSED_CODE"),
 ]
 
 # (the client's export, the column width in apps/core/models.py it copies). The new Topic

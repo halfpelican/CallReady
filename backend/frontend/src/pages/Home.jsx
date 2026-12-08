@@ -1,5 +1,7 @@
 import { Link, Navigate } from 'react-router-dom'
+import { REGISTRATION } from '../auth/registrationContext.js'
 import useAuth from '../auth/useAuth.js'
+import useRegistration from '../auth/useRegistration.js'
 import { APP_TITLE, dashboardPathForRole, TEXT } from '../constants.js'
 import useDocumentTitle from '../hooks/useDocumentTitle.js'
 import './Home.css'
@@ -11,8 +13,10 @@ import './Home.css'
  * after login"), so nobody who has signed in lands on a page that is not one.
  * Login already sends them there by role (FR-02); this covers everything else
  * that leads to `/` — the 403 page's "Return to the home page", a bookmark, the
- * address typed by hand. A visitor who is not signed in is offered sign-in and
- * registration (FR-02, FR-01).
+ * address typed by hand. A visitor who is not signed in is offered sign-in (FR-02) and,
+ * once the server has said it takes new accounts, registration (FR-01, CR-07): the
+ * register link is not shown while that answer is awaited, when it says closed, or when
+ * it could not be had (src/auth/RegistrationProvider.jsx).
  *
  * The page is PR #119's design (Sagarika Dey): the offer and three features on
  * the left, an illustration on the right. Every word comes from TEXT. The emoji
@@ -24,6 +28,7 @@ import './Home.css'
 export default function Home() {
   useDocumentTitle(TEXT.homeHeading)
   const { user, loading } = useAuth()
+  const { status: registration } = useRegistration()
 
   if (loading) {
     return <p role="status">{TEXT.checkingSession}</p>
@@ -46,9 +51,11 @@ export default function Home() {
             <Link to="/login" className="btn btn--primary btn--large">
               {TEXT.homeSignIn}
             </Link>
-            <Link to="/register" className="btn btn--outline btn--large">
-              {TEXT.homeRegister}
-            </Link>
+            {registration === REGISTRATION.open ? (
+              <Link to="/register" className="btn btn--outline btn--large">
+                {TEXT.homeRegister}
+              </Link>
+            ) : null}
           </div>
 
           <div className="home-features">

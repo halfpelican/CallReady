@@ -34,11 +34,14 @@ import { BrowserRouter, MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App.jsx'
 import { APP_TITLE, SIGN_IN_TEXT, TEXT, VALIDATION } from '../src/constants.js'
-import { heldResponse, serveApi } from './fakeApi.js'
+import { heldResponse, REGISTRATION_CLOSED_POLICY, serveApi } from './fakeApi.js'
 import { stopName, tabThrough } from './keyboard.js'
 import { ADMINISTRATOR, BOTH_ROLES, primaryNavigationFor } from './routeWalk.jsx'
 
 const NOT_SIGNED_IN = { status: 401, body: { detail: 'Authentication credentials were not provided.' } }
+
+/** A visitor: no session, and the policy route every signed-out page asks once (CR-07), registration closed. */
+const VISITOR = { 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_CLOSED_POLICY }
 
 /** The emailed link's two values: a uid in URL-safe base64 and a Django reset token. */
 const LINK = { uid: 'MQ', token: 'cz5ooz-0123456789abcdef0123' }
@@ -80,7 +83,7 @@ function renderAt(path) {
 
 /** Signed out, with the confirm route answering as `reply` says. */
 function serveReset(reply) {
-  return serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, 'POST /api/auth/password-reset/confirm': reply })
+  return serveApi({ ...VISITOR, 'POST /api/auth/password-reset/confirm': reply })
 }
 
 function typeNewPassword(password, confirmation = password) {
@@ -165,8 +168,9 @@ describe('D-137: a link without its values', () => {
     { what: 'both empty', search: '?uid=&token=' },
     { what: 'a blank uid', search: '?uid=%20&token=cz5ooz-0a1' },
   ])('shows the dead-link state for $what, offers a new link, and sends nothing', async ({ search }) => {
-    // Only the session check is answered: a confirm would fail the test (tests/setup.js).
-    const answered = serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    // Only the session check and the policy are answered: a confirm would fail the test
+    // (tests/setup.js).
+    const answered = serveApi(VISITOR)
     renderAt(`/reset-password${search}`)
 
     const notice = await noticeTitled(SIGN_IN_TEXT.resetLinkDeadTitle)
@@ -177,14 +181,21 @@ describe('D-137: a link without its values', () => {
     expect(screen.queryByRole('button', { name: 'Reset password' })).toBeNull()
     // Whatever part of the link it had is out of the address too.
     await waitFor(() => expect(probe.location.search).toBe(''))
-    expect(answered.map((request) => `${request.method} ${request.path}`)).toEqual(['GET /api/auth/me'])
+    // Nothing sent but the session check and, once that has found nobody signed in, the
+    // policy every signed-out page asks once (CR-07). Waited for, since it follows the first.
+    await waitFor(() =>
+      expect(answered.map((request) => `${request.method} ${request.path}`)).toEqual([
+        'GET /api/auth/me',
+        'GET /api/auth/lockout-policy',
+      ]),
+    )
   })
 })
 
 describe("D-137: the new password, under FR-01's rules", () => {
   it('shows each requirement as the password is typed, and keeps Reset password disabled until every check passes, the confirmation included', async () => {
     // Nothing answers the confirm route: a form that sent anything here fails the test.
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    serveApi(VISITOR)
     renderAt(`/reset-password${LINK_QUERY}`)
 
     await screen.findByLabelText('New password')
@@ -372,7 +383,7 @@ describe('D-137: what the server answers', () => {
 
 describe('D-137: the page around the form', () => {
   it('names the tab "Reset password"', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    serveApi(VISITOR)
     renderAt(`/reset-password${LINK_QUERY}`)
 
     await screen.findByLabelText('New password')
@@ -380,7 +391,7 @@ describe('D-137: the page around the form', () => {
   })
 
   it('takes the keyboard through both fields and their toggles, the button, then the way back to sign in', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    serveApi(VISITOR)
     renderAt(`/reset-password${LINK_QUERY}`)
 
     await screen.findByLabelText('New password')
@@ -414,6 +425,9 @@ describe('RST-UI-3: a reset of the account signed in here ends its session here 
         reset = true
         return { body: COMPLETE }
       },
+      // A reset of the account signed in here leaves nobody signed in, and the page then
+      // asks the policy, as every signed-out page does once (CR-07).
+      ...REGISTRATION_CLOSED_POLICY,
     })
   }
 

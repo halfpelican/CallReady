@@ -24,7 +24,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../src/App.jsx'
 import { REMEMBERED_SESSION_DAYS, ROLES, SIGN_IN_TEXT, TEXT } from '../src/constants.js'
-import { serveApi } from './fakeApi.js'
+import { lockoutPolicy, REGISTRATION_CLOSED_POLICY, serveApi } from './fakeApi.js'
 
 const EMPLOYEE = {
   id: 'user-employee',
@@ -99,8 +99,9 @@ function serveSignIn(user, replies = []) {
       signedIn = true
       return { body: user }
     },
-    // FR-03: after a failed attempt the page asks for the running lockout policy (D-130).
-    'GET /api/auth/lockout-policy': { body: { lockout_threshold: 5, lockout_duration_seconds: 900 } },
+    // Asked once nobody is found signed in, for CR-07's "Create one"; FR-03 reads the running
+    // lockout policy from the same reply (D-130). Registration closed.
+    'GET /api/auth/lockout-policy': { body: lockoutPolicy() },
     'GET /api/dashboard': { body: EMPTY_DASHBOARD },
   })
 }
@@ -125,7 +126,7 @@ function signIns(answered) {
 
 describe('D-137: the "Remember me" checkbox and its hint', () => {
   it('is an unticked checkbox named by #119\'s label alone, described by a hint that names the days without use and the shared computer', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_CLOSED_POLICY })
     renderLogin()
     await screen.findByRole('heading', { level: 1, name: 'Sign in' })
 

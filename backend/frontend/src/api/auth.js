@@ -13,7 +13,12 @@ import { get, post } from './client.js'
  */
 export const ACCOUNT_LOCKED_CODE = 'account_locked'
 
-/** FR-01. 201 user object; 400 field validation; 409 email already registered. */
+/**
+ * FR-01. 201 user object; 400 field validation; 409 email already registered. Since CR-07's
+ * S3-3, those only while the server takes new accounts; otherwise 403 with `code`
+ * REGISTRATION_CLOSED_CODE (src/constants.js) for every body, which the register page tells
+ * from any other 403 by that code alone (docs/api-contract.md).
+ */
 export function register({ name, email, password }) {
   return post('/auth/register', { name, email, password })
 }
@@ -47,10 +52,13 @@ export function logout() {
 }
 
 /**
- * FR-03's running lockout policy (D-130 decision 7): 200
- * `{"lockout_threshold": 5, "lockout_duration_seconds": 900}`, anonymous, the same for
- * every caller. The sign-in page asks after its first failed attempt, so a policy set
- * in the server's .env reaches the page without a rebuild.
+ * FR-03's running lockout policy (D-130 decision 7) and, since CR-07's S3-3, whether the server
+ * takes new accounts: 200 `{"lockout_threshold": 5, "lockout_duration_seconds": 900,
+ * "registration_open": false}` at the defaults, anonymous, not throttled, the same for every
+ * caller (docs/api-contract.md, "7 December 2026 (S3-3)"). src/auth/RegistrationProvider.jsx
+ * asks once the session check has found nobody signed in, and reads `registration_open`. The
+ * sign-in page reads the two numbers from that same reply, so a policy set in the server's .env
+ * reaches the page without a rebuild.
  */
 export function getLockoutPolicy() {
   return get('/auth/lockout-policy')

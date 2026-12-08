@@ -13,7 +13,15 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../src/App.jsx'
 import { APP_TITLE, ROLES, TEXT } from '../src/constants.js'
-import { heldResponse, NO_ANSWER_MESSAGE, serveApi, summaryRoute, summaryState } from './fakeApi.js'
+import {
+  heldResponse,
+  NO_ANSWER_MESSAGE,
+  REGISTRATION_CLOSED_POLICY,
+  REGISTRATION_OPEN_POLICY,
+  serveApi,
+  summaryRoute,
+  summaryState,
+} from './fakeApi.js'
 
 const INDEX_HTML = join(import.meta.dirname, '..', 'index.html')
 
@@ -78,7 +86,8 @@ describe('S7-1a: CallReady branding, navigation and wording', () => {
   })
 
   it('shows CallReady wording on the signed-out home page and omits Component sheet from primary navigation', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    // Registration open (CR-07), so the navigation offers Register once the policy has answered.
+    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_OPEN_POLICY })
     renderApp('/')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Welcome' })).toBeTruthy()
@@ -88,10 +97,10 @@ describe('S7-1a: CallReady branding, navigation and wording', () => {
     expect(within(banner).getByText('CallReady')).toBeTruthy()
 
     const nav = primaryNav()
+    expect((await within(nav).findByRole('link', { name: 'Register' })).getAttribute('href')).toBe('/register')
     expect(within(nav).queryByRole('link', { name: 'Component sheet' })).toBeNull()
     expect(within(nav).getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/')
     expect(within(nav).getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login')
-    expect(within(nav).getByRole('link', { name: 'Register' }).getAttribute('href')).toBe('/register')
 
     const main = screen.getByRole('main')
     expect(within(main).getByText('CallReady')).toBeTruthy()
@@ -158,7 +167,7 @@ describe('S7-1a: CallReady branding, navigation and wording', () => {
   )
 
   it('keeps /components directly reachable by address without a navigation link', async () => {
-    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN })
+    serveApi({ 'GET /api/auth/me': NOT_SIGNED_IN, ...REGISTRATION_CLOSED_POLICY })
     renderApp('/components')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Component sheet' })).toBeTruthy()
@@ -258,7 +267,8 @@ describe('S7-1a: CallReady branding, navigation and wording', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
     const callsPanel = await screen.findByRole('region', { name: 'Recent calls and interviews' })
-    expect(within(callsPanel).getByText('No calls or interviews to show.')).toBeTruthy()
+    // Waited for: the panel is there before the dashboard's reply has filled it.
+    expect(await within(callsPanel).findByText('No calls or interviews to show.')).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Recent documents' })).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Indexed items' })).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Your recent questions' })).toBeTruthy()
