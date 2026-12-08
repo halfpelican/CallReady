@@ -406,6 +406,13 @@ Items 20 to 22 are `security-reviewer`'s, from its two rounds on S3-4a (7 Decemb
 
 1. The local authority's certificate reaches the debug build from outside the repository. No certificate or key file is
    committed (ruling 2).
+   [9 December 2026, S4-2: built in `android/app/build.gradle.kts` via `GenerateDebugLocalCaConfig`, registered only for
+   `debug` variants when `-Pcallready.debugLocalCaCertPath` is non-blank. The task rejects missing/non-regular files,
+   canonical paths inside the repository root, files lacking `-----BEGIN CERTIFICATE-----` and files containing
+   `PRIVATE KEY`, and writes only into generated build resources (`raw/callready_local_root.pem` and
+   `xml/network_security_config.xml`). Proved with a throwaway self-signed PEM outside the repository: `app-debug.apk`
+   bundled `res/raw/callready_local_root.pem` and `app-release-unsigned.apk` bundled no `raw/` resources; a second
+   throwaway PEM containing `PRIVATE KEY` failed `:app:generateDebugLocalCaConfig`.]
 
 Items 2 to 8 are `security-reviewer`'s, from its two rounds on S3-4a (7 December 2026), after Benjamin said his
 phone's USB port is broken (C-22, rulings 2, 8 and 9).
@@ -422,8 +429,21 @@ phone's USB port is broken (C-22, rulings 2, 8 and 9).
 4. The debug build trusts the local root in a `<domain-config>` for the exact hosts, in the debug source set
    only. Not in `<debug-overrides>`, whose anchors are added to every configuration (C-22, E3), and never from
    the user store.
+   [8 December 2026, S4-2: built. `android/app/src/main/res/xml/network_security_config.xml` sets
+   `<base-config cleartextTrafficPermitted="false">` and an explicit `<domain-config cleartextTrafficPermitted="false">`
+   for `localhost`, `127.0.0.1` and `ip6-localhost` (`includeSubdomains="false"`) with system trust anchors only (no
+   `<debug-overrides>`, no `"user"` store). When `-Pcallready.debugLocalCaCertPath` is set on a debug build,
+   `GenerateDebugLocalCaConfig` generates debug `res/xml/network_security_config.xml` trusting `@raw/callready_local_root`
+   solely for the configured `backendBaseUrl` host (`cleartextTrafficPermitted="false"`) and `system` for remaining
+   loopback names. `aapt2 dump xmltree` verified both `app-debug.apk` and `app-release-unsigned.apk`.]
 5. The token is sent only to the exact https origin that is configured, no redirect is followed for a request
    that carries it, and the app never falls back to `http://localhost`.
+   [8 December 2026, S4-2: built in `NetworkModule.kt` and `CallReadyRequestInterceptor.kt`. `OkHttpClient` sets
+   `ConnectionSpec.MODERN_TLS`, `followRedirects(false)`, `followSslRedirects(false)`, `Authenticator.NONE`,
+   `CookieJar.NO_COOKIES` and no `HttpLoggingInterceptor`. `CallReadyRequestInterceptor` enforces `scheme == "https"`
+   and exact `host` and `port` match against `configuredOrigin`, and attaches `Authorization: Bearer` only to
+   `@RequiresDeviceToken` methods. `CallReadyApiAndInterceptorTest` verified origin enforcement and 302 redirects to
+   `http://localhost:8443/`, another port and another host over HTTPS `MockWebServer`.]
 6. Decided: whether the phone that holds real data runs a debuggable build. By the reviewer's reading, whoever
    holds a paired adb key can then read the app's private files, the cached applications and the token among
    them.
@@ -431,6 +451,7 @@ phone's USB port is broken (C-22, rulings 2, 8 and 9).
    question is put to Benjamin again at go-live (C-24, ruling 4).]
 7. A new proxy data volume makes a new root certificate (S3-4a's proving run), so the debug build is built
    again with it.
+   [8 December 2026, S4-2: noted in `GenerateDebugLocalCaConfig` KDoc in `android/app/build.gradle.kts`.]
 8. The home Wi-Fi way, if it is ever used, is opened for a test session and undone the same day. The profile of
    its firewall rule is Benjamin's to rule then (C-22, ruling 8). Before it is used, `security-reviewer` shows a
    second device on the home network refused (S3-4d, item 3, which did not apply while the port was shut).
@@ -439,6 +460,9 @@ Items 9 and 10 are `security-reviewer`'s, from S3-4d (8 December 2026; C-25).
 
 9. Benjamin says whether S3-5's item 22, a signed-out client's large or slow requests, must be settled before
    the phone's reverse is relied on with real data in the instance.
+   [8 December 2026, S4-2: Benjamin ruled **Option A** (leave S3-5 item 22 to S3-5 before go-live): accept the
+   home-Wi-Fi-only exposure while `adb reverse` stands — keeping mobile data off per C-25 ruling 4 and removing the
+   reverse after each session — keep S4-2 Android-only, and settle S3-5 item 22 at S3-5.]
 10. The test from outside the home network is run once: with a reverse standing and the phone's mobile data
     on, port 8443 at a global IPv6 address of the phone is tried from a device elsewhere. Until then his
     ruling 4 in C-25 keeps mobile data off while a reverse stands.
@@ -446,8 +470,18 @@ Items 9 and 10 are `security-reviewer`'s, from S3-4d (8 December 2026; C-25).
     8 December 2026 that he disables them (C-25, ruling 5); the four rules still read as enabled when C-25
     was written. [8 December 2026, after S3-4d's commit: he ran the command, and the orchestrator read the four rules
     as disabled. Read again at S4-2, since whether an update of either program turns them back on is not known.]
+    [9 December 2026, S4-2: re-read via `Get-NetFirewallApplicationFilter` / `Get-NetFirewallRule` (logged in
+    session scratch `s4-2-host-checks.log`); all four Public-profile inbound Allow rules for `code.exe` and
+    `node.exe` remain `Enabled: False`.]
 12. On Benjamin's machine, after their first scheduled runs, each of the four tasks' last result and last run
     time is read (S3-4d, item 11's remainder; C-25). Benjamin placed it here on 8 December 2026.
+    [9 December 2026, S4-2: read via `Get-ScheduledTaskInfo` (logged in session scratch `s4-2-host-checks.log`):
+    `CallReady hosted backup` (`LastRunTime: 8/12/2026 12:51:16 PM`, manual run, `LastTaskResult: 0`, next run
+    `9/12/2026 3:30:00 AM`) and `CallReady hosted meeting summary retry` (`LastRunTime: 9/12/2026 12:03:13 AM`,
+    `LastTaskResult: 0`, next run `9/12/2026 1:03:12 AM`) succeeded; `CallReady hosted knowledge-gap aggregation`
+    (`NextRunTime: 9/12/2026 2:00:00 AM`) and `CallReady hosted session clearing` (`NextRunTime: 9/12/2026 4:00:00 AM`)
+    had not yet run (`LastTaskResult: 267011`), and the first scheduled 03:30 backup had not yet run. Carried until
+    after the first scheduled night.]
 
 ## How this was read
 

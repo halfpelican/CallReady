@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Production and default Network Security Configuration:
+   - Cleartext HTTP is disabled globally and explicitly disabled for loopback hosts so
+     Android 17's implicit cleartext localhost configuration never applies (C-24).
+   - Only system certificate authorities are trusted. Debug builds may replace this file
+     via build configuration when -Pcallready.debugLocalCaCertPath is supplied.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">ip6-localhost</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

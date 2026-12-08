@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,86 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.androidx.room3)
+}
+
+/**
+ * Generates a debug-only network security configuration and copies an external root CA certificate
+ * (from outside the repository) into [outputDir]/raw/callready_local_root.pem.
+ *
+ * Never registered for release variants. Note (C-21 item 7): recreating the server's `caddy_data`
+ * volume creates a new root CA, requiring a debug rebuild with the new `.pem` path.
+ */
+abstract class GenerateDebugLocalCaConfig : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.ABSOLUTE)
+    abstract val certFile: RegularFileProperty
+
+    @get:Input
+    abstract val backendHost: Property<String>
+
+    @get:Input
+    abstract val repoRootCanonicalPath: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val source = certFile.get().asFile.canonicalFile
+        require(source.exists() && source.isFile) {
+            "callready.debugLocalCaCertPath must point to an existing regular file: $source"
+        }
+        val repoRoot = File(repoRootCanonicalPath.get()).canonicalFile
+        val inRepo = source.toPath().normalize().startsWith(repoRoot.toPath().normalize())
+        require(!inRepo) {
+            "callready.debugLocalCaCertPath must point outside the repository ($repoRoot): $source"
+        }
+        val pemText = source.readText(Charsets.UTF_8)
+        require(pemText.contains("-----BEGIN CERTIFICATE-----")) {
+            "callready.debugLocalCaCertPath does not contain a PEM certificate: $source"
+        }
+        require(!pemText.contains("PRIVATE KEY")) {
+            "callready.debugLocalCaCertPath must not contain a private key: $source"
+        }
+
+        val out = outputDir.get().asFile
+        val rawDir = File(out, "raw").apply { mkdirs() }
+        val xmlDir = File(out, "xml").apply { mkdirs() }
+
+        source.copyTo(File(rawDir, "callready_local_root.pem"), overwrite = true)
+
+        val configuredHost = backendHost.get()
+        val systemLocalhostDomains = listOf("localhost", "127.0.0.1", "ip6-localhost")
+            .filterNot { it.equals(configuredHost, ignoreCase = true) }
+
+        val configXml = buildString {
+            appendLine("""<?xml version="1.0" encoding="utf-8"?>""")
+            appendLine("<network-security-config>")
+            appendLine("""    <base-config cleartextTrafficPermitted="false">""")
+            appendLine("        <trust-anchors>")
+            appendLine("""            <certificates src="system" />""")
+            appendLine("        </trust-anchors>")
+            appendLine("    </base-config>")
+            appendLine("""    <domain-config cleartextTrafficPermitted="false">""")
+            appendLine("""        <domain includeSubdomains="false">$configuredHost</domain>""")
+            appendLine("        <trust-anchors>")
+            appendLine("""            <certificates src="@raw/callready_local_root" />""")
+            appendLine("        </trust-anchors>")
+            appendLine("    </domain-config>")
+            if (systemLocalhostDomains.isNotEmpty()) {
+                appendLine("""    <domain-config cleartextTrafficPermitted="false">""")
+                for (domain in systemLocalhostDomains) {
+                    appendLine("""        <domain includeSubdomains="false">$domain</domain>""")
+                }
+                appendLine("        <trust-anchors>")
+                appendLine("""            <certificates src="system" />""")
+                appendLine("        </trust-anchors>")
+                appendLine("    </domain-config>")
+            }
+            appendLine("</network-security-config>")
+        }
+        File(xmlDir, "network_security_config.xml").writeText(configXml, Charsets.UTF_8)
+    }
 }
 
 /**
@@ -70,10 +152,29 @@ val phoneNumberCasesFile: RegularFile = layout.projectDirectory.file("../../shar
 // Backend base URL baked into BuildConfig. The default is a reserved, unresolvable
 // placeholder (.invalid, RFC 2606), not a real endpoint. Override per machine with
 // -Pcallready.backendBaseUrl=... or in ~/.gradle/gradle.properties (never commit a real URL
-// together with credentials). Retrofit requires the value to end with "/".
+// together with credentials). Must be HTTPS and end with "/" for Retrofit.
 val backendBaseUrl: String = providers.gradleProperty("callready.backendBaseUrl")
     .getOrElse("https://backend.invalid/")
+require(backendBaseUrl.startsWith("https://")) { "callready.backendBaseUrl must start with 'https://'" }
 require(backendBaseUrl.endsWith("/")) { "callready.backendBaseUrl must end with '/'" }
+require(!backendBaseUrl.contains('"') && !backendBaseUrl.contains('\\')) {
+    "callready.backendBaseUrl must not contain quotes or backslashes"
+}
+val backendBaseUri = URI(backendBaseUrl)
+require(backendBaseUri.userInfo == null) {
+    "callready.backendBaseUrl must not contain userinfo credentials"
+}
+val backendBaseHost: String = backendBaseUri.host ?: ""
+require(backendBaseHost.isNotBlank()) { "callready.backendBaseUrl must include a non-blank host" }
+require(backendBaseHost.none { it in "<>&\"'" || it.isWhitespace() }) {
+    "callready.backendBaseUrl host contains invalid characters"
+}
+
+val repositoryRootCanonicalPath: String = layout.projectDirectory.dir("../..").asFile.canonicalFile.path
+val debugLocalCaCertPath: String? = providers.gradleProperty("callready.debugLocalCaCertPath")
+    .orNull
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
 
 android {
     namespace = "au.com.callready"
@@ -132,6 +233,22 @@ androidComponents {
         }
         // Every variant, release included: demo mode must work on a fresh install (SPEC section 9).
         variant.sources.assets?.addGeneratedSourceDirectory(bundleDemoData, BundleDemoDataAssets::outputDir)
+    }
+
+    onVariants(selector().withBuildType("debug")) { variant ->
+        if (debugLocalCaCertPath != null) {
+            val generateLocalCa = tasks.register<GenerateDebugLocalCaConfig>(
+                "generate${variant.name.replaceFirstChar { it.uppercaseChar() }}LocalCaConfig",
+            ) {
+                certFile.set(File(debugLocalCaCertPath))
+                backendHost.set(backendBaseHost)
+                repoRootCanonicalPath.set(repositoryRootCanonicalPath)
+            }
+            variant.sources.res?.addGeneratedSourceDirectory(
+                generateLocalCa,
+                GenerateDebugLocalCaConfig::outputDir,
+            )
+        }
     }
 }
 

@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import au.com.callready.data.local.CallReadyDatabase
 import au.com.callready.data.local.RoomReadTransactionRunner
+import au.com.callready.data.local.RoomWriteTransactionRunner
 import au.com.callready.testing.TestData
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.test.runTest
@@ -50,6 +51,8 @@ class DatabaseModuleTest {
         assertSame(db.syncStateDao(), entryPoint.syncStateDao())
         assertTrue(entryPoint.readTransactionRunner() is RoomReadTransactionRunner)
         assertSame(entryPoint.readTransactionRunner(), entryPoint.readTransactionRunner())
+        assertTrue(entryPoint.writeTransactionRunner() is RoomWriteTransactionRunner)
+        assertSame(entryPoint.writeTransactionRunner(), entryPoint.writeTransactionRunner())
     }
 
     @Test
@@ -72,5 +75,16 @@ class DatabaseModuleTest {
         val count = entryPoint.readTransactionRunner().inReadTransaction { entryPoint.applicationDao().countLive() }
 
         assertEquals(0, count)
+    }
+
+    @Test
+    fun `the production database runs a write transaction`() = runTest {
+        database = entryPoint.database()
+
+        val deleted = entryPoint.writeTransactionRunner().inWriteTransaction {
+            entryPoint.syncStateDao().clear()
+        }
+
+        assertEquals(0, deleted)
     }
 }

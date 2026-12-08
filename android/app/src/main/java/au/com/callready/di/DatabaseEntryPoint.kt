@@ -2,6 +2,7 @@ package au.com.callready.di
 
 import au.com.callready.data.local.CallReadyDatabase
 import au.com.callready.data.local.ReadTransactionRunner
+import au.com.callready.data.local.WriteTransactionRunner
 import au.com.callready.data.local.dao.ApplicationDao
 import au.com.callready.data.local.dao.CallLogDao
 import au.com.callready.data.local.dao.ContactDao
@@ -28,6 +29,7 @@ import dagger.hilt.components.SingletonComponent
 interface DatabaseEntryPoint {
     fun database(): CallReadyDatabase
     fun readTransactionRunner(): ReadTransactionRunner
+    fun writeTransactionRunner(): WriteTransactionRunner
     fun applicationDao(): ApplicationDao
     fun contactDao(): ContactDao
     fun phoneNumberDao(): PhoneNumberDao

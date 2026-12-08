@@ -63,7 +63,7 @@ Backend work also follows `backend/CLAUDE.md`: its invariants, its migration rul
 ## Stage 4 — Android tracker and sync
 
 - [x] S4-1 CR-06: adapt the existing Room schema to the cache-and-outbox design in the S1-10 note; update DAO tests
-- [ ] S4-2 CR-06: Retrofit client against the API contract, token sign-in screen, encrypted token storage. Release builds trust no local certificate authority. Before the debug build relies on a locally issued certificate, `docs-researcher` confirms certificate transparency on Android 17 (C-21). Carries C-21's items for this ticket
+- [x] S4-2 CR-06: Retrofit client against the API contract, token sign-in screen, encrypted token storage. Release builds trust no local certificate authority. Before the debug build relies on a locally issued certificate, `docs-researcher` confirms certificate transparency on Android 17 (C-21). Carries C-21's items for this ticket
 - [ ] S4-3 CR-06: sync on open and on a periodic background job; outbox retry. A sync refused with 429, for either named code, is retried later and is never treated as a sign-out (C-12)
 - [ ] S4-4 CR-01: applications list and detail screens (read-only is enough for v0.1; editing happens on the web app)
 - [ ] S4-5 Demo mode on the phone from the S1-5 demo data

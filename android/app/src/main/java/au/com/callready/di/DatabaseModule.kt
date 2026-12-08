@@ -6,6 +6,8 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import au.com.callready.data.local.CallReadyDatabase
 import au.com.callready.data.local.ReadTransactionRunner
 import au.com.callready.data.local.RoomReadTransactionRunner
+import au.com.callready.data.local.RoomWriteTransactionRunner
+import au.com.callready.data.local.WriteTransactionRunner
 import au.com.callready.data.local.dao.ApplicationDao
 import au.com.callready.data.local.dao.CallLogDao
 import au.com.callready.data.local.dao.ContactDao
@@ -48,6 +50,11 @@ object DatabaseModule {
     @Singleton
     fun provideReadTransactionRunner(database: CallReadyDatabase): ReadTransactionRunner =
         RoomReadTransactionRunner(database)
+
+    @Provides
+    @Singleton
+    fun provideWriteTransactionRunner(database: CallReadyDatabase): WriteTransactionRunner =
+        RoomWriteTransactionRunner(database)
 
     @Provides
     @Singleton

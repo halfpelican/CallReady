@@ -1,5 +1,55 @@
 <resources>
     <string name="app_name">CallReady</string>
-    <string name="hello_tagline">Ready when they call back.</string>
-    <string name="hello_version">Version %1$s</string>
+    <string name="auth_sign_in_title">Sign in to your CallReady server</string>
+    <string name="auth_signed_in_title">Device signed in</string>
+    <string name="auth_server_label">Server</string>
+    <string name="auth_server_unconfigured_notice">This build has no server URL configured (callready.backendBaseUrl is still the placeholder).</string>
+    <string name="auth_email_label">Email</string>
+    <string name="auth_password_label">Password</string>
+    <string name="auth_device_name_label">Device name</string>
+    <string name="auth_sign_in_button">Sign in</string>
+    <string name="auth_signing_in">Signing in…</string>
+    <string name="auth_sign_out_button">Sign out</string>
+    <string name="auth_signing_out">Signing out…</string>
+    <string name="auth_cancel_button">Cancel</string>
+    <string name="auth_last_sync_label">Last sync</string>
+    <string name="auth_never_synced">Never synced</string>
+    <string name="auth_app_version">Version %1$s</string>
+    <string name="auth_privacy_heading">Privacy</string>
+    <string name="auth_privacy_notice">Job ads, resumes, cover letters and call notes are stored on your own server and sent to Anthropic for generation and Voyage for embedding.</string>
+    <string name="auth_reason_token_rejected">Your device sign-in expired or was revoked. Cached caller alerts remain active on this phone until you sign in again.</string>
+    <string name="auth_reason_unreadable_token">The stored device token could not be read and was cleared. Cached caller alerts remain active on this phone until you sign in again.</string>
+    <string name="auth_reason_signed_out_by_user">You signed out and synced applications were cleared from this phone.</string>
+    <string name="auth_error_invalid_credentials">Invalid email or password.</string>
+    <string name="auth_error_account_locked">This account is temporarily locked. Try again later.</string>
+    <string name="auth_error_too_many_devices">This account already has 10 signed-in devices. Sign one out from the device list in the web app, then try again.</string>
+    <string name="auth_error_rate_limited">Too many sign-in attempts. Wait a moment before trying again.</string>
+    <plurals name="auth_error_account_locked_with_retry">
+        <item quantity="one">This account is temporarily locked. Try again in %1$d second.</item>
+        <item quantity="other">This account is temporarily locked. Try again in %1$d seconds.</item>
+    </plurals>
+    <plurals name="auth_error_rate_limited_with_retry">
+        <item quantity="one">Too many sign-in attempts. Try again in %1$d second.</item>
+        <item quantity="other">Too many sign-in attempts. Try again in %1$d seconds.</item>
+    </plurals>
+    <string name="auth_error_redirect_not_allowed">Sign-in stopped because the server redirected the request, which CallReady does not allow.</string>
+    <string name="auth_error_tls">Could not verify a secure HTTPS connection to the server.</string>
+    <string name="auth_error_network">Could not reach the server. Check your connection and try again.</string>
+    <string name="auth_error_storage">Could not store the device token securely on this phone.</string>
+    <string name="auth_error_server_not_configured">Configure callready.backendBaseUrl before signing in.</string>
+    <string name="auth_error_unexpected_server">Unexpected server response (HTTP %1$d).</string>
+    <string name="auth_sign_out_confirm_title">Sign out?</string>
+    <string name="auth_sign_out_confirm_body">Synced applications and contacts will be cleared from this phone.</string>
+    <plurals name="auth_unsent_notes_banner">
+        <item quantity="one">%1$d unsent call note remains saved on this phone until you sign in.</item>
+        <item quantity="other">%1$d unsent call notes remain saved on this phone until you sign in.</item>
+    </plurals>
+    <plurals name="auth_signed_in_unsent_notes_banner">
+        <item quantity="one">%1$d unsent call note is waiting to sync.</item>
+        <item quantity="other">%1$d unsent call notes are waiting to sync.</item>
+    </plurals>
+    <plurals name="auth_sign_out_confirm_body_with_notes">
+        <item quantity="one">Synced applications and contacts will be cleared from this phone. %1$d unsent call note remains saved on this phone until you sign in again.</item>
+        <item quantity="other">Synced applications and contacts will be cleared from this phone. %1$d unsent call notes remain saved on this phone until you sign in again.</item>
+    </plurals>
 </resources>

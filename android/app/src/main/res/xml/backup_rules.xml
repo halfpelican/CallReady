@@ -1,13 +1,13 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Auto Backup rules for Android 10-11 (API 29-30, minSdk 29).
+   This file applies on Android 11 and lower and is ignored on Android 12+ (API 31+),
+   where data_extraction_rules.xml applies instead (C-24).
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="root" path="no_backup/device_token.bin" />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="file" path="." />
 </full-backup-content>

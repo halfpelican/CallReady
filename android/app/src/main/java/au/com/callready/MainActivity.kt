@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
-import au.com.callready.ui.hello.HelloRoute
+import au.com.callready.ui.auth.AuthRootRoute
 import au.com.callready.ui.theme.CallReadyTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CallReadyTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    HelloRoute(modifier = Modifier.padding(innerPadding))
+                    AuthRootRoute(modifier = Modifier.padding(innerPadding))
                 }
             }
         }
