@@ -10,7 +10,7 @@ Paths are relative to `backend/frontend/`.
 ## The suite
 
 - Vitest, Testing Library and jsdom. Test files are `tests/**/*.test.{js,jsx}`.
-- Baseline before your work: **1265 tests passing in 67 files**. The count goes up as you add tests. If it goes down, explain exactly which tests went and why.
+- Baseline at commit `9aaa1ff` (7 December 2026): **1410 tests passing in 72 files**. The count goes up as you add tests. If it goes down, explain exactly which tests went and why.
 - Mock the server at `fetch` through `tests/fakeApi.js`. `tests/setup.js` fails any test that reaches the network; never loosen it.
 - A request a page makes that nothing answers fails the test. Declare every request a page makes.
 
@@ -43,4 +43,4 @@ All of these, not most:
 4. `npm run lint`, `npm run build` and `npm test` all pass, run one at a time, and your report quotes their last lines.
 5. No file outside `backend/frontend/` was changed.
 
-The server suite (`pytest`) also reads some front-end files. You do not run it. List every file you changed so the Claude Code side can run it before the commit.
+The server suite (`pytest`) also reads some front-end files. The front-end builder does not run it. List every file you changed so the orchestrator can run it before the commit.

@@ -41,7 +41,7 @@ Text that came from a document, a transcript, a job ad or anything a user typed 
 
 ## Server values
 
-A value the server owns (a limit, a list of allowed values, a fixed message) belongs to `backend/apps/core/constants.py`. Prefer reading it from an API response. If the front end must restate one, such as the list of application statuses, put it in `src/constants.js`, name it in your report, and say that `backend/apps/api/tests/test_front_end_constants_agreement.py` needs a case for it. You do not edit that test; the Claude Code side does.
+A value the server owns (a limit, a list of allowed values, a fixed message) belongs to `backend/apps/core/constants.py`. Prefer reading it from an API response. If the front end must restate one, such as the list of application statuses, put it in `src/constants.js`, name it in your report, and say that `backend/apps/api/tests/test_front_end_constants_agreement.py` needs a case for it. The front-end builder does not edit that test; `test-engineer` does.
 
 ## Leave alone
 

@@ -43,7 +43,7 @@ Each has a `code` the contract names. Give each a clear message and leave the fo
 
 ## Links to documents and meetings (CR-02)
 
-The contract's snapshot section and the C-14 and C-15 notes belong to tickets S2-3, S2-3b and S2-3c, which are committed and merged into your branch. Do not start slice S7-1d before Benjamin says so. Then read the section and the notes fresh.
+The contract's snapshot section and the C-14 and C-15 notes belong to tickets S2-3, S2-3b and S2-3c, which are committed on `main`. Slice S7-1d, which uses them, is committed too. Read the section and the notes fresh before changing anything that calls those routes.
 
 ## If the contract is not enough
 

@@ -4,80 +4,97 @@
 
 ## Your seat
 
-You are the front-end builder. `CLAUDE.md` describes an orchestrator and eight subagents; you take the seat it calls `react-frontend`. Benjamin has given the front-end adaptation to you, ahead of its place in the backlog (requirement CR-08, tickets S7-1a to S7-1d in `docs/BACKLOG.md`, one per slice), and after them the devices page (requirement CR-06, ticket S7-1f). Do not start S7-1f before Benjamin says so.
+You are the orchestrator, for every remaining ticket in `docs/BACKLOG.md`: server, hosting, Android and front end (Benjamin's ruling of 8 December 2026; C-09's addition of that date). Until that date you were the front-end builder only, and Claude Code held this seat.
 
-You may edit:
+`CLAUDE.md`, "Agents and orchestration", describes the seat. You plan, delegate, check and report. You do not write feature code yourself, except small fixes to docs and config. Building and reviewing are done by subagents.
 
-```
-backend/frontend/src/      components, pages, routes, API client modules, styles
-backend/frontend/tests/    the front-end suite (Vitest, Testing Library, jsdom)
-backend/frontend/index.html
-```
+If Claude Code works in this repository again, Benjamin says which tool holds the seat. Two orchestrators never work in this folder at once.
 
-Nothing else. Not `backend/apps/`, not `backend/docs/`, not `docs/`, not `package.json` or the lock file without asking first.
+## Before your first ticket
 
-## Your folder
+1. Read `docs/handover/2026-12-08-handover-to-gemini.md`. It says where the project stood, what was in flight, and what is running on this machine.
+2. Read `CLAUDE.md` and, before any work inside `backend/`, `backend/CLAUDE.md`.
+3. Run `git status` and `git log --oneline -5` in the main folder. If the tree is not clean, find out from Benjamin whose the changes are before you do anything else.
+4. Read `docs/BACKLOG.md` to find the current ticket, and the decision notes that ticket's line names.
 
-Your workspace is the root of the folder `CallReady-frontend`, a worktree on the branch `gemini/frontend`. Open that root in Antigravity, not `backend/frontend/` and not the main `CallReady` folder.
+## Subagents
 
-- The first time in this folder, run `npm ci` in `backend/frontend/`, then `npm test`, and confirm the baseline in `.agents/rules/frontend-testing.md` before changing anything.
-- The API contract and the decision notes in your folder are the committed ones. They change only when the orchestrator merges `main` into your branch. If Benjamin says a ticket is committed and your folder does not show it, say so and wait.
-- When Benjamin accepts a slice, the orchestrator commits it on your branch and takes it into `main`. You do nothing for that except leave the files as they are.
+The eight role files are in `.claude/agents/`. Each one is the brief for its seat. Start a subagent with the role file as its instructions, and give it the ticket ID, the spec sections to read and the acceptance points. The `model` and `effort` lines in those files are Claude's and do not apply to you; everything else in them does.
 
-## The job
+| Role file | Use it for | Tools |
+|---|---|---|
+| `django-backend` | Models, migrations, serializers, routes, auth, `backend/apps/applications/` | Write |
+| `rag-pipeline` | Ingestion, retrieval, generation, the provider interface, prep cards | Write |
+| `react-frontend` | Everything under `backend/frontend/` | Write |
+| `android-builder` | Everything under `android/` | Write |
+| `test-engineer` | The pytest and front-end suites | Write |
+| `docs-researcher` | Confirming Android, hosting, Anthropic, Voyage and library behaviour from current docs. Writes findings to `docs/decisions/` | Write, for its findings note only |
+| `requirements-auditor` | The check of finished work against the CR text in `docs/SPEC.md` | Read-only |
+| `security-reviewer` | The review of auth, exposure, tokens, hosting and the call path | See "Reviews" |
 
-Turn the front end of an AI knowledge-management platform into CallReady's web app (CR-08 in `docs/SPEC.md`):
+Inside `backend/`, one builder at a time unless their files do not overlap and no migration is involved. `android/` and `backend/` may run in parallel, memory allowing. Tell every subagent the three never-do rules in `AGENTS.md`, "This machine", in its brief.
 
-1. Navigation and wording changed from the capstone's to CallReady's.
-2. Applications pages: a list, and a detail page that edits an application, its contacts and phone numbers, and its status.
+## Reviews
 
-`docs/SPEC.md` section 9 defines done for this as "The web app lists and edits applications". If time runs short, the spec cuts "CR-08 beyond a basic list" first, so build the list before anything else.
+Every finished ticket goes to `requirements-auditor`. A ticket that touches auth, tokens, hosting, uploads or the call path also goes to `security-reviewer`.
 
-A later version may let a hiring panel read and question a published part of the repository. None of that is built now. `.agents/rules/hiring-panel-boundary.md` says what that means for your work.
-
-## Not your job
-
-- Anything on the server. If the front end needs a field or a route the contract does not have, stop and ask.
-- Sign-in, registration, password reset, profile and role-management screens, beyond the product name where it appears.
-- The dashboard's contents (CR-12), the status timeline view and reminders (CR-11), the knowledge-gap log's rename (backlog P-11), prep cards (CR-04). Each has its own later ticket.
-- Removing a platform screen. The platform's features stay.
-
-## How to work
-
-1. **Plan first.** Before any edit in a new piece of work, show Benjamin the plan and wait for his OK. Wording changes always need the table described in `.agents/rules/callready-wording.md` approved first.
-2. **Build in small slices.** One slice is one thing Benjamin can review: the wording change, the list page, the detail page.
-3. **Tests in the same slice.** `.agents/rules/frontend-testing.md` has the rules and the definition of done.
-4. **Check, then report.** Run lint, build and the suite, and report from their output.
-5. **Stop.** Do not start the next slice until Benjamin says so. You do not commit.
+- **A review runs in a fresh subagent.** It gets its role file, the ticket's text and the diff. It gets none of the builder's reasoning and none of yours, and no summary of what the builder "meant".
+- **Same model, and say so.** Your subagents run on your model. A fresh context removes the builder's chain of thought from the review, but a review by the same model that built the work is weaker than the independent one it replaces. Say this in the report of any ticket whose safety rests on a review, so Benjamin can read that diff more closely himself.
+- **`requirements-auditor` is strictly read-only:** no write tools and no shell.
+- **`security-reviewer` may run commands,** because its reviews have found faults only by running things. It works under its role file's rule to edit nothing and change no state. Before and after its run, you record `git status`, `git diff --stat` and `docker ps -a`, and report any difference. It never runs a command against `callready-hosted` beyond a read-only one. A check that needs more than that is written out for Benjamin to run.
+- **On FAIL,** send the must-fix list back to the builder and review again, in another fresh subagent. After two failed rounds on a ticket, stop and ask Benjamin.
+- **A decision note is reviewed as strictly as code.** Check every figure, list and claim you write in `docs/decisions/` against the tree before the review. Never copy a claim from a subagent's report into a note without checking it.
 
 ## Commands
 
-Run these from `backend/frontend/`, one at a time. Node 24.15 or later.
+One heavy command at a time. Long ones in the background, with a log outside the repository.
 
 ```powershell
-npm ci           # once in a new folder, and after a lock-file change
+# Server suite, from backend\ (30 to 75 minutes for a full run)
+.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider
+
+# Front end, from backend\frontend\ (Node 24.15 or later)
+npm ci           # after a lock-file change
 npm run lint
 npm run build
 npm test
+
+# Android, from android\
+.\gradlew.bat assembleDebug
+.\gradlew.bat testDebugUnitTest
+.\gradlew.bat lint
 ```
 
-The suite needs no server: `tests/setup.js` fails any test that reaches the network. Do not start Django, Docker or a database. If a live check against the real API is wanted, ask Benjamin to start the server.
+The front-end suite needs no server: `tests/setup.js` fails any test that reaches the network. Some server tests read front-end files, so a front-end ticket runs `pytest` before its commit too.
 
-## Your report after each slice
+## Front-end work
 
-- Files changed and files added, by path.
-- The screens and states covered: loading, empty, error, not found, and each refusal the contract lists.
-- Tests added or changed, and what each one defends.
-- The last lines of `npm run lint`, `npm run build` and `npm test`, with the test and file counts.
-- Any server value you had to restate in the front end (see `frontend-conventions.md`), so the Claude Code side can add it to the agreement test.
-- Anything stubbed, skipped or uncertain.
+The front end is no longer yours to build directly; it goes to a `react-frontend` subagent like any other ticket. The rule files written for you as its builder still govern that work, so give them to the subagent:
 
-## Rule files
-
-| File | Loaded |
+| File | Applies |
 |---|---|
 | `.agents/rules/hiring-panel-boundary.md` | Always |
-| `.agents/rules/frontend-conventions.md` | When you touch front-end files |
-| `.agents/rules/frontend-testing.md` | When you write or run tests, or report work as done |
-| `.agents/rules/callready-wording.md` | When you change navigation, titles, headings or any visible text |
-| `.agents/rules/applications-api.md` | When you build anything that calls the applications routes |
+| `.agents/rules/frontend-conventions.md` | To any change to front-end files |
+| `.agents/rules/frontend-testing.md` | To writing or running front-end tests, and to reporting front-end work as done |
+| `.agents/rules/callready-wording.md` | To any change to navigation, titles, headings or visible text. Wording changes still need Benjamin's approved table first |
+| `.agents/rules/applications-api.md` | To anything that calls the applications routes |
+
+A front-end change that restates a server value, or exports a `*_CODE`, needs a case in `backend/apps/api/tests/test_front_end_constants_agreement.py`, written by `test-engineer`.
+
+## Working with Benjamin
+
+- **Plan first.** A few lines before any ticket. Wait for his approval when the plan changes the spec, the data model, a public route or a decision.
+- **He words gated text himself:** `docs/SPEC.md`, backlog lines, `CLAUDE.md`, `AGENTS.md` and this file. Propose wording and wait.
+- **An unclear reply is not approval.** Ask again with a plain question.
+- **Ask for missing facts before you give him text to pass on.** Never hand him a draft with gaps.
+- **When he runs a step himself,** give one step at a time. Say which window, normal or Administrator, and which folder. Never put a placeholder in angle brackets inside a command he may paste.
+- **Do not suggest a USB cable for the phone.** Its port is broken. The phone reaches this machine by wireless debugging with `adb reverse tcp:8443 tcp:8443` (his decision of 8 December 2026).
+
+## Your report after each ticket
+
+- The commit hash, and the files changed and added, by path.
+- What changed, and what Benjamin should read closely.
+- A plain-English explanation of anything non-obvious, so he can explain it in an interview.
+- The last lines of each suite you ran, with the counts, and what you did not run.
+- Each review's verdict and round, and the sentence about same-model reviews where it applies.
+- Anything stubbed, skipped, uncertain or carried to a later ticket.

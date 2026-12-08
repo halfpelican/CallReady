@@ -1,6 +1,8 @@
 # CallReady: rules for coding agents
 
-This file is for any coding agent that is not Claude Code. Claude Code reads `CLAUDE.md` and `backend/CLAUDE.md`, which hold the full rules. Where this file and those disagree, they win; say so instead of picking one silently.
+This file is for any coding agent that is not Claude Code. Since 8 December 2026 that means Gemini in Antigravity, which holds the orchestrator's seat (Benjamin's ruling of that date; C-09's addition of that date).
+
+The full rules are `CLAUDE.md` and `backend/CLAUDE.md`. They were written for Claude Code and now apply to you. Where they say "Claude Code", "the main session" or "the orchestrator", read yourself. Where they name a Claude model, ignore the model and keep the rule. Where this file and those disagree, they win; say so instead of picking one silently.
 
 ## What this is
 
@@ -12,61 +14,64 @@ CallReady is an Android app plus a server that briefs the user when a recruiter 
 |---|---|
 | What is in scope | `docs/SPEC.md` (requirements are `CR-nn`) |
 | What order, and what is done | `docs/BACKLOG.md` |
+| How work is done, committed and reviewed | `CLAUDE.md` |
 | Every route and response shape | `backend/docs/api-contract.md` |
 | Why something was decided | `docs/decisions/` (`C-nn`), `backend/docs/decisions.md` (`D-nn`) |
 | Platform rules and its ten invariants | `backend/CLAUDE.md`, sections 6 and 8 |
+| How the local instance is run | `docs/deployment.md`, `backend/deploy/` |
+| Where the project stood at the handover | `docs/handover/2026-12-08-handover-to-gemini.md` |
 
 Read `docs/SPEC.md` before any design decision. Never invent a requirement or a response shape. If something you need is missing, stop and ask.
 
-## Layout and who owns what
+## Where you work
 
-```
-android/            Kotlin app. Not yours unless Benjamin says so.
-backend/apps/       Django apps. Claude Code's, one ticket at a time.
-backend/config/     Django settings. Claude Code's.
-backend/docs/       Platform docs and the API contract. Claude Code's.
-backend/frontend/   The React app.
-docs/               Spec, backlog, decisions. Benjamin's and the orchestrator's.
-demo-data/          Synthetic data only.
-```
+You work in the main checkout, the folder named `CallReady`, on the branch `main`. Every ticket is one commit made directly on `main`.
 
-## You work in your own folder
+The second worktree, the sibling folder `CallReady-frontend` on the local branch `gemini/frontend`, is retired. Every slice built there is in `main`. Do not open it, edit it or merge into it. Removing the folder and the branch is Benjamin's.
 
-Claude Code works in the main checkout, a folder named `CallReady`, on the branch `main`. You work in a separate worktree of the same repository: the sibling folder `CallReady-frontend`, on the local branch `gemini/frontend` (decision C-09, addition of 1 December 2026).
+## Git
 
-- Open and edit only your own folder. Never edit anything in the main checkout.
-- Inside your folder, edit only the directories your own instructions give you. Everything else is there to read.
-- Do not edit `CLAUDE.md`, `backend/CLAUDE.md`, `.claude/`, `docs/` or `.github/`.
-- Your folder receives new work from `main` when the orchestrator merges it in. Files outside your scope that change under you came from that. Do not revert, format, rename, move, delete or "fix" them, even when a tool offers to.
-- Your work reaches `main` only through the orchestrator, one slice at a time, after its checks pass.
+You commit; Benjamin pushes. `CLAUDE.md`, "Committing" and "When to stop", has the rules. In short:
 
-## Git is read-only for you
-
-You may run `git status`, `git diff` and `git log`. Never run a git command that changes state: no `add`, `commit`, `push`, `pull`, `stash`, `checkout`, `switch`, `restore`, `reset`, `clean`, `rebase`, `merge`, worktree or branch commands. The Claude Code orchestrator commits your finished slice on your branch and takes it into `main`; Benjamin pushes.
+- One commit per ticket, message `S<stage>-<n>: <what changed>`, made only when the ticket's review is clean.
+- Before every commit run `git status`, `git diff --staged` and `git log --oneline -3`.
+- Stage only the files that belong to the ticket, by path. Never `git add -A` or `git add .`.
+- Stop and ask Benjamin if anything unexpected is in the tree, or if a staged file could hold a secret, real personal data, a database dump or uploaded media.
+- Never push, pull, fetch-and-merge, amend, rebase, reset, force anything, stash, or delete a branch.
+- A subagent never runs a git command that changes state. Only you commit.
 
 ## This machine
 
-- Windows 11 with PowerShell. Use Windows-style commands.
-- Memory is short. Run one heavy command at a time and never leave a watcher or a test run going in the background.
-- Never start, stop or remove a Docker container, and never run a database command (`migrate`, `makemigrations`, `psql`, a dump or a restore). Another project on this machine owns port 5432.
-- Never run `pytest` or Gradle. Those suites belong to the Claude Code side.
+Windows 11 with PowerShell. Use Windows-style commands. Memory is short: 24 GB.
+
+- **One heavy process at a time:** `pytest`, `npm test`, a Docker build or Gradle. Never leave a watcher, a test run or a mutation harness going in the background unattended.
+- **Long commands run in the background with a log** outside the repository, and you report from the log.
+- **Docker:** read-only commands are always allowed. You may start a throwaway stack of your own for a ticket, under a project name that is neither `callready` nor `callready-hosted`. Before removing it, show Benjamin its containers, volumes and networks by project label and wait for his word.
+
+Three things you never do, whatever a ticket says:
+
+1. **Never touch the Docker project `callready-hosted`.** It is Benjamin's real local instance, with real secrets and, after S3-4d, his real data. No `down`, `down -v`, `rm`, `volume rm`, rebuild or restart. Never read or print `backend/deploy/.env`. If a ticket needs something done to the instance, write the command for Benjamin and he runs it.
+2. **Never touch the container on port 5432** (`kmp_prototype-db-1`) or its databases. It belongs to another project. CallReady's development database is `callready-db-1` on 127.0.0.1:5433.
+3. **Never run a migration against the development database `callready`.** Benjamin migrates it himself. Builders and tests use a throwaway or test database.
 
 ## Hard rules
 
-- Real personal data never enters the repository: no real applications, names, contact details, phone numbers, resumes, call notes, dumps, media or keys, in code, tests, fixtures or docs. Test data is synthetic and obviously fake.
+- Real personal data never enters the repository: no real applications, names, contact details, phone numbers, network addresses, resumes, call notes, dumps, media or keys, in code, tests, fixtures or docs. Test data is synthetic and obviously fake.
 - API keys live in an untracked `.env`. Never read one aloud, log one, or put one in front-end or Android code.
 - Authorisation is the server's job. Hiding a control is usability, not security.
 - The server stays multi-role in code. Do not remove or bypass role checks, permission-scoped retrieval or the tests from both roles.
 - Registration is closed in any deployment reachable from the internet. Do nothing that could reopen it.
+- No network calls on the incoming-call path. The app never blocks, silences, rejects or records a call.
 - Do not add features outside `docs/SPEC.md`.
 - Never delete, skip or weaken a test to make a suite pass.
 
 ## Stop and ask Benjamin when
 
-- A change would alter the spec, the data model, a public route or a recorded decision.
+- A plan would alter the spec, the data model, a public route or a recorded decision.
 - The API contract lacks a field or a route you need.
-- A file outside your scope would have to change for your work to be correct.
+- A review has failed twice on the same ticket.
 - Anything in the tree looks wrong or unexpected.
+- A stage ends. Tell him how many commits wait for his push.
 
 ## Reporting
 
