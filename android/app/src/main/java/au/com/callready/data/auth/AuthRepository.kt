@@ -1,6 +1,7 @@
 package au.com.callready.data.auth
 
 import android.util.Log
+import au.com.callready.data.local.CacheWriteCoordinator
 import au.com.callready.data.local.WriteTransactionRunner
 import au.com.callready.data.local.dao.ApplicationDao
 import au.com.callready.data.local.dao.CallLogDao
@@ -8,11 +9,13 @@ import au.com.callready.data.local.dao.SyncStateDao
 import au.com.callready.data.remote.ApiErrorParser
 import au.com.callready.data.remote.CallReadyApi
 import au.com.callready.data.remote.DeviceSignInRequest
+import au.com.callready.data.remote.hasTlsCause
+import au.com.callready.data.remote.readBoundedUtf8
+import au.com.callready.data.sync.SyncSessionLifecycle
 import au.com.callready.di.IoDispatcher
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.ProviderException
-import java.security.cert.CertificateException
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -94,7 +97,9 @@ class DefaultAuthRepository @Inject constructor(
     private val sessionCoordinator: DeviceSessionCoordinator,
     private val apiErrorParser: ApiErrorParser,
     private val configuredOrigin: HttpUrl,
+    private val cacheWriteCoordinator: CacheWriteCoordinator,
     private val writeTransactionRunner: WriteTransactionRunner,
+    private val syncSessionLifecycle: SyncSessionLifecycle,
     private val applicationDao: ApplicationDao,
     private val callLogDao: CallLogDao,
     private val syncStateDao: SyncStateDao,
@@ -137,7 +142,7 @@ class DefaultAuthRepository @Inject constructor(
             return SignInResult.TlsError
         } catch (e: IOException) {
             safeLogWarning("Device sign-in I/O failure: ${e::class.java.simpleName}")
-            return if (hasTlsCause(e)) SignInResult.TlsError else SignInResult.NetworkError
+            return if (e.hasTlsCause()) SignInResult.TlsError else SignInResult.NetworkError
         } catch (e: SerializationException) {
             safeLogWarning("Device sign-in parse failure: ${e::class.java.simpleName}")
             return SignInResult.UnexpectedServerError(statusCode = 0)
@@ -178,7 +183,7 @@ class DefaultAuthRepository @Inject constructor(
             }
         }
 
-        val rawError = runCatching { response.errorBody()?.string() }.getOrNull()
+        val rawError = runCatching { response.errorBody()?.readBoundedUtf8() }.getOrNull()
         return when (val code = response.code()) {
             400 -> {
                 val parsed = apiErrorParser.parseValidationError(rawError)
@@ -239,31 +244,18 @@ class DefaultAuthRepository @Inject constructor(
         }
 
         sessionCoordinator.clearTokenOnly()
-        writeTransactionRunner.inWriteTransaction {
-            applicationDao.deleteAllSynced()
-            syncStateDao.clear()
+        syncSessionLifecycle.onSignedOut()
+        cacheWriteCoordinator.withCacheWriteLock {
+            writeTransactionRunner.inWriteTransaction {
+                applicationDao.deleteAllSynced()
+                syncStateDao.clear()
+            }
         }
         sessionCoordinator.markSignedOutByUser()
     }
 
     override fun onTokenRejected(rejectedToken: String) {
         sessionCoordinator.onTokenRejected(rejectedToken)
-    }
-
-    private fun hasTlsCause(error: Throwable): Boolean {
-        val queue = ArrayDeque<Throwable>()
-        val visited = HashSet<Throwable>()
-        queue.add(error)
-        while (queue.isNotEmpty() && visited.size < MAX_EXCEPTION_NODES) {
-            val current = queue.removeFirst()
-            if (!visited.add(current)) continue
-            if (current is SSLException || current is CertificateException) {
-                return true
-            }
-            current.cause?.let { queue.add(it) }
-            current.suppressedExceptions.forEach { queue.add(it) }
-        }
-        return false
     }
 
     private fun safeLogWarning(message: String) {
@@ -277,6 +269,5 @@ class DefaultAuthRepository @Inject constructor(
     companion object {
         const val UNCONFIGURED_HOST = "backend.invalid"
         private const val TAG = "AuthRepository"
-        private const val MAX_EXCEPTION_NODES = 16
     }
 }

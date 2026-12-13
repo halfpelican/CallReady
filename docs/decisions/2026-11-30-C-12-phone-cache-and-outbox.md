@@ -597,3 +597,36 @@ None of these was ruled on when S4-1 was committed. Each is recorded so that Ben
 ### What S4-1 did not do
 
 It wrote no migration from version 1. The database is still built with destructive migration, which this note's S4-1 row allows while nothing real is on any phone. S6-4b still protects the outbox before the after-call form is used on the real phone.
+
+---
+
+## Addition, S4-3: what was built (13 December 2026)
+
+S4-3 built CR-06 (sync on app open, periodic background sync, outbox retry engine, `429` retry/backoff without sign-out, server-phone sync code agreement tests, and closing the `DeviceSessionCoordinator` startup concurrency window carried from S4-2), alongside `docs/decisions/2026-12-09-C-26-workmanager-background-sync.md`.
+
+### Confirmed choices for S4-3 (9 December 2026)
+
+1. **Periodic background sync interval:** 1 hour (`PERIODIC_SYNC_INTERVAL_HOURS = 1L` in `SyncWorkScheduler.kt`).
+2. **S4-3 / S6-4 outbox boundary:** Built the full outbox retry engine (`OutboxRetryRunner` / `DefaultOutboxRetryRunner`) behind injectable `OutboxNoteSender`, bound in `SyncModule` to no-op `UnconfiguredOutboxNoteSender` (returning `OutboxSendResult.RouteNotConfigured`) until S6-4 adds the after-call route and phone form. `SyncCoordinator` continues pulling `GET /api/sync` when the outbox returns `Empty`, `AllProcessed`, `RouteNotConfigured`, or `TransientFailure`, and skips pulling when `Unauthorized`, `SignedOut`, `NotConfigured`, or `RateLimited`.
+3. **Signed-in UI:** Added a **"Sync now"** button and brief non-alarming sync status line alongside `Last sync` on `SignedInScreen` (`AuthUiState.SignedIn`, `AuthViewModel`, `AuthRootScreen`).
+4. **Server sync throttle:** Kept `SYNC_THROTTLE_RATE = "10/min"` in `backend/apps/core/constants.py` unchanged.
+
+### What was built and S4-1 security points closed
+
+1. **Closing S4-2's `DeviceSessionCoordinator` concurrency window:** Unified session state transitions under `stateLock` with `DeviceTokenStore` blocking reads/writes (`readBlocking`, `writeBlocking`, `clearBlocking`, `readIfUninitializedBlocking`, `clearIfTokenMatchesBlocking`) running under `stateLock` on `@IoDispatcher` from `suspend` methods and directly on OkHttp's caller thread from `currentTokenBlocking()` / `onTokenRejected()`, paired with a monotonic `sessionGeneration` counter and redacted `ActiveSessionSnapshot`.
+2. **Pull pipeline, concurrency safety, and S4-1 review guards:**
+   - Single-flight sync coordination outside SQLite transactions in `SyncCoordinator`, with `scheduleMutex` (never nested with leaf `passMutex`, and calling `SyncWorkScheduler` outside SQLite transactions) verifying `isSessionStillActive(snapshot)` / session generation before any WorkManager scheduling, cooldown update, or `_syncUiStatus` write, plus `SyncSessionLifecycle.onSignedOut()` invoked from `DefaultAuthRepository.signOut()` right after `clearTokenOnly()` to prevent post-sign-out retries or prior-session state leakage. `CacheWriteCoordinator` serializes whole-cache mutations (`SyncRepository` replacement and sign-out cleanup) strictly outside `WriteTransactionRunner.inWriteTransaction`.
+   - Full validation of the `GET /api/sync` payload before opening the Room write transaction (`SyncPayloadValidator`): enforces `CANONICAL_UUID_REGEX` (rejecting non-UUID and `demo:`/`:` IDs), rejects duplicate IDs and invalid or `Long`-millisecond-overflowing timestamps/dates (`DateTimeException`, `ArithmeticException`), maps statuses/sources/document kinds via each enum's `fromStoredValue`, and caps per-row UTF-8 text at `MAX_ROW_TEXT_UTF8_BYTES = 256 * 1024` well below SQLite's 2 MB cursor window.
+   - Replaces synced rows and updates `SyncStateDao` in one write transaction without touching demo rows or `call_log`. Wraps DAO/`StringListConverter` calls in `DefaultOutboxRetryRunner` and `DefaultSyncRepository.replaceCacheAtomically()`, wraps `SyncCoordinator` entrypoints and `CallReadyApplication`'s foreground launch, and attaches `CoroutineExceptionHandler`s to `coordinatorScope` and `@ApplicationScope` logging `${e::class.java.simpleName}` only, while `ResponseBody.readBoundedUtf8()` caps error-body reads at `65_536` bytes.
+3. **`429` handling and server-phone agreement:**
+   - `ApiErrorParser` defines `CODE_SYNC_IN_FLIGHT = "sync_in_flight"`, `CODE_SYNC_BUSY = "sync_busy"`, and `DEFAULT_SYNC_RETRY_AFTER_SECONDS = 60L` (`DefaultSyncRepository` bounds `Retry-After` at `MAX_RETRY_AFTER_SECONDS = 3_600L`).
+   - Any `429` (`SyncInFlight`, `SyncBusy`, `RateLimit`) preserves the token and cached data, never triggers sign-out, and schedules delayed retry work via `WorkManagerSyncScheduler` (`MAX_RATE_LIMIT_RETRY_ATTEMPTS = 5`, `MAX_TRANSIENT_WORKER_RETRIES = 3`) using alternating unique work names (`RETRY_SYNC_WORK_NAME` / `RETRY_SYNC_ALT_WORK_NAME`) and coalesced `highestRetryAttempt` tracking so `ExistingWorkPolicy.REPLACE` never cancels the running retry worker or resets its retry attempt counter.
+   - `backend/apps/applications/tests/test_phone_agreement.py` pins `SYNC_IN_FLIGHT_CODE`, `SYNC_BUSY_CODE`, and `SYNC_REFUSED_RETRY_SECONDS` against `ApiErrorParser.kt`, and `.github/workflows/backend.yml` includes `android/app/src/main/java/au/com/callready/data/remote/ApiErrorParser.kt` in the workflow `push.paths` and `pull_request.paths` filters.
+
+### Verification before Round-2 reviews
+
+- Android build (`android/`): `.\gradlew.bat clean assembleDebug --console=plain` succeeded (`44 actionable tasks: 44 executed`).
+- Android unit tests (`android/`): `.\gradlew.bat testDebugUnitTest --console=plain` passed (`49` suites, `510` tests, `0` failures, `0` errors, `0` skipped), covering `DeviceSessionCoordinatorTest`, `SyncPayloadValidatorTest`, `SyncRepositoryTest`, `OutboxRetryRunnerTest`, `SyncWorkerAndSchedulerTest`, `BackupAndNetworkConfigTest`, `AuthRepositoryTest`, and `AuthViewModelTest`.
+- Android lint (`android/`): `.\gradlew.bat lint --console=plain` passed (`0 errors, 21 warnings`).
+- Backend agreement suite (`backend/`): `.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider apps/applications/tests/test_phone_agreement.py` passed (`9 passed in 2.62s`).
+- Not run / deferred: real-device testing on Benjamin's Android 16 phone over `adb reverse tcp:8443 tcp:8443` (C-26 open item 4), full `backend/` pytest suite, React front-end `npm test`, and live outbox HTTP `POST` wiring (S6-4).

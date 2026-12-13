@@ -24,6 +24,7 @@ fun AuthRootRoute(
         onEmailChanged = viewModel::onEmailChanged,
         onDeviceNameChanged = viewModel::onDeviceNameChanged,
         onSignIn = viewModel::submitSignIn,
+        onSyncNow = viewModel::syncNow,
         onRequestSignOut = viewModel::requestSignOutConfirmation,
         onDismissSignOutConfirmation = viewModel::dismissSignOutConfirmation,
         onConfirmSignOut = viewModel::confirmSignOut,
@@ -39,6 +40,7 @@ fun AuthRootScreen(
     onEmailChanged: (String) -> Unit,
     onDeviceNameChanged: (String) -> Unit,
     onSignIn: () -> Unit,
+    onSyncNow: () -> Unit,
     onRequestSignOut: () -> Unit,
     onDismissSignOutConfirmation: () -> Unit,
     onConfirmSignOut: () -> Unit,
@@ -61,6 +63,7 @@ fun AuthRootScreen(
         )
         is AuthUiState.SignedIn -> SignedInScreen(
             uiState = uiState,
+            onSyncNow = onSyncNow,
             onRequestSignOut = onRequestSignOut,
             onDismissSignOutConfirmation = onDismissSignOutConfirmation,
             onConfirmSignOut = onConfirmSignOut,

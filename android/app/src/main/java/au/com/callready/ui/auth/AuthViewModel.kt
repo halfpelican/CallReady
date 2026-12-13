@@ -8,6 +8,7 @@ import au.com.callready.data.auth.AuthRepository
 import au.com.callready.data.auth.AuthState
 import au.com.callready.data.auth.DefaultAuthRepository
 import au.com.callready.data.auth.SignInResult
+import au.com.callready.data.sync.SyncCoordinator
 import au.com.callready.di.BackendBaseUrl
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.net.URI
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val authRepository: AuthRepository,
+    private val syncCoordinator: SyncCoordinator,
     appInfoRepository: AppInfoRepository,
     private val deviceNameProvider: DeviceNameProvider,
     @param:BackendBaseUrl private val backendBaseUrl: String,
@@ -54,13 +56,20 @@ class AuthViewModel @Inject constructor(
         URI(backendBaseUrl).host.equals(DefaultAuthRepository.UNCONFIGURED_HOST, ignoreCase = true)
     }.getOrDefault(false)
 
-    val uiState: StateFlow<AuthUiState> = combine(
+    private val sessionFacts = combine(
         authRepository.authState,
         authRepository.observeUnsentNoteCount(),
         authRepository.observeLastSyncedAt(),
+    ) { auth, unsentNotes, lastSyncedAt ->
+        Triple(auth, unsentNotes, lastSyncedAt)
+    }
+
+    val uiState: StateFlow<AuthUiState> = combine(
+        sessionFacts,
         appInfoRepository.appInfo(),
         formState,
-    ) { auth, unsentNotes, lastSyncedAt, appInfo, form ->
+        syncCoordinator.syncUiStatus,
+    ) { (auth, unsentNotes, lastSyncedAt), appInfo, form, syncStatus ->
         when (auth) {
             AuthState.Loading -> AuthUiState.Loading
             is AuthState.SignedOut -> AuthUiState.SignedOut(
@@ -82,6 +91,7 @@ class AuthViewModel @Inject constructor(
                 appVersionName = appInfo.versionName,
                 isSigningOut = form.isSigningOut,
                 showSignOutConfirmation = form.showSignOutConfirmation,
+                syncStatus = syncStatus,
             )
         }
     }.stateIn(
@@ -123,9 +133,20 @@ class AuthViewModel @Inject constructor(
                         error = mapSignInResultToError(result),
                     )
                 }
+                if (result is SignInResult.Success) {
+                    viewModelScope.launch {
+                        syncCoordinator.onSignedIn()
+                    }
+                }
             } finally {
                 clearPassword()
             }
+        }
+    }
+
+    fun syncNow() {
+        viewModelScope.launch {
+            syncCoordinator.requestManualSync()
         }
     }
 

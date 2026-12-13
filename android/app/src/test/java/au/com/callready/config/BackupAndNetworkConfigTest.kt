@@ -24,10 +24,10 @@ class BackupAndNetworkConfigTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun `merged manifest grants INTERNET and disables allowBackup`() {
+    fun `merged manifest grants INTERNET, keeps PlatformInitializer, removes WorkManagerInitializer and disables allowBackup`() {
         val packageInfo = context.packageManager.getPackageInfo(
             context.packageName,
-            PackageManager.GET_PERMISSIONS,
+            PackageManager.GET_PERMISSIONS or PackageManager.GET_PROVIDERS or PackageManager.GET_META_DATA,
         )
         assertTrue(
             "INTERNET permission must be present",
@@ -35,24 +35,56 @@ class BackupAndNetworkConfigTest {
         )
         val appInfo = context.applicationInfo
         assertEquals(0, appInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
+
+        val startupProvider = packageInfo.providers
+            ?.singleOrNull { it.name == "androidx.startup.InitializationProvider" }
+        assertTrue("androidx.startup.InitializationProvider must remain active", startupProvider != null)
+        val metaData = startupProvider!!.metaData
+        assertTrue(
+            "OkHttp PlatformInitializer must remain active in merged manifest",
+            metaData?.getString("okhttp3.internal.platform.PlatformInitializer") == "androidx.startup",
+        )
+        assertFalse(
+            "WorkManagerInitializer must be removed from merged manifest",
+            metaData?.containsKey("androidx.work.WorkManagerInitializer") == true,
+        )
     }
 
     @Test
-    fun `AndroidManifest xml configures INTERNET, allowBackup false and networkSecurityConfig`() {
+    fun `AndroidManifest xml configures INTERNET, selective WorkManagerInitializer removal, allowBackup false and networkSecurityConfig`() {
         val manifestFile = mainFile("AndroidManifest.xml")
         val text = manifestFile.readText()
-        assertFalse(text.contains("""tools:node="remove""""))
         assertFalse(text.contains("S5-1"))
 
         val doc = parseXml(manifestFile)
         val usesPermissions = doc.elementsByTag("uses-permission")
-        assertTrue(usesPermissions.any { it.getAttribute("android:name") == "android.permission.INTERNET" })
+        val internetPermission = usesPermissions.singleOrNull {
+            it.getAttribute("android:name") == "android.permission.INTERNET"
+        }
+        assertTrue("INTERNET permission must be declared", internetPermission != null)
+        assertFalse(
+            "INTERNET permission must never carry tools:node=remove",
+            internetPermission!!.hasAttribute("tools:node"),
+        )
 
         val application = doc.elementsByTag("application").single()
         assertEquals("false", application.getAttribute("android:allowBackup"))
         assertEquals("@xml/network_security_config", application.getAttribute("android:networkSecurityConfig"))
         assertEquals("@xml/data_extraction_rules", application.getAttribute("android:dataExtractionRules"))
         assertEquals("@xml/backup_rules", application.getAttribute("android:fullBackupContent"))
+
+        val startupProvider = application.childElements("provider").single {
+            it.getAttribute("android:name") == "androidx.startup.InitializationProvider"
+        }
+        assertEquals("merge", startupProvider.getAttribute("tools:node"))
+        assertEquals("\${applicationId}.androidx-startup", startupProvider.getAttribute("android:authorities"))
+        assertEquals("false", startupProvider.getAttribute("android:exported"))
+
+        val removedNodes = doc.elementsByTag("*").filter { it.getAttribute("tools:node") == "remove" }
+        assertEquals(1, removedNodes.size)
+        val removed = removedNodes.single()
+        assertEquals("meta-data", removed.tagName)
+        assertEquals("androidx.work.WorkManagerInitializer", removed.getAttribute("android:name"))
     }
 
     @Test

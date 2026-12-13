@@ -3,11 +3,13 @@ package au.com.callready.data.auth
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import au.com.callready.data.local.CacheWriteCoordinator
 import au.com.callready.data.local.RoomWriteTransactionRunner
 import au.com.callready.data.local.WriteTransactionRunner
 import au.com.callready.data.remote.ApiErrorParser
 import au.com.callready.data.remote.CallReadyApi
 import au.com.callready.data.remote.CallReadyRequestInterceptor
+import au.com.callready.data.sync.SyncSessionLifecycle
 import au.com.callready.di.NetworkModule
 import au.com.callready.testing.InMemoryDatabaseRule
 import au.com.callready.testing.TestData
@@ -310,6 +312,7 @@ class AuthRepositoryTest {
         assertEquals("Bearer synthetic-signout-token", revokeRequest.headers["Authorization"])
 
         assertEquals(AuthState.SignedOut(SignOutReason.SignedOutByUser), harness.repository.authState.value)
+        assertEquals(1, harness.syncLifecycle.onSignedOutCalls)
         assertFalse(tokenFile.exists())
         assertNull(dbRule.database.applicationDao().getById(synced.applicationId))
         assertNull(dbRule.database.contactDao().getById(synced.contactId))
@@ -333,6 +336,7 @@ class AuthRepositoryTest {
         harness.repository.signOut()
 
         assertEquals(AuthState.SignedOut(SignOutReason.SignedOutByUser), harness.repository.authState.value)
+        assertEquals(1, harness.syncLifecycle.onSignedOutCalls)
         assertFalse(tokenFile.exists())
         assertNull(dbRule.database.applicationDao().getById(synced.applicationId))
         assertNull(dbRule.database.syncStateDao().get())
@@ -389,10 +393,18 @@ class AuthRepositoryTest {
         assertEquals(syncedAt, harness.repository.observeLastSyncedAt().first())
     }
 
+    private class RecordingSyncSessionLifecycle : SyncSessionLifecycle {
+        var onSignedOutCalls = 0
+        override suspend fun onSignedOut() {
+            onSignedOutCalls++
+        }
+    }
+
     private data class Harness(
         val tokenStore: FileDeviceTokenStore,
         val api: CallReadyApi,
         val repository: DefaultAuthRepository,
+        val syncLifecycle: RecordingSyncSessionLifecycle,
     )
 
     private fun TestScope.createHarness(
@@ -408,7 +420,7 @@ class AuthRepositoryTest {
             json = json,
             ioDispatcher = dispatcher,
         )
-        val coordinator = DeviceSessionCoordinator(tokenStore)
+        val coordinator = DeviceSessionCoordinator(tokenStore, dispatcher)
         val baseUrl = baseUrlOverride ?: server.url("/").toString()
         val interceptor = CallReadyRequestInterceptor(
             configuredOrigin = baseUrl.toHttpUrl(),
@@ -424,18 +436,21 @@ class AuthRepositoryTest {
         }
         val retrofit = NetworkModule.provideRetrofit(baseUrl, client, json)
         val api = NetworkModule.provideCallReadyApi(retrofit)
+        val syncLifecycle = RecordingSyncSessionLifecycle()
         val repository = DefaultAuthRepository(
             api = api,
             sessionCoordinator = coordinator,
             apiErrorParser = ApiErrorParser(json),
             configuredOrigin = baseUrl.toHttpUrl(),
+            cacheWriteCoordinator = CacheWriteCoordinator(),
             writeTransactionRunner = writeTransactionRunner,
+            syncSessionLifecycle = syncLifecycle,
             applicationDao = dbRule.database.applicationDao(),
             callLogDao = dbRule.database.callLogDao(),
             syncStateDao = dbRule.database.syncStateDao(),
             ioDispatcher = dispatcher,
         )
-        return Harness(tokenStore, api, repository)
+        return Harness(tokenStore, api, repository, syncLifecycle)
     }
 
     private fun jsonResponse(code: Int, body: String): MockResponse =

@@ -99,5 +99,8 @@ class ApiErrorParser @Inject constructor(
     companion object {
         const val CODE_ACCOUNT_LOCKED = "account_locked"
         const val CODE_TOO_MANY_DEVICES = "too_many_devices"
+        const val CODE_SYNC_IN_FLIGHT = "sync_in_flight"
+        const val CODE_SYNC_BUSY = "sync_busy"
+        const val DEFAULT_SYNC_RETRY_AFTER_SECONDS = 60L
     }
 }

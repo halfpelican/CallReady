@@ -27,6 +27,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import au.com.callready.R
+import au.com.callready.data.sync.SyncUiError
+import au.com.callready.data.sync.SyncUiStatus
 import au.com.callready.ui.theme.CallReadyTheme
 import java.time.Instant
 import java.time.ZoneId
@@ -37,6 +39,7 @@ import java.time.format.FormatStyle
 @Composable
 fun SignedInScreen(
     uiState: AuthUiState.SignedIn,
+    onSyncNow: () -> Unit,
     onRequestSignOut: () -> Unit,
     onDismissSignOutConfirmation: () -> Unit,
     onConfirmSignOut: () -> Unit,
@@ -82,6 +85,7 @@ fun SignedInScreen(
                     value = uiState.lastSyncedAt?.let(::formatTimestamp)
                         ?: stringResource(R.string.auth_never_synced),
                 )
+                SyncStatusNote(uiState.syncStatus)
             }
         }
 
@@ -102,6 +106,25 @@ fun SignedInScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
+            }
+        }
+
+        val isSyncing = uiState.syncStatus is SyncUiStatus.Syncing
+        Button(
+            onClick = onSyncNow,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !isSyncing && !uiState.isSigningOut,
+        ) {
+            if (isSyncing) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Text(stringResource(R.string.sync_in_progress))
+                }
+            } else {
+                Text(stringResource(R.string.sync_now_button))
             }
         }
 
@@ -160,6 +183,41 @@ fun SignedInScreen(
 }
 
 @Composable
+private fun SyncStatusNote(syncStatus: SyncUiStatus) {
+    val text = when (syncStatus) {
+        SyncUiStatus.Idle,
+        SyncUiStatus.Syncing,
+        -> null
+        is SyncUiStatus.RateLimited -> if (syncStatus.retryAfterSeconds > 0L) {
+            val clamped = syncStatus.retryAfterSeconds.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            pluralStringResource(
+                R.plurals.sync_status_rate_limited,
+                clamped,
+                syncStatus.retryAfterSeconds,
+            )
+        } else {
+            stringResource(R.string.sync_status_rate_limited_moment)
+        }
+        is SyncUiStatus.Failed -> when (syncStatus.error) {
+            SyncUiError.TlsError -> stringResource(R.string.sync_status_failed_tls)
+            SyncUiError.RedirectNotAllowed -> stringResource(R.string.sync_status_failed_redirect)
+            SyncUiError.NetworkError,
+            SyncUiError.InvalidPayload,
+            SyncUiError.LocalStorageError,
+            is SyncUiError.ServerError,
+            -> stringResource(R.string.sync_status_failed)
+        }
+    }
+    if (text != null) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 private fun LabeledValue(
     label: String,
     value: String,
@@ -196,6 +254,7 @@ private fun SignedInScreenPreview() {
                 isSigningOut = false,
                 showSignOutConfirmation = false,
             ),
+            onSyncNow = {},
             onRequestSignOut = {},
             onDismissSignOutConfirmation = {},
             onConfirmSignOut = {},

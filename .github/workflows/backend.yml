@@ -18,8 +18,8 @@ on:
       - "demo-data/**"
       # The phone files the tests in apps/applications/tests/ read, so a change to the phone's
       # status list, source list, document kinds, call types, demo-set format, default region,
-      # libphonenumber
-      # version or fiction-number allow-list runs them.
+      # libphonenumber version, fiction-number allow-list or CR-06 sync refusal codes/retry delay
+      # (ApiErrorParser.kt) runs them.
       - "android/app/src/main/java/au/com/callready/data/local/entity/ApplicationStatus.kt"
       - "android/app/src/main/java/au/com/callready/data/local/entity/ApplicationSource.kt"
       - "android/app/src/main/java/au/com/callready/data/local/entity/DocumentKind.kt"
@@ -27,6 +27,7 @@ on:
       - "android/app/src/main/java/au/com/callready/data/demo/DemoDataReader.kt"
       - "android/app/src/main/java/au/com/callready/data/demo/DemoDataFormat.kt"
       - "android/app/src/main/java/au/com/callready/data/phone/LibPhoneNumberNormaliser.kt"
+      - "android/app/src/main/java/au/com/callready/data/remote/ApiErrorParser.kt"
       - "android/gradle/libs.versions.toml"
       - "android/app/src/test/java/au/com/callready/testing/AcmaFictionNumbers.kt"
       # The hosted stack's runbook, which apps/core/tests/test_deployment_runbook.py reads (S3-4a).
@@ -44,6 +45,7 @@ on:
       - "android/app/src/main/java/au/com/callready/data/demo/DemoDataReader.kt"
       - "android/app/src/main/java/au/com/callready/data/demo/DemoDataFormat.kt"
       - "android/app/src/main/java/au/com/callready/data/phone/LibPhoneNumberNormaliser.kt"
+      - "android/app/src/main/java/au/com/callready/data/remote/ApiErrorParser.kt"
       - "android/gradle/libs.versions.toml"
       - "android/app/src/test/java/au/com/callready/testing/AcmaFictionNumbers.kt"
       - "docs/deployment.md"

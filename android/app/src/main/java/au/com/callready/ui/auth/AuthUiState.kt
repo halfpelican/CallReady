@@ -1,6 +1,7 @@
 package au.com.callready.ui.auth
 
 import au.com.callready.data.auth.SignOutReason
+import au.com.callready.data.sync.SyncUiStatus
 import java.time.Instant
 
 /** Contract-accurate error state shown on the sign-in screen. */
@@ -48,5 +49,6 @@ sealed interface AuthUiState {
         val appVersionName: String,
         val isSigningOut: Boolean,
         val showSignOutConfirmation: Boolean,
+        val syncStatus: SyncUiStatus = SyncUiStatus.Idle,
     ) : AuthUiState
 }

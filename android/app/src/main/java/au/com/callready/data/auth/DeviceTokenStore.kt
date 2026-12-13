@@ -38,6 +38,15 @@ interface DeviceTokenStore {
     suspend fun clear()
     suspend fun clearIfTokenMatches(expectedToken: String): Boolean
 
+    /** Reads and decrypts from disk under [FileDeviceTokenStore]'s lock. Background thread only. */
+    fun readBlocking(): TokenReadResult
+
+    /** Encrypts and atomically persists [session] under lock. Background thread only. */
+    fun writeBlocking(session: StoredDeviceSession)
+
+    /** Deletes the stored token and clears the in-memory cache under lock. Background thread only. */
+    fun clearBlocking()
+
     /**
      * Reads from the synchronized in-memory cache if initialized, or from disk if cold-started.
      * Call from a background thread only (such as OkHttp's request thread).
@@ -92,52 +101,18 @@ class FileDeviceTokenStore internal constructor(
     private val tempFile: File get() = File(tokenFile.parentFile, TEMP_FILE_NAME)
 
     override suspend fun read(): TokenReadResult = withContext(ioDispatcher) {
-        synchronized(lock) {
-            readLocked()
-        }
+        readBlocking()
     }
 
     override suspend fun write(session: StoredDeviceSession) {
         withContext(ioDispatcher) {
-            synchronized(lock) {
-                require(session.token.isNotBlank()) { "Device token must not be blank" }
-                require(session.deviceId.isNotBlank()) { "Device id must not be blank" }
-                require(session.deviceName.isNotBlank()) { "Device name must not be blank" }
-
-                val plaintext = encodeSession(session)
-                val encrypted = try {
-                    tokenCipher.encrypt(plaintext, ASSOCIATED_DATA)
-                } finally {
-                    plaintext.fill(0)
-                }
-                val envelope = buildBinaryEnvelope(encrypted)
-
-                val parent = tokenFile.parentFile
-                if (parent != null && !parent.exists()) {
-                    parent.mkdirs()
-                }
-
-                try {
-                    FileOutputStream(tempFile).use { stream ->
-                        stream.write(envelope)
-                        stream.fd.sync()
-                    }
-                    moveReplacingTarget(tempFile.toPath(), tokenFile.toPath())
-                } finally {
-                    if (tempFile.exists()) {
-                        runCatching { tempFile.delete() }
-                    }
-                }
-                cacheState = CacheState.Present(session)
-            }
+            writeBlocking(session)
         }
     }
 
     override suspend fun clear() {
         withContext(ioDispatcher) {
-            synchronized(lock) {
-                clearLocked()
-            }
+            clearBlocking()
         }
     }
 
@@ -145,6 +120,50 @@ class FileDeviceTokenStore internal constructor(
         withContext(ioDispatcher) {
             clearIfTokenMatchesBlocking(expectedToken)
         }
+
+    override fun readBlocking(): TokenReadResult = synchronized(lock) {
+        readLocked()
+    }
+
+    override fun writeBlocking(session: StoredDeviceSession) {
+        synchronized(lock) {
+            require(session.token.isNotBlank()) { "Device token must not be blank" }
+            require(session.deviceId.isNotBlank()) { "Device id must not be blank" }
+            require(session.deviceName.isNotBlank()) { "Device name must not be blank" }
+
+            val plaintext = encodeSession(session)
+            val encrypted = try {
+                tokenCipher.encrypt(plaintext, ASSOCIATED_DATA)
+            } finally {
+                plaintext.fill(0)
+            }
+            val envelope = buildBinaryEnvelope(encrypted)
+
+            val parent = tokenFile.parentFile
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs()
+            }
+
+            try {
+                FileOutputStream(tempFile).use { stream ->
+                    stream.write(envelope)
+                    stream.fd.sync()
+                }
+                moveReplacingTarget(tempFile.toPath(), tokenFile.toPath())
+            } finally {
+                if (tempFile.exists()) {
+                    runCatching { tempFile.delete() }
+                }
+            }
+            cacheState = CacheState.Present(session)
+        }
+    }
+
+    override fun clearBlocking() {
+        synchronized(lock) {
+            clearLocked()
+        }
+    }
 
     override fun readIfUninitializedBlocking(): TokenReadResult =
         synchronized(lock) {
