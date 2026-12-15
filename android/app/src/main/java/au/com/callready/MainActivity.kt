@@ -5,8 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import au.com.callready.ui.auth.AuthRootRoute
 import au.com.callready.ui.theme.CallReadyTheme
@@ -20,9 +18,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             CallReadyTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    AuthRootRoute(modifier = Modifier.padding(innerPadding))
-                }
+                AuthRootRoute(modifier = Modifier.fillMaxSize())
             }
         }
     }

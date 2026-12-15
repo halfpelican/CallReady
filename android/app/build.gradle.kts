@@ -300,6 +300,11 @@ dependencies {
     implementation(libs.libphonenumber)
 
     testImplementation(libs.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    // ui-test-android pulls espresso-core:3.5.0 transitively, which calls InputManager.getInstance()
+    // removed on SDK 34+/37 under Robolectric; align test classpath with catalog 3.7.0.
+    testImplementation(libs.androidx.espresso.core)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
     testImplementation(libs.okhttp.mockwebserver3)

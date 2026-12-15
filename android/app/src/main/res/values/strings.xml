@@ -62,4 +62,85 @@
     <string name="sync_status_failed">Could not sync right now. Cached caller alerts remain active.</string>
     <string name="sync_status_failed_tls">Could not verify a secure HTTPS connection to sync. Cached caller alerts remain active.</string>
     <string name="sync_status_failed_redirect">Sync stopped because the server redirected the request. Cached caller alerts remain active.</string>
+
+    <string name="nav_applications">Applications</string>
+    <string name="nav_account">Account</string>
+    <string name="nav_back">Back</string>
+    <plurals name="nav_account_unsent_notes_badge">
+        <item quantity="one">%1$d unsent call note</item>
+        <item quantity="other">%1$d unsent call notes</item>
+    </plurals>
+
+    <string name="applications_last_synced">Last synced %1$s</string>
+    <string name="applications_never_synced">Never synced</string>
+    <plurals name="applications_count_summary">
+        <item quantity="one">%1$d application · %2$d live</item>
+        <item quantity="other">%1$d applications · %2$d live</item>
+    </plurals>
+    <string name="applications_filter_all">All</string>
+    <string name="applications_filter_live">Live</string>
+    <string name="applications_empty_never_synced_title">Never synced</string>
+    <string name="applications_empty_never_synced_body">This phone has not synced with your CallReady server yet. Go to Account to sync your applications.</string>
+    <string name="applications_go_to_account">Go to Account</string>
+    <string name="applications_empty_synced_title">No applications yet</string>
+    <string name="applications_empty_synced_body">Your account has no applications yet. Applications are added in the CallReady web app.</string>
+    <string name="applications_empty_no_match_title">No matching applications</string>
+    <string name="applications_empty_no_match_body">No applications match the selected filter.</string>
+    <string name="applications_show_all">Show all</string>
+    <string name="application_applied_on_value">Applied %1$s</string>
+    <string name="application_next_step_with_due">Next: %1$s (%2$s)</string>
+    <string name="application_next_step_only">Next: %1$s</string>
+    <string name="application_next_step_due_only">Next step due %1$s</string>
+
+    <string name="application_untitled_role">Untitled role</string>
+    <string name="application_unknown_employer">Unknown employer</string>
+    <string name="application_unknown_status">Unknown status</string>
+    <string name="application_status_draft">Draft</string>
+    <string name="application_status_applied">Applied</string>
+    <string name="application_status_contacted">Contacted</string>
+    <string name="application_status_interview">Interview</string>
+    <string name="application_status_offer">Offer</string>
+    <string name="application_status_rejected">Rejected</string>
+    <string name="application_status_withdrawn">Withdrawn</string>
+    <string name="application_status_closed">Closed</string>
+
+    <string name="application_source_seek">Seek</string>
+    <string name="application_source_linkedin">LinkedIn</string>
+    <string name="application_source_direct">Direct</string>
+    <string name="application_source_uni">University</string>
+    <string name="application_source_other">Other</string>
+
+    <string name="document_kind_job_ad">Job ad</string>
+    <string name="document_kind_resume">Resume</string>
+    <string name="document_kind_cover_letter">Cover letter</string>
+    <string name="document_kind_other">Other</string>
+
+    <string name="contact_unnamed_fallback">Hiring Panel</string>
+    <string name="document_untitled">Untitled document</string>
+    <string name="meeting_untitled">Untitled call or meeting</string>
+
+    <string name="application_detail_title">Application</string>
+    <string name="application_not_found">Application not found</string>
+    <string name="application_back_to_applications">Back to applications</string>
+    <string name="application_detail_section_details">Details</string>
+    <string name="application_detail_no_additional_details">No additional details</string>
+    <string name="application_detail_applied_on">Applied on</string>
+    <string name="application_detail_closes_on">Closes on</string>
+    <string name="application_detail_next_step">Next step</string>
+    <string name="application_detail_next_step_due">Next step due</string>
+    <string name="application_detail_source">Source</string>
+    <string name="application_detail_source_url">Job ad link</string>
+    <string name="application_detail_open_external_link">Open link in browser</string>
+    <string name="application_detail_no_browser">No browser app is available to open this link.</string>
+    <string name="application_detail_resume_version">Resume version</string>
+    <string name="application_detail_section_notes">Notes</string>
+    <string name="application_detail_section_contacts">Contacts</string>
+    <string name="application_detail_no_contacts">No contacts recorded</string>
+    <string name="application_detail_contact_role_label">Role</string>
+    <string name="application_detail_contact_organisation_label">Organisation</string>
+    <string name="application_detail_contact_email_label">Email</string>
+    <string name="application_detail_section_documents">Linked documents</string>
+    <string name="application_detail_no_documents">No linked documents</string>
+    <string name="application_detail_section_meetings">Linked calls &amp; meetings</string>
+    <string name="application_detail_no_meetings">No linked calls or meetings</string>
 </resources>

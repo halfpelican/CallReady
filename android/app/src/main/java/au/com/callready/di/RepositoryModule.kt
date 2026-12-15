@@ -2,6 +2,8 @@ package au.com.callready.di
 
 import au.com.callready.data.appinfo.AppInfoRepository
 import au.com.callready.data.appinfo.BuildConfigAppInfoRepository
+import au.com.callready.data.applications.ApplicationRepository
+import au.com.callready.data.applications.RoomApplicationRepository
 import au.com.callready.data.auth.AuthRepository
 import au.com.callready.data.auth.DefaultAuthRepository
 import au.com.callready.data.caller.CallerMatcher
@@ -32,4 +34,8 @@ abstract class RepositoryModule {
     /** Device-token sign-in, sign-out and rejection handling (CR-06, S4-2). */
     @Binds
     abstract fun bindAuthRepository(impl: DefaultAuthRepository): AuthRepository
+
+    /** Read-only applications list and detail queries over the Room cache (CR-01, S4-4). */
+    @Binds
+    abstract fun bindApplicationRepository(impl: RoomApplicationRepository): ApplicationRepository
 }
